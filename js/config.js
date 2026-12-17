@@ -11,10 +11,18 @@ TB.T = { GRASS: 0, SAND: 1, WATER: 2, ROCK: 3, TREE: 4 };
 TB.PASSABLE = [true, true, false, false, false];
 TB.BUILDABLE = [true, true, false, false, false];
 
-TB.TEAMS = [
-  { name: "Shimoliy Ittifoq", color: '#3d8fe0', dark: '#1c4b80', light: '#9ccbff', mini: '#4da3ff' },
-  { name: "Qizil Qum Legioni", color: '#d9473b', dark: '#7a1f18', light: '#ffa197', mini: '#ff5a4a' },
+// Fraksiyalar (o'yinchi ulardan birini tanlaydi). TB.TEAMS — egasi bo'yicha ranglar (0: o'yinchi, 1: AI, 2: neytral)
+TB.FACTIONS = [
+  { id: 0, name: "Shimoliy Ittifoq", color: '#3d8fe0', dark: '#1c4b80', light: '#9ccbff', mini: '#4da3ff',
+    desc: "Yuqori texnologiya: snayperlar, lazer tanklari va orbital zarba." },
+  { id: 1, name: "Qizil Qum Legioni", color: '#d9473b', dark: '#7a1f18', light: '#ffa197', mini: '#ff5a4a',
+    desc: "Qo'pol kuch: granatachilar, olovli tanklar va ballistik raketa." },
 ];
+TB.NEUTRAL = { id: 2, name: 'Neytral', color: '#a08f74', dark: '#5e5342', light: '#d8c8a8', mini: '#c8c0b0' };
+TB.TEAMS = [TB.FACTIONS[0], TB.FACTIONS[1], TB.NEUTRAL];
+TB.setFactions = function (playerFaction) {
+  TB.TEAMS = [TB.FACTIONS[playerFaction], TB.FACTIONS[1 - playerFaction], TB.NEUTRAL];
+};
 
 // Jangovar kallak turlari va zirhga nisbatan samaradorlik
 TB.WARHEAD = {
@@ -22,6 +30,10 @@ TB.WARHEAD = {
   rocket:    { none: 0.3,  light: 1.0, heavy: 1.0,  building: 0.75 },
   shell:     { none: 0.45, light: 0.9, heavy: 1.0,  building: 0.9 },
   artillery: { none: 1.0,  light: 0.8, heavy: 0.55, building: 1.1 },
+  sniper:    { none: 1.0,  light: 0.08, heavy: 0.04, building: 0.04 },
+  laser:     { none: 0.8,  light: 1.0, heavy: 1.1,  building: 0.8 },
+  fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0 },
+  super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0 },
 };
 
 TB.BUILDINGS = {
@@ -55,7 +67,7 @@ TB.BUILDINGS = {
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa.",
     w: 1, h: 1, hp: 450, cost: 500, power: -10, armor: 'building', sight: 6, req: ['barracks'],
-    weapon: { dmg: 16, range: 5.5, rate: 0.35, warhead: 'bullet', proj: 'bullet' }, turret: true,
+    weapon: { dmg: 16, range: 5.5, rate: 0.35, warhead: 'bullet', proj: 'bullet', canAir: true }, turret: true,
   },
   cannon: {
     name: "To'p minorasi", desc: "Texnikaga qarshi kuchli mudofaa.",
@@ -66,8 +78,30 @@ TB.BUILDINGS = {
     name: 'Tadqiqot markazi', desc: "Og'ir tank va ilg'or texnologiyalar.",
     w: 2, h: 2, hp: 800, cost: 1500, power: -100, armor: 'building', sight: 5, req: ['radar'],
   },
+  airfield: {
+    name: 'Aerodrom', desc: "Vertolyotlarni ishlab chiqaradi.",
+    w: 2, h: 2, hp: 700, cost: 1000, power: -30, armor: 'building', sight: 6, req: ['radar'], produces: 'air',
+  },
+  shipyard: {
+    name: 'Kema zavodi', desc: "Suvda quriladi. Harbiy kemalar ishlab chiqaradi.",
+    w: 3, h: 3, hp: 1000, cost: 1000, power: -20, armor: 'building', sight: 6, req: ['refinery'], produces: 'naval', naval: true,
+  },
+  orbital: {
+    name: 'Orbital zarba stansiyasi', desc: "Superqurol: har 5 daqiqada xaritaning istalgan nuqtasiga lazer zarbasi.",
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 0,
+    superweapon: { name: 'Orbital zarba', charge: 300, dmg: 950, radius: 3.2, delay: 2.2 },
+  },
+  missile: {
+    name: 'Raketa shaxtasi', desc: "Superqurol: har 5 daqiqada ulkan ballistik raketa.",
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 1,
+    superweapon: { name: 'Ballistik raketa', charge: 300, dmg: 1100, radius: 3.6, delay: 3.5 },
+  },
+  house: {
+    name: 'Fuqaro binosi', desc: "Piyodalar ichiga kirib mudofaa qila oladi (5 tagacha).",
+    w: 2, h: 2, hp: 900, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, garrison: 5,
+  },
 };
-TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'cannon', 'tech'];
+TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'cannon', 'airfield', 'shipyard', 'tech', 'orbital', 'missile'];
 
 TB.UNITS = {
   rifle: {
@@ -78,12 +112,12 @@ TB.UNITS = {
   rocket: {
     name: 'Raketachi', desc: "Texnika va binolarga qarshi samarali.",
     cat: 'infantry', cost: 300, hp: 90, speed: 38, armor: 'none', sight: 6, radius: 5, infantry: true,
-    weapon: { dmg: 46, range: 5.5, rate: 2.2, warhead: 'rocket', proj: 'rocket', speed: 280 }, req: [],
+    weapon: { dmg: 46, range: 5.5, rate: 2.2, warhead: 'rocket', proj: 'rocket', speed: 280, canAir: true }, req: [],
   },
   scout: {
     name: 'Razvedka mashinasi', desc: "Tez, yengil zirhli. Pulemyot bilan.",
     cat: 'vehicle', cost: 500, hp: 220, speed: 92, armor: 'light', sight: 8, radius: 9, turret: true,
-    weapon: { dmg: 13, range: 4.5, rate: 0.45, warhead: 'bullet', proj: 'bullet' }, req: [],
+    weapon: { dmg: 13, range: 4.5, rate: 0.45, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
   },
   ltank: {
     name: 'Yengil tank', desc: "Universal jangovar tank.",
@@ -110,9 +144,53 @@ TB.UNITS = {
     name: "Ko'chma shtab", desc: "Yangi joyda Shtabga aylanadi (D tugmasi).",
     cat: 'vehicle', cost: 2500, hp: 1000, speed: 34, armor: 'heavy', sight: 5, radius: 14, req: [],
   },
+  // --- Fraksiyaga xos birliklar ---
+  sniper: {
+    name: 'Snayper', desc: "Juda uzoqdan piyodani bir o'q bilan yo'q qiladi.",
+    cat: 'infantry', cost: 600, hp: 80, speed: 36, armor: 'none', sight: 9, radius: 5, infantry: true, faction: 0,
+    weapon: { dmg: 125, range: 8, rate: 3, warhead: 'sniper', proj: 'bullet' }, req: ['radar'],
+  },
+  grenad: {
+    name: 'Granatachi', desc: "Granata otadi, guruhlarga keng zarar.",
+    cat: 'infantry', cost: 250, hp: 115, speed: 36, armor: 'none', sight: 6, radius: 5, infantry: true, faction: 1,
+    weapon: { dmg: 42, range: 5, rate: 2, warhead: 'artillery', proj: 'grenade', speed: 170, splash: 0.9 }, req: [],
+  },
+  laser: {
+    name: 'Lazer tanki', desc: "Kuchli lazer nuri, zirhni teshadi.",
+    cat: 'vehicle', cost: 1300, hp: 430, speed: 58, armor: 'heavy', sight: 7, radius: 12, turret: true, faction: 0,
+    weapon: { dmg: 72, range: 6, rate: 2.2, warhead: 'laser', proj: 'beam' }, req: ['tech'],
+  },
+  flame: {
+    name: 'Olovli tank', desc: "Yaqin masofada piyoda va binolarni yondiradi.",
+    cat: 'vehicle', cost: 1000, hp: 540, speed: 50, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 1,
+    weapon: { dmg: 20, range: 3.5, rate: 0.3, warhead: 'fire', proj: 'flame', splash: 0.8 }, req: ['tech'],
+  },
+  // --- Umumiy maxsus birliklar ---
+  engineer: {
+    name: 'Muhandis', desc: "Dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi.",
+    cat: 'infantry', cost: 500, hp: 75, speed: 34, armor: 'none', sight: 4, radius: 5, infantry: true, engineer: true, req: [],
+  },
+  heli: {
+    name: 'Hujumchi vertolyot', desc: "Uchadi, yer nishonlariga raketa otadi. Faqat zenit qurollari ura oladi.",
+    cat: 'air', cost: 1200, hp: 280, speed: 115, armor: 'light', sight: 7, radius: 12, air: true,
+    weapon: { dmg: 36, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
+  },
+  gunboat: {
+    name: 'Patrul kemasi', desc: "Tez kema. Pulemyoti havo nishonlariga ham otadi.",
+    cat: 'naval', cost: 600, hp: 360, speed: 72, armor: 'light', sight: 7, radius: 12, naval: true, turret: true,
+    weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
+  },
+  destroyer: {
+    name: 'Esminets', desc: "Og'ir kema, qirg'oqni uzoqdan o'qqa tutadi.",
+    cat: 'naval', cost: 1400, hp: 750, speed: 48, armor: 'heavy', sight: 8, radius: 16, naval: true, turret: true,
+    weapon: { dmg: 65, range: 8.5, minRange: 2, rate: 2.6, warhead: 'artillery', proj: 'arty', speed: 260, splash: 1.1 }, req: ['radar'],
+  },
 };
 
-TB.PRODUCER = { building: 'hq', infantry: 'barracks', vehicle: 'factory' };
+TB.PRODUCER = { building: 'hq', infantry: 'barracks', vehicle: 'factory', air: 'airfield', naval: 'shipyard' };
+TB.CATS = ['building', 'infantry', 'vehicle', 'air', 'naval'];
+// Veteranlik: 3 va 7 ta yo'q qilishda daraja oshadi
+TB.rank = (kills) => (kills >= 7 ? 2 : kills >= 3 ? 1 : 0);
 
 TB.DIFFICULTY = {
   easy:   { name: 'Oson',  income: 0.75, build: 0.8, firstWave: 330, wave: 5,  waveGrow: 1, waveMax: 12, credits: 4000 },

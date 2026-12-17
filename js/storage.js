@@ -37,7 +37,12 @@ TB.Storage = (function () {
     SLOTS,
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
-    settings() { return Object.assign({ volume: 0.6, scroll: 1, music: true }, get(KEYS.settings, {})); },
+    settings() {
+      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: '3d' }, get(KEYS.settings, {}));
+      // 2-versiya: yangi 3D grafika standart bo'ldi
+      if (!s.gfxV) { s.gfx = '3d'; s.gfxV = 2; }
+      return s;
+    },
     saveSettings(s) { set(KEYS.settings, s); },
 
     // O'yin natijasini yozish

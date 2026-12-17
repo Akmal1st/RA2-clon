@@ -13,24 +13,40 @@ TB.UI = (function () {
     mouse: { x: -1, y: -1, inside: false }, groups: {}, tab: 'building',
   };
   let settings = TB.Storage.settings();
+  let pixCanvas = null, pixCtx = null;
   let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
   const keys = {};
   const buttons = {};
   const TABS = {
     building: TB.BUILD_ORDER,
-    infantry: ['rifle', 'rocket'],
-    vehicle: ['scout', 'ltank', 'htank', 'arty', 'harvester', 'mcv'],
+    infantry: ['rifle', 'rocket', 'grenad', 'sniper', 'engineer'],
+    vehicle: ['scout', 'ltank', 'htank', 'laser', 'flame', 'arty', 'harvester', 'mcv', 'heli', 'gunboat', 'destroyer'],
   };
 
   // ---------- Yordamchilar ----------
+  // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
+  let zoom = 1;
+  const GFX_NEXT = { '3d': 'real', real: 'pixel', pixel: '3d' };
+  const GFX_NAME = { '3d': '3D modellar', real: 'chizilgan 2D', pixel: 'pikselli' };
+  const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
-    return x >= cam.x - m && y >= cam.y - m && x <= cam.x + canvas.width + m && y <= cam.y + canvas.height + m;
+    const [sx, sy] = TB.Iso.toScreen(x, y);
+    return sx >= cam.x - m && sy >= cam.y - m && sx <= cam.x + VW() + m && sy <= cam.y + VH() + m;
   }
   function clampCam() {
-    cam.x = TB.U.clamp(cam.x, 0, Math.max(0, S.W * T - canvas.width));
-    cam.y = TB.U.clamp(cam.y, 0, Math.max(0, S.H * T - canvas.height));
+    const minX = -S.H * T, maxX = S.W * T - VW();
+    const minY = -80, maxY = ((S.W + S.H) * T) / 2 - VH();
+    cam.x = maxX < minX ? (minX + maxX) / 2 : TB.U.clamp(cam.x, minX, maxX);
+    cam.y = maxY < minY ? (minY + maxY) / 2 : TB.U.clamp(cam.y, minY, maxY);
   }
-  function centerOn(x, y) { cam.x = x - canvas.width / 2; cam.y = y - canvas.height / 2; clampCam(); }
+  function centerOn(x, y) {
+    const [sx, sy] = TB.Iso.toScreen(x, y);
+    cam.x = sx - VW() / 2; cam.y = sy - VH() / 2; clampCam();
+  }
+  // Kanvas pikseli -> dunyo koordinatasi
+  function toWorld(mx, my) { return TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y); }
+  // Dunyo -> kanvas pikseli
+  function toCanvas(wx, wy, z = 0) { const [sx, sy] = TB.Iso.toScreen(wx, wy, z); return [(sx - cam.x) * zoom, (sy - cam.y) * zoom]; }
 
   function notify(text, cls = '') {
     const n = $('#notify');
@@ -43,23 +59,31 @@ TB.UI = (function () {
     setTimeout(() => d.remove(), 4300);
   }
 
-  function pick(wx, wy) {
+  // Kanvas koordinatasi bo'yicha ob'ektni topish (balandlikni hisobga olib)
+  function pick(mx, my) {
     let best = null, bd = 1e9;
     for (const e of S.entities) {
-      if (e.dead || !E.visibleToPlayer(S, e)) continue;
-      if (e.t === 'u') {
-        const r = TB.UNITS[e.kind].radius + 5;
-        const d = Math.hypot(e.x - wx, e.y - wy);
-        if (d < r && d < bd) { bd = d; best = e; }
-      }
+      if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
+      const d = TB.UNITS[e.kind];
+      const [cx, cy] = toCanvas(e.x, e.y, d.air ? 44 : d.infantry ? 9 : 7);
+      const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
+      const dist = Math.hypot((mx - cx) * 0.8, my - cy);
+      if (dist < r && dist < bd) { bd = dist; best = e; }
     }
     if (best) return best;
-    const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    let bestB = null, bestD = -1e9;
     for (const e of S.entities) {
       if (e.dead || e.t !== 'b' || !E.visibleToPlayer(S, e)) continue;
-      if (tx >= e.tx && tx < e.tx + e.w && ty >= e.ty && ty < e.ty + e.h) return e;
+      const h = TB.R.B_HEIGHT[e.kind] * 0.75;
+      for (const z of [0, h * 0.5, h]) {
+        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z);
+        if (wx >= e.tx * T && wx < (e.tx + e.w) * T && wy >= e.ty * T && wy < (e.ty + e.h) * T) {
+          if (e.x + e.y > bestD) { bestD = e.x + e.y; bestB = e; }
+          break;
+        }
+      }
     }
-    return null;
+    return bestB;
   }
 
   function selectedEntities() {
@@ -85,9 +109,9 @@ TB.UI = (function () {
     });
   }
 
-  function command(wx, wy, attackMove) {
+  function command(wx, wy, attackMove, target) {
     const units = ownUnitsSelected();
-    const target = pick(wx, wy);
+    if (target === undefined) { const [cmx, cmy] = toCanvas(wx, wy); target = pick(cmx, cmy); }
     if (!units.length) {
       // Bino tanlangan bo'lsa: yig'ilish nuqtasi
       const bs = selectedEntities().filter((e) => e.t === 'b' && e.owner === 0 && TB.BUILDINGS[e.kind].produces);
@@ -98,7 +122,29 @@ TB.UI = (function () {
       }
       return;
     }
-    if (target && target.owner !== 0) {
+    if (target && target.t === 'b') {
+      const engs = units.filter((u) => TB.UNITS[u.kind].engineer);
+      const inf = units.filter((u) => TB.UNITS[u.kind].infantry && TB.UNITS[u.kind].weapon);
+      const maxHp = TB.BUILDINGS[target.kind].hp;
+      // Piyoda — neytral yoki o'z binosiga kiradi
+      if (target.kind === 'house' && (target.owner === 2 || target.owner === 0) && inf.length) {
+        for (const u of inf) E.orderEnter(S, u, target);
+        const others = units.filter((u) => !inf.includes(u));
+        for (const [u, x, y] of formation(others, target.x, target.y + T * 2)) E.orderMove(S, u, x, y);
+        ui.marker = { x: target.x, y: target.y, t: realTime, color: '#7dd0ff' };
+        TB.Audio.play('move');
+        return;
+      }
+      // Muhandis — dushman binosini egallaydi yoki o'zinikini ta'mirlaydi
+      if (engs.length && target.kind !== 'house' && (E.isEnemy(target.owner, 0) || (target.owner === 0 && target.hp < maxHp))) {
+        for (const u of engs) E.orderEnter(S, u, target);
+        for (const u of units) if (!engs.includes(u)) { if (E.isEnemy(target.owner, 0)) E.orderAttack(S, u, target); }
+        ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ffe050' };
+        TB.Audio.play('attack');
+        return;
+      }
+    }
+    if (target && E.isEnemy(target.owner, 0)) {
       for (const u of units) E.orderAttack(S, u, target);
       ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ff5050' };
       TB.Audio.play('attack');
@@ -122,7 +168,8 @@ TB.UI = (function () {
 
   function tryPlace() {
     const d = TB.BUILDINGS[ui.placing];
-    const tx = Math.floor((ui.mouse.x + cam.x) / T - d.w / 2 + 0.5), ty = Math.floor((ui.mouse.y + cam.y) / T - d.h / 2 + 0.5);
+    const [mwx, mwy] = toWorld(ui.mouse.x, ui.mouse.y);
+    const tx = Math.floor(mwx / T - d.w / 2 + 0.5), ty = Math.floor(mwy / T - d.h / 2 + 0.5);
     const b = E.place(S, 0, tx, ty);
     if (b) { ui.placing = null; }
     else { TB.Audio.play('error'); notify("Bu yerga qurib bo'lmaydi", 'warn'); }
@@ -148,6 +195,16 @@ TB.UI = (function () {
       }
     });
     canvas.addEventListener('mouseleave', () => { ui.mouse.inside = false; });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!S) return;
+      const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
+      zoom = TB.U.clamp(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.45, 1.6);
+      // Sichqoncha ostidagi nuqta joyida qolsin
+      const [sx, sy] = TB.Iso.toScreen(wx, wy);
+      cam.x = sx - ui.mouse.x / zoom; cam.y = sy - ui.mouse.y / zoom;
+      clampCam();
+    }, { passive: false });
     canvas.addEventListener('mouseenter', (e) => {
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
@@ -155,32 +212,42 @@ TB.UI = (function () {
     canvas.addEventListener('mousedown', (e) => {
       TB.Audio.init(); TB.Audio.startMusic();
       if (!S || paused) return;
-      const wx = ui.mouse.x + cam.x, wy = ui.mouse.y + cam.y;
+      const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
       if (e.button === 0) {
         if (ui.placing) { tryPlace(); return; }
-        if (ui.attackMove) { command(wx, wy, true); ui.attackMove = false; canvas.style.cursor = ''; return; }
+        if (ui.superTarget) {
+          const b = S.byId.get(ui.superTarget);
+          ui.superTarget = 0; canvas.style.cursor = '';
+          if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uchirildi!', 'alert');
+          return;
+        }
+        if (ui.attackMove) { command(wx, wy, true, pick(ui.mouse.x, ui.mouse.y)); ui.attackMove = false; canvas.style.cursor = ''; return; }
         ui.drag = { x0: ui.mouse.x, y0: ui.mouse.y, x1: ui.mouse.x, y1: ui.mouse.y, active: false, shift: e.shiftKey };
       } else if (e.button === 2) {
         if (ui.placing) { ui.placing = null; return; }
+        if (ui.superTarget) { ui.superTarget = 0; canvas.style.cursor = ''; return; }
         if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; return; }
-        command(wx, wy, e.ctrlKey);
+        command(wx, wy, e.ctrlKey, pick(ui.mouse.x, ui.mouse.y));
       }
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button !== 0 || !ui.drag || !S) return;
       const d = ui.drag; ui.drag = null;
       if (d.active) {
-        const x0 = Math.min(d.x0, d.x1) + cam.x, x1 = Math.max(d.x0, d.x1) + cam.x;
-        const y0 = Math.min(d.y0, d.y1) + cam.y, y1 = Math.max(d.y0, d.y1) + cam.y;
+        const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
+        const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
         if (!d.shift) ui.selected.clear();
         let any = false;
-        const inBox = S.entities.filter((u) => !u.dead && u.t === 'u' && u.owner === 0 && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1);
+        const inBox = S.entities.filter((u) => {
+          if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
+          const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
+          return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+        });
         const combat = inBox.filter((u) => u.kind !== 'harvester');
         for (const u of (combat.length ? combat : inBox)) { ui.selected.add(u.id); any = true; }
         if (any) TB.Audio.play('select');
       } else {
-        const wx = d.x0 + cam.x, wy = d.y0 + cam.y;
-        const t = pick(wx, wy);
+        const t = pick(d.x0, d.y0);
         if (!d.shift) ui.selected.clear();
         if (t) {
           if (d.shift && ui.selected.has(t.id)) ui.selected.delete(t.id); else ui.selected.add(t.id);
@@ -191,7 +258,7 @@ TB.UI = (function () {
     });
     canvas.addEventListener('dblclick', () => {
       if (!S) return;
-      const t = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      const t = pick(ui.mouse.x, ui.mouse.y);
       if (!t || t.t !== 'u' || t.owner !== 0) return;
       for (const u of S.entities) {
         if (!u.dead && u.t === 'u' && u.owner === 0 && u.kind === t.kind && onScreen(u.x, u.y)) ui.selected.add(u.id);
@@ -223,6 +290,7 @@ TB.UI = (function () {
       const k = e.key.toLowerCase();
       if (e.key === 'Escape') {
         if (ui.placing) ui.placing = null;
+        else if (ui.superTarget) { ui.superTarget = 0; canvas.style.cursor = ''; }
         else if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; }
         else if (paused) resume();
         else showPause();
@@ -258,7 +326,11 @@ TB.UI = (function () {
         const sel = selectedEntities();
         if (sel.length) centerOn(sel[0].x, sel[0].y);
       } else if (k === 'p') showPause();
-      else if (k === 'q') setTab('building');
+      else if (k === 'g') {
+        settings.gfx = GFX_NEXT[settings.gfx] || '3d';
+        TB.Storage.saveSettings(settings);
+        notify('Grafika: ' + GFX_NAME[settings.gfx]);
+      } else if (k === 'q') setTab('building');
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
       else if (e.key === 'Delete') sellSelected();
@@ -284,6 +356,7 @@ TB.UI = (function () {
     for (const [tab, kinds] of Object.entries(TABS)) {
       for (const kind of kinds) {
         const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+        if (def.faction !== undefined && def.faction !== S.players[0].faction) continue;
         const el = document.createElement('div');
         el.className = 'bbtn'; el.dataset.tab = tab; el.dataset.kind = kind;
         const ic = TB.R.icon(kind, 0);
@@ -328,6 +401,19 @@ TB.UI = (function () {
     $('#powertext').textContent = `⚡ ${p.powerUsed}/${p.power}`;
     $('#powertext').classList.toggle('low', p.lowPower);
     $('#gametime').textContent = TB.U.fmtTime(S.time);
+    // Superqurol paneli
+    const sp = $('#superpanel');
+    const sws = S.entities.filter((e) => !e.dead && e.owner === 0 && e.t === 'b' && TB.BUILDINGS[e.kind].superweapon && e.built >= 1);
+    if (!sws.length) { sp.style.display = 'none'; }
+    else {
+      sp.style.display = '';
+      const b = sws[0], sw = TB.BUILDINGS[b.kind].superweapon;
+      const ready = b.charge >= sw.charge;
+      sp.classList.toggle('ready', ready);
+      sp.dataset.id = b.id;
+      sp.innerHTML = `<div class="swname">${TB.U.esc(sw.name)}</div><div class="swbar"><div style="width:${(b.charge / sw.charge) * 100}%"></div></div>` +
+        `<div class="swstate">${ready ? 'TAYYOR — bosing va nishonni tanlang' : TB.U.fmtTime(sw.charge - b.charge) + (p.lowPower ? ' (energiya yetmaydi)' : '')}</div>`;
+    }
     for (const [kind, b] of Object.entries(buttons)) {
       const cat = E.catOf(kind);
       const q = p.queues[cat];
@@ -358,9 +444,14 @@ TB.UI = (function () {
       html += `<div class="shp">HP: ${Math.ceil(e.hp)} / ${d.hp}</div>`;
       if (e.t === 'u' && e.kills) html += `<div class="shp">Yo'q qilgan: ${e.kills}</div>`;
       if (e.kind === 'harvester') html += `<div class="shp">Yuk: ${Math.floor(e.cargo)} / ${d.capacity}</div>`;
+      if (e.t === 'u' && e.kills >= 3) html += `<div class="shp">${e.kills >= 7 ? 'Elita ★★ (+50% zarar, o\'zini tiklaydi)' : 'Veteran ★ (+25% zarar)'}</div>`;
+      if (e.garrison) html += `<div class="shp">Ichida: ${e.garrison.length} / ${d.garrison} askar</div>`;
+      if (d.superweapon) html += `<div class="shp">Zaryad: ${Math.floor((e.charge / d.superweapon.charge) * 100)}%</div>`;
       if (e.owner === 0) {
         html += '<div class="sbtns">';
-        if (e.t === 'b') {
+        if (e.kind === 'house') {
+          if (e.garrison && e.garrison.length) html += `<button data-act="evac">Chiqarish</button>`;
+        } else if (e.t === 'b') {
           html += `<button data-act="repair">${e.repairing ? "Ta'mirni to'xtatish" : "Ta'mirlash"}</button>`;
           html += `<button data-act="sell">Sotish</button>`;
           if (d.produces) html += `<button data-act="primary">Asosiy</button>`;
@@ -393,6 +484,7 @@ TB.UI = (function () {
     else if (act === 'repair') { for (const e of sel) if (e.t === 'b') e.repairing = !e.repairing; }
     else if (act === 'primary') { for (const e of sel) if (e.t === 'b') { S.players[0].primary[TB.BUILDINGS[e.kind].produces] = e.id; notify('Asosiy bino tanlandi'); } }
     else if (act === 'deploy') deploySelected();
+    else if (act === 'evac') { for (const e of sel) if (e.garrison && e.owner === 0) E.evacuate(S, e); }
     else if (act === 'stop') { for (const u of ownUnitsSelected()) E.orderStop(S, u); }
     else if (act === 'amove') { ui.attackMove = true; canvas.style.cursor = 'crosshair'; }
     refreshSelInfo();
@@ -446,9 +538,10 @@ TB.UI = (function () {
         </div>
         <label>Xarita raqami (seed)</label>
         <input type="number" id="ng-seed" value="${seed}">
-        <div class="sides">
-          <div><span class="dot" style="background:${TB.TEAMS[0].color}"></span> Siz: ${TB.TEAMS[0].name}</div>
-          <div><span class="dot" style="background:${TB.TEAMS[1].color}"></span> Raqib: ${TB.TEAMS[1].name}</div>
+        <label>Tomoningiz</label>
+        <div class="factions">
+          ${TB.FACTIONS.map((f, i) => `<label class="faction"><input type="radio" name="faction" value="${i}" ${i === 0 ? 'checked' : ''}>
+            <span class="dot" style="background:${f.color}"></span> <b>${f.name}</b><div class="fdesc">${f.desc}</div></label>`).join('')}
         </div>
       </div>
       <div class="menu row">
@@ -507,10 +600,17 @@ TB.UI = (function () {
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
+        <label>Grafika uslubi</label>
+        <div class="radios">
+          <label><input type="radio" name="gfx" value="3d" ${settings.gfx === '3d' ? 'checked' : ''}> 3D modellar (Kenney)</label>
+          <label><input type="radio" name="gfx" value="real" ${settings.gfx === 'real' ? 'checked' : ''}> Chizilgan 2D</label>
+          <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
+        </div>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
+    o.querySelectorAll('input[name=gfx]').forEach((r) => { r.onchange = () => { settings.gfx = r.value; TB.Storage.saveSettings(settings); }; });
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
   }
 
@@ -527,11 +627,18 @@ TB.UI = (function () {
           <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
+          <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
+          <tr><td>G</td><td>Grafika: 3D / chizilgan 2D / pikselli</td></tr>
+          <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
+          <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
+          <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
           <tr><td>Q / W / E</td><td>Binolar / Piyoda / Texnika bo'limi</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
+        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, lazer tanki, orbital zarba. Qizil Qum Legioni — granatachi, olovli tank, ballistik raketa. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Veteranlik:</b> 3 ta yo'q qilish — veteran ★ (+25% zarar), 7 ta — elita ★★ (+50% zarar, o'zini tiklaydi).</p>
         <p>Qurish panelida: chap tugma — navbatga qo'shish (Shift — 5 ta), o'ng tugma — bekor qilish. Bino tayyor bo'lgach, uni bosib xaritaga joylang.</p>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
@@ -556,7 +663,7 @@ TB.UI = (function () {
     paused = true;
     const s = rec.stats;
     overlay(`<h1 class="title ${result}">${result === 'win' ? "G'ALABA!" : "MAG'LUBIYAT"}</h1>
-      <div class="subtitle">${result === 'win' ? "Qizil Qum Legioni tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
+      <div class="subtitle">${result === 'win' ? TB.TEAMS[1].name + " tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
       <div class="stats">
         <div class="stat"><div class="sv">${rec.score}</div><div class="sl">Ball</div></div>
         <div class="stat"><div class="sv">${TB.U.fmtTime(rec.duration)}</div><div class="sl">Vaqt</div></div>
@@ -592,7 +699,8 @@ TB.UI = (function () {
       const diff = document.querySelector('input[name=diff]:checked').value;
       const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
       const seed = parseInt($('#ng-seed').value, 10) || 1;
-      startGame(TB.Game.newState({ seed, size, difficulty: diff }));
+      const faction = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
+      startGame(TB.Game.newState({ seed, size, difficulty: diff, faction }));
       notify(`O'yin boshlandi · ${TB.DIFFICULTY[diff].name}`);
       notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
     },
@@ -671,7 +779,7 @@ TB.UI = (function () {
     if (S) {
       if (!paused && !S.over) {
         // Kamera
-        const sp = 900 * settings.scroll * dt;
+        const sp = (900 * settings.scroll * dt) / zoom;
         if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
         if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
         if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag) {
@@ -689,17 +797,39 @@ TB.UI = (function () {
         if (autosaveT <= 0) { autosaveT = 60; autosave(); }
         if (S.over) endGame();
       }
-      const h = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      const h = ui.mouse.inside ? pick(ui.mouse.x, ui.mouse.y) : null;
+      ui.mouseWorld = toWorld(ui.mouse.x, ui.mouse.y);
       ui.hoverId = h ? h.id : 0;
-      if (!ui.placing && !ui.attackMove) {
+      if (!ui.placing && !ui.attackMove && !ui.superTarget) {
         const own = ownUnitsSelected().length > 0;
         canvas.style.cursor = h && h.owner !== 0 && own ? 'crosshair' : h ? 'pointer' : '';
       }
-      TB.R.draw(g, S, cam, ui, realTime);
+      // Kamera titrashi (superqurol portlashi)
+      const dcam = { x: cam.x, y: cam.y };
+      if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
+      if (ui.superTarget) canvas.style.cursor = 'crosshair';
+      const use3d = settings.gfx === '3d' && TB.R3.ready;
+      if (!use3d) TB.R3.hide();
+      if (use3d) {
+        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height);
+        TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
+      } else if (settings.gfx === 'pixel') {
+        // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
+        const PX = 3;
+        const pw = Math.ceil(canvas.width / PX), ph = Math.ceil(canvas.height / PX);
+        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d', { willReadFrequently: true }); }
+        if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
+        TB.R.draw(pixCtx, S, dcam, ui, realTime, zoom / PX, PX);
+        TB.R.pixelate(pixCtx);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(pixCanvas, 0, 0, pw * PX, ph * PX);
+        TB.R.drawDragBox(g, ui);
+      } else TB.R.draw(g, S, dcam, ui, realTime, zoom);
       uiT -= dt;
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;
-      if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, canvas.width, canvas.height, hasRadar()); }
+      if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, VW(), VH(), hasRadar()); }
     } else {
       g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -710,12 +840,16 @@ TB.UI = (function () {
   let lastSelKey = '';
   function refreshSelInfoLight() {
     const sel = selectedEntities();
-    const key = sel.map((e) => e.id + ':' + Math.ceil(e.hp) + ':' + (e.repairing ? 1 : 0) + ':' + Math.floor(e.cargo || 0)).join(',');
+    const key = sel.map((e) => e.id + ':' + Math.ceil(e.hp) + ':' + (e.repairing ? 1 : 0) + ':' + Math.floor(e.cargo || 0) + ':' + (e.garrison ? e.garrison.length : '') + ':' + e.owner + ':' + Math.floor((e.charge || 0) / 3)).join(',');
     if (key !== lastSelKey) { lastSelKey = key; refreshSelInfo(); }
   }
 
+  let shakeAmt = 0;
+  function shake(n) { shakeAmt = Math.max(shakeAmt, n); }
+
   function init() {
     canvas = $('#game'); g = canvas.getContext('2d');
+    TB.R3.init($('#viewport'));
     mini = $('#minimap'); mg = mini.getContext('2d');
     TB.Audio.setVolume(settings.volume);
     TB.Audio.setMusic(settings.music);
@@ -723,13 +857,22 @@ TB.UI = (function () {
     resize();
     setupInput();
     $('#btn-menu').onclick = () => { if (S) showPause(); };
+    $('#superpanel').onclick = () => {
+      if (!S || paused) return;
+      const b = S.byId.get(+$('#superpanel').dataset.id);
+      if (!b) return;
+      const sw = TB.BUILDINGS[b.kind].superweapon;
+      if (b.charge < sw.charge) { TB.Audio.play('error'); notify(sw.name + ' hali tayyor emas', 'warn'); return; }
+      ui.superTarget = b.id; ui.placing = null; ui.attackMove = false;
+      notify('Nishonni tanlang (o\'ng tugma — bekor qilish)', 'warn');
+    };
     document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
     window.addEventListener('beforeunload', autosave);
     showMain();
     requestAnimationFrame(frame);
   }
 
-  return { init, onScreen, notify, get state() { return S; }, cam, ui, ACTIONS, startGame };
+  return { init, onScreen, notify, shake, get state() { return S; }, cam, ui, ACTIONS, startGame };
 })();
 
 window.addEventListener('load', () => TB.UI.init());

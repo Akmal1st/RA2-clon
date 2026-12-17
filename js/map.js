@@ -94,6 +94,19 @@ TB.Map = (function () {
       wells.push(cy * W + cx);
     }
     const b = starts[0];
+    // Har bir baza yonida kemalar uchun ko'l
+    {
+      // Yuqori yarmiga quriladi (pastki yarm 180° aks ettirilganda shu yerdan nusxalanadi)
+      const b1 = starts[1];
+      const lx = b1.x - 12, ly = b1.y - 4;
+      for (let y = -5; y <= 5; y++) for (let x = -6; x <= 6; x++) {
+        const d = Math.hypot(x / 1.3, y);
+        const tx = lx + x, ty = ly + y;
+        if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
+        if (d < 3.4 + R() * 0.6) set(tx, ty, WATER);
+        else if (d < 4.6 && get(tx, ty) === WATER) set(tx, ty, SAND);
+      }
+    }
     oreField(b.x + 8, b.y - 3, 3, false);
     oreField(b.x + 2, b.y - 11, 2.5, false);
     oreField(W * 0.5 - 6, H * 0.5 + 5, 3.5, true);

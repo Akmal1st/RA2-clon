@@ -6,12 +6,13 @@ TB.AI = (function () {
   const PLAN = [
     ['power', 1], ['refinery', 1], ['barracks', 1], ['power', 2], ['factory', 1], ['turret', 1],
     ['refinery', 2], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
-    ['power', 4], ['cannon', 2], ['barracks', 2], ['power', 5], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 6],
+    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2],
+    ['power', 7], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 8],
   ];
 
   function create(difficulty) {
     const D = TB.DIFFICULTY[difficulty];
-    return { t: 0, waveSize: D.wave, nextWave: D.firstWave, attacked: null, waves: 0, gather: null, mcvT: 0 };
+    return { t: 0, waveSize: D.wave, nextWave: D.firstWave, attacked: null, waves: 0, gather: null, mcvT: 0, skip: {}, engT: 0 };
   }
 
   function myHQ(S) { return S.entities.find((e) => !e.dead && e.t === 'b' && e.owner === 1 && e.kind === 'hq'); }
@@ -45,7 +46,7 @@ TB.AI = (function () {
   function enemyTarget(S, from) {
     let best = null, bd = 1e9;
     for (const e of S.entities) {
-      if (e.dead || e.owner !== 0) continue;
+      if (e.dead || e.owner !== 0 || TB.E.isAir(e)) continue;
       const d = Math.hypot(e.x - from.x, e.y - from.y) + (e.t === 'u' ? 300 : 0);
       if (d < bd) { bd = d; best = e; }
     }
@@ -81,12 +82,17 @@ TB.AI = (function () {
       } : base;
       const spot = findSpot(S, kind, center, isDef ? playerBase : null);
       if (spot) E().place(S, 1, spot[0], spot[1]);
-      else { E().cancel(S, 1, kind); }
+      else { E().cancel(S, 1, kind); ai.skip = ai.skip || {}; ai.skip[kind] = S.time + 240; }
     } else if (!bq.list.length && hq) {
       let next = null;
       if (p.powerUsed + 40 > p.power && (counts.power || 0) < 10) next = 'power';
       else {
-        for (const [k, n] of PLAN) if ((counts[k] || 0) < n) { next = k; break; }
+        const sup = p.faction === 0 ? 'orbital' : 'missile';
+        for (let [k, n] of PLAN) {
+          if (k === 'SUPER') k = sup;
+          if (ai.skip[k] && S.time < ai.skip[k]) continue;
+          if ((counts[k] || 0) < n && E().available(S, 1, k).ok) { next = k; break; }
+        }
         if (!next && p.credits > 2500) next = ['turret', 'cannon', 'power'][Math.floor(Math.random() * 3)];
       }
       if (next && E().available(S, 1, next).ok) E().enqueue(S, 1, next);
@@ -105,14 +111,62 @@ TB.AI = (function () {
     if (counts.factory && harvesters + queuedHarv < wantHarv) E().enqueue(S, 1, 'harvester');
 
     // 3. Qo'shin
-    if (counts.barracks && iq.list.length < 2 && p.credits > 250) {
-      E().enqueue(S, 1, Math.random() < 0.6 ? 'rifle' : 'rocket');
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    // Qurilish navbatda bo'lsa, pulni binolar uchun saqlash
+    const reserve = bq.list.length && !bq.ready ? 1200 : 0;
+    if (counts.barracks && iq.list.length < 2 && p.credits > 300 + reserve) {
+      const inf = ['rifle', 'rifle', 'rocket'];
+      if (p.faction === 1) inf.push('grenad', 'grenad');
+      else if (counts.radar) inf.push('sniper');
+      // Vaqti-vaqti bilan muhandis
+      const engs = S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'engineer').length;
+      if (S.time > 200 && engs < 1 && p.credits > 1200 && Math.random() < 0.25) E().enqueue(S, 1, 'engineer');
+      else E().enqueue(S, 1, pick(inf));
     }
-    if (counts.factory && vq.list.length < 2 && p.credits > 700) {
+    if (counts.factory && vq.list.length < 2 && p.credits > 800 + reserve) {
       const opts = ['ltank', 'ltank', 'scout'];
-      if (counts.tech) opts.push('htank', 'htank');
+      if (counts.tech) opts.push('htank', 'htank', p.faction === 0 ? 'laser' : 'flame', p.faction === 0 ? 'laser' : 'flame');
       if (counts.radar) opts.push('arty');
-      E().enqueue(S, 1, opts[Math.floor(Math.random() * opts.length)]);
+      E().enqueue(S, 1, pick(opts));
+    }
+    if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) E().enqueue(S, 1, 'heli');
+    if (counts.shipyard && !p.queues.naval.list.length && p.credits > 1200 && Math.random() < 0.4) E().enqueue(S, 1, counts.radar && Math.random() < 0.5 ? 'destroyer' : 'gunboat');
+
+    // Superqurol: o'yinchining eng zich binolar to'plamiga
+    for (const b of S.entities) {
+      if (b.dead || b.owner !== 1 || b.t !== 'b' || !TB.BUILDINGS[b.kind].superweapon) continue;
+      if (b.charge < TB.BUILDINGS[b.kind].superweapon.charge) continue;
+      let best = null, bs = 0;
+      const mine = S.entities.filter((e) => !e.dead && e.owner === 0 && (e.t === 'b' || TB.UNITS[e.kind].weapon));
+      for (const c of mine) {
+        let sc = 0;
+        for (const e of mine) if (Math.hypot(e.x - c.x, e.y - c.y) < T * 3.5) sc += e.t === 'b' ? 3 : 1;
+        if (sc > bs) { bs = sc; best = c; }
+      }
+      if (best) E().fireSuper(S, b, best.x, best.y);
+    }
+
+    // Muhandislar: eng yaqin o'yinchi binosini egallash
+    for (const u of S.entities) {
+      if (u.dead || u.owner !== 1 || u.kind !== 'engineer' || u.order.type === 'capture') continue;
+      let best = null, bd = 1e9;
+      for (const e of S.entities) {
+        if (e.dead || e.owner !== 0 || e.t !== 'b') continue;
+        const d = Math.hypot(e.x - u.x, e.y - u.y) + (e.kind === 'turret' || e.kind === 'cannon' ? 2000 : 0);
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (best) E().orderEnter(S, u, best);
+    }
+
+    // Piyodalarni yaqin neytral binolarga joylash
+    ai.garT = (ai.garT || 0) - 1;
+    if (ai.garT <= 0) {
+      ai.garT = 20;
+      const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < 3 && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
+      if (house) {
+        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !e.wave && e.order.type === 'idle').slice(0, 2);
+        for (const u of inf) { u.garrisoning = true; E().orderEnter(S, u, house); }
+      }
     }
 
     // Yig'ilish nuqtasi
@@ -133,7 +187,7 @@ TB.AI = (function () {
     // 5. Hujum to'lqinlari
     const idle = army.filter((u) => !u.wave);
     for (const u of idle) {
-      if (u.order.type === 'idle' && !u.target && Math.hypot(u.x - gx, u.y - gy) > T * 5) {
+      if (u.order.type === 'idle' && !u.target && Math.hypot(u.x - gx, u.y - gy) > T * 5 && !TB.UNITS[u.kind].naval) {
         E().orderMove(S, u, gx + (Math.random() - 0.5) * T * 4, gy + (Math.random() - 0.5) * T * 4, true);
       }
     }

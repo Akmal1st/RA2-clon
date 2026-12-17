@@ -12,15 +12,27 @@ Hech qanday o'rnatish yoki build kerak emas:
 
 ## O'yin
 
-**Fraksiyalar:** siz **Shimoliy Ittifoq** (ko'k), raqib **Qizil Qum Legioni** (qizil, kompyuter).
+**Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
+- **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
+- **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
 
 **Maqsad:** dushmanning barcha binolarini va ko'chma shtabini yo'q qilish.
 
-**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Tadqiqot markazi.
+**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Aerodrom, Kema zavodi (suvda), Tadqiqot markazi, superqurol. Xaritada neytral fuqaro binolari ham bor.
 
-**Birliklar:** Avtomatchi, Raketachi, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab.
+**Birliklar:** Avtomatchi, Raketachi, Muhandis, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab, Hujumchi vertolyot, Patrul kemasi, Esminets va fraksiyaga xos birliklar.
+
+**Maxsus mexanikalar:**
+- Muhandis dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi
+- Piyodalar fuqaro binolariga kirib, ichidan o'q uzadi (5 tagacha)
+- Superqurollar har 5 daqiqada zaryadlanadi; raqib ogohlantiriladi
+- Vertolyotlarga faqat zenit qurollari (raketachi, pulemyotlar) ura oladi; kemalar faqat suvda yuradi
+- Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
+- Izometrik **3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
+- Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
+- Uch grafika uslubi: **3D modellar** (standart), **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
@@ -39,6 +51,8 @@ Hech qanday o'rnatish yoki build kerak emas:
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
+| Sichqoncha g'ildiragi | Zoom |
+| G | Grafika: 3D / chizilgan 2D / pikselli |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E | Binolar / Piyoda / Texnika bo'limi |
 | Delete | Binoni sotish |
@@ -62,8 +76,16 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 | `js/path.js` | A* yo'l topish |
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
-| `js/render.js` | Canvas grafikasi |
+| `js/render.js` | Izometrik canvas grafikasi (2D uslublar, 3D ustidagi HP, tuman, effektlar) |
+| `js/render3d.js` | 3D renderer: Kenney modellari, yer, suv, soyalar |
+| `js/assets3d.js` | Kenney GLB modellari (base64, internetsiz ishlashi uchun) |
+| `js/assetsfx.js` | Kenney portlash/tutun sprite atlasi (base64) |
+| `lib/` | three.js r147 va GLTFLoader (MIT), Kenney litsenziyasi (CC0) |
 | `js/game.js` | Simulyatsiya, saqlash/yuklash, g'alaba shartlari |
 | `js/ui.js` | Kiritish, yon panel, menyular, asosiy tsikl |
 | `js/storage.js` | localStorage bilan ishlash |
 | `js/audio.js` | Sintezlangan ovozlar |
+
+## Grafika manbalari
+
+3D modellar va effektlar: **Kenney** (www.kenney.nl), Space Kit, Nature Kit, Watercraft Pack va Smoke Particles, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Nature Kit ranglari tabiiyroq ko'rinish uchun o'zgartirilgan. Renderer: three.js (MIT, `lib/three.LICENSE`).
