@@ -139,10 +139,11 @@ TB.Game = (function () {
       if (e.dead || e.t !== 'b') continue;
       const f = e.hp / TB.BUILDINGS[e.kind].hp;
       if (f < 0.5 && Math.random() < (0.6 - f) * dt * 8) {
-        S.effects.push({ type: 'smoke', x: (e.tx + Math.random() * e.w) * T, y: (e.ty + Math.random() * e.h) * T, t: 0, dur: 1.4, r: 5 });
+        S.effects.push({ type: 'smoke', x: (e.tx + Math.random() * e.w) * T, y: (e.ty + Math.random() * e.h) * T, z: 14, t: 0, dur: 1.6, r: 6 });
       }
       if (e.kind === 'power' && e.built >= 1 && Math.random() < dt * 2) {
-        S.effects.push({ type: 'smoke', x: e.x + (Math.random() < 0.5 ? -9 : 9), y: e.y - 6, t: 0, dur: 1.6, r: 3 });
+        const left = Math.random() < 0.5;
+        S.effects.push({ type: 'smoke', x: left ? e.tx * T + 18 : (e.tx + e.w) * T - 18, y: e.ty * T + (left ? 18 : 20), z: 36, t: 0, dur: 2, r: 5 });
       }
     }
     for (const f of S.effects) f.t += dt;

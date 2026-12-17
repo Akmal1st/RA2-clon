@@ -23,14 +23,27 @@ TB.UI = (function () {
   };
 
   // ---------- Yordamchilar ----------
+  // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
+  let zoom = 0.85;
+  const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
-    return x >= cam.x - m && y >= cam.y - m && x <= cam.x + canvas.width + m && y <= cam.y + canvas.height + m;
+    const [sx, sy] = TB.Iso.toScreen(x, y);
+    return sx >= cam.x - m && sy >= cam.y - m && sx <= cam.x + VW() + m && sy <= cam.y + VH() + m;
   }
   function clampCam() {
-    cam.x = TB.U.clamp(cam.x, 0, Math.max(0, S.W * T - canvas.width));
-    cam.y = TB.U.clamp(cam.y, 0, Math.max(0, S.H * T - canvas.height));
+    const minX = -S.H * T, maxX = S.W * T - VW();
+    const minY = -80, maxY = ((S.W + S.H) * T) / 2 - VH();
+    cam.x = maxX < minX ? (minX + maxX) / 2 : TB.U.clamp(cam.x, minX, maxX);
+    cam.y = maxY < minY ? (minY + maxY) / 2 : TB.U.clamp(cam.y, minY, maxY);
   }
-  function centerOn(x, y) { cam.x = x - canvas.width / 2; cam.y = y - canvas.height / 2; clampCam(); }
+  function centerOn(x, y) {
+    const [sx, sy] = TB.Iso.toScreen(x, y);
+    cam.x = sx - VW() / 2; cam.y = sy - VH() / 2; clampCam();
+  }
+  // Kanvas pikseli -> dunyo koordinatasi
+  function toWorld(mx, my) { return TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y); }
+  // Dunyo -> kanvas pikseli
+  function toCanvas(wx, wy, z = 0) { const [sx, sy] = TB.Iso.toScreen(wx, wy, z); return [(sx - cam.x) * zoom, (sy - cam.y) * zoom]; }
 
   function notify(text, cls = '') {
     const n = $('#notify');
@@ -43,23 +56,31 @@ TB.UI = (function () {
     setTimeout(() => d.remove(), 4300);
   }
 
-  function pick(wx, wy) {
+  // Kanvas koordinatasi bo'yicha ob'ektni topish (balandlikni hisobga olib)
+  function pick(mx, my) {
     let best = null, bd = 1e9;
     for (const e of S.entities) {
-      if (e.dead || !E.visibleToPlayer(S, e)) continue;
-      if (e.t === 'u') {
-        const r = TB.UNITS[e.kind].radius + 5;
-        const d = Math.hypot(e.x - wx, e.y - wy);
-        if (d < r && d < bd) { bd = d; best = e; }
-      }
+      if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
+      const d = TB.UNITS[e.kind];
+      const [cx, cy] = toCanvas(e.x, e.y, d.infantry ? 9 : 7);
+      const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
+      const dist = Math.hypot((mx - cx) * 0.8, my - cy);
+      if (dist < r && dist < bd) { bd = dist; best = e; }
     }
     if (best) return best;
-    const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    let bestB = null, bestD = -1e9;
     for (const e of S.entities) {
       if (e.dead || e.t !== 'b' || !E.visibleToPlayer(S, e)) continue;
-      if (tx >= e.tx && tx < e.tx + e.w && ty >= e.ty && ty < e.ty + e.h) return e;
+      const h = TB.R.B_HEIGHT[e.kind] * 0.75;
+      for (const z of [0, h * 0.5, h]) {
+        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z);
+        if (wx >= e.tx * T && wx < (e.tx + e.w) * T && wy >= e.ty * T && wy < (e.ty + e.h) * T) {
+          if (e.x + e.y > bestD) { bestD = e.x + e.y; bestB = e; }
+          break;
+        }
+      }
     }
-    return null;
+    return bestB;
   }
 
   function selectedEntities() {
@@ -87,7 +108,8 @@ TB.UI = (function () {
 
   function command(wx, wy, attackMove) {
     const units = ownUnitsSelected();
-    const target = pick(wx, wy);
+    const [cmx, cmy] = toCanvas(wx, wy);
+    const target = pick(cmx, cmy);
     if (!units.length) {
       // Bino tanlangan bo'lsa: yig'ilish nuqtasi
       const bs = selectedEntities().filter((e) => e.t === 'b' && e.owner === 0 && TB.BUILDINGS[e.kind].produces);
@@ -122,7 +144,8 @@ TB.UI = (function () {
 
   function tryPlace() {
     const d = TB.BUILDINGS[ui.placing];
-    const tx = Math.floor((ui.mouse.x + cam.x) / T - d.w / 2 + 0.5), ty = Math.floor((ui.mouse.y + cam.y) / T - d.h / 2 + 0.5);
+    const [mwx, mwy] = toWorld(ui.mouse.x, ui.mouse.y);
+    const tx = Math.floor(mwx / T - d.w / 2 + 0.5), ty = Math.floor(mwy / T - d.h / 2 + 0.5);
     const b = E.place(S, 0, tx, ty);
     if (b) { ui.placing = null; }
     else { TB.Audio.play('error'); notify("Bu yerga qurib bo'lmaydi", 'warn'); }
@@ -148,6 +171,16 @@ TB.UI = (function () {
       }
     });
     canvas.addEventListener('mouseleave', () => { ui.mouse.inside = false; });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!S) return;
+      const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
+      zoom = TB.U.clamp(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.45, 1.6);
+      // Sichqoncha ostidagi nuqta joyida qolsin
+      const [sx, sy] = TB.Iso.toScreen(wx, wy);
+      cam.x = sx - ui.mouse.x / zoom; cam.y = sy - ui.mouse.y / zoom;
+      clampCam();
+    }, { passive: false });
     canvas.addEventListener('mouseenter', (e) => {
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
@@ -155,7 +188,7 @@ TB.UI = (function () {
     canvas.addEventListener('mousedown', (e) => {
       TB.Audio.init(); TB.Audio.startMusic();
       if (!S || paused) return;
-      const wx = ui.mouse.x + cam.x, wy = ui.mouse.y + cam.y;
+      const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
       if (e.button === 0) {
         if (ui.placing) { tryPlace(); return; }
         if (ui.attackMove) { command(wx, wy, true); ui.attackMove = false; canvas.style.cursor = ''; return; }
@@ -170,17 +203,20 @@ TB.UI = (function () {
       if (e.button !== 0 || !ui.drag || !S) return;
       const d = ui.drag; ui.drag = null;
       if (d.active) {
-        const x0 = Math.min(d.x0, d.x1) + cam.x, x1 = Math.max(d.x0, d.x1) + cam.x;
-        const y0 = Math.min(d.y0, d.y1) + cam.y, y1 = Math.max(d.y0, d.y1) + cam.y;
+        const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
+        const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
         if (!d.shift) ui.selected.clear();
         let any = false;
-        const inBox = S.entities.filter((u) => !u.dead && u.t === 'u' && u.owner === 0 && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1);
+        const inBox = S.entities.filter((u) => {
+          if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
+          const [cx, cy] = toCanvas(u.x, u.y, 6);
+          return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+        });
         const combat = inBox.filter((u) => u.kind !== 'harvester');
         for (const u of (combat.length ? combat : inBox)) { ui.selected.add(u.id); any = true; }
         if (any) TB.Audio.play('select');
       } else {
-        const wx = d.x0 + cam.x, wy = d.y0 + cam.y;
-        const t = pick(wx, wy);
+        const t = pick(d.x0, d.y0);
         if (!d.shift) ui.selected.clear();
         if (t) {
           if (d.shift && ui.selected.has(t.id)) ui.selected.delete(t.id); else ui.selected.add(t.id);
@@ -191,7 +227,7 @@ TB.UI = (function () {
     });
     canvas.addEventListener('dblclick', () => {
       if (!S) return;
-      const t = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      const t = pick(ui.mouse.x, ui.mouse.y);
       if (!t || t.t !== 'u' || t.owner !== 0) return;
       for (const u of S.entities) {
         if (!u.dead && u.t === 'u' && u.owner === 0 && u.kind === t.kind && onScreen(u.x, u.y)) ui.selected.add(u.id);
@@ -527,6 +563,7 @@ TB.UI = (function () {
           <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
+          <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
           <tr><td>Q / W / E</td><td>Binolar / Piyoda / Texnika bo'limi</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
@@ -671,7 +708,7 @@ TB.UI = (function () {
     if (S) {
       if (!paused && !S.over) {
         // Kamera
-        const sp = 900 * settings.scroll * dt;
+        const sp = (900 * settings.scroll * dt) / zoom;
         if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
         if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
         if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag) {
@@ -689,17 +726,18 @@ TB.UI = (function () {
         if (autosaveT <= 0) { autosaveT = 60; autosave(); }
         if (S.over) endGame();
       }
-      const h = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      const h = ui.mouse.inside ? pick(ui.mouse.x, ui.mouse.y) : null;
+      ui.mouseWorld = toWorld(ui.mouse.x, ui.mouse.y);
       ui.hoverId = h ? h.id : 0;
       if (!ui.placing && !ui.attackMove) {
         const own = ownUnitsSelected().length > 0;
         canvas.style.cursor = h && h.owner !== 0 && own ? 'crosshair' : h ? 'pointer' : '';
       }
-      TB.R.draw(g, S, cam, ui, realTime);
+      TB.R.draw(g, S, cam, ui, realTime, zoom);
       uiT -= dt;
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;
-      if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, canvas.width, canvas.height, hasRadar()); }
+      if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, VW(), VH(), hasRadar()); }
     } else {
       g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
     }

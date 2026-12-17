@@ -21,6 +21,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 **Birliklar:** Avtomatchi, Raketachi, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab.
 
 **Imkoniyatlar:**
+- Izometrik 2D grafika: silliq yer o'tishlari, suv va qirg'oq ko'piklari, 3D binolar (yorug'lik va soyalar bilan), qatlamli (sprite stacking) tanklar, yumshoq tuman, sichqoncha g'ildiragi bilan zoom
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
@@ -39,6 +40,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
+| Sichqoncha g'ildiragi | Zoom |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E | Binolar / Piyoda / Texnika bo'limi |
 | Delete | Binoni sotish |
@@ -62,7 +64,7 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 | `js/path.js` | A* yo'l topish |
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
-| `js/render.js` | Canvas grafikasi |
+| `js/render.js` | Izometrik canvas grafikasi |
 | `js/game.js` | Simulyatsiya, saqlash/yuklash, g'alaba shartlari |
 | `js/ui.js` | Kiritish, yon panel, menyular, asosiy tsikl |
 | `js/storage.js` | localStorage bilan ishlash |
