@@ -54,6 +54,8 @@ TB.Audio = (function () {
     arty() { noise(0.45, 300, 'lowpass', 0.7); tone(90, 0.3, 'sine', 0.3, 40); },
     boom() { noise(0.7, 400, 'lowpass', 0.6); tone(70, 0.5, 'sine', 0.35, 30); },
     bigboom() { noise(1.4, 250, 'lowpass', 0.9); tone(55, 1.0, 'sine', 0.5, 25); },
+    laser() { tone(1800, 0.25, 'sawtooth', 0.12, 300); tone(900, 0.2, 'sine', 0.1, 2400); },
+    flame() { noise(0.25, 1200, 'bandpass', 0.25, 0.7); },
     click() { tone(900, 0.05, 'square', 0.08); },
     select() { tone(660, 0.06, 'triangle', 0.12); tone(990, 0.06, 'triangle', 0.1, null, 0.05); },
     move() { tone(520, 0.07, 'triangle', 0.12); tone(780, 0.08, 'triangle', 0.1, null, 0.06); },

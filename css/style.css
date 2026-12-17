@@ -94,3 +94,14 @@ button.danger { background: #4a1f1a !important; border-color: #a0443a !important
 .sl { font-size: 11px; color: #8fa184; }
 .help p { font-size: 13px; line-height: 1.5; }
 @keyframes blink { 50% { opacity: 0.35; } }
+
+#superpanel { border: 1px solid #6b3a3a; background: #1e1212; padding: 5px 6px; cursor: pointer; font-size: 11px; }
+#superpanel .swname { font-weight: 700; color: #ffb0a0; }
+#superpanel .swbar { height: 5px; background: #000; margin: 3px 0; }
+#superpanel .swbar div { height: 100%; background: linear-gradient(90deg, #a03020, #ff7040); }
+#superpanel .swstate { color: #c9a; }
+#superpanel.ready { border-color: #ff5040; box-shadow: 0 0 8px #ff5040 inset; }
+#superpanel.ready .swstate { color: #fff; animation: blink 0.8s infinite; }
+.factions { display: flex; gap: 8px; }
+.faction { flex: 1; border: 1px solid #3d4a36; padding: 8px; cursor: pointer; background: #0d110d; }
+.faction .fdesc { font-size: 11px; color: #8fa184; margin-top: 4px; }

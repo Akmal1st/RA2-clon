@@ -6,6 +6,11 @@ TB.E = (function () {
 
   const E = {};
   E.def = (e) => (e.t === 'b' ? TB.BUILDINGS[e.kind] : TB.UNITS[e.kind]);
+  // 2-egasi — neytral; u hech kimga dushman emas
+  E.isEnemy = (a, b) => a !== b && a !== 2 && b !== 2;
+  E.moveMode = (kind) => { const d = TB.UNITS[kind]; return d.air ? 'air' : d.naval ? 'water' : 'land'; };
+  E.isAir = (e) => e.t === 'u' && !!TB.UNITS[e.kind].air;
+  E.canHit = (w, e) => !E.isAir(e) || !!w.canAir;
   E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
 
   function markBld(S, b, val) {
@@ -21,6 +26,8 @@ TB.E = (function () {
       tdir: owner === 0 ? -Math.PI / 4 : (Math.PI * 3) / 4, built: instant ? 1 : 0,
       repairing: false, seen: owner === 0, scanT: 0, rally: null,
     };
+    if (d.garrison) b.garrison = [];
+    if (d.superweapon) b.charge = 0;
     S.entities.push(b); S.byId.set(b.id, b);
     markBld(S, b, b.id);
     return b;
@@ -49,12 +56,13 @@ TB.E = (function () {
     return Math.max(0, Math.hypot(u.x - e.x, u.y - e.y) - TB.UNITS[e.kind].radius * 0.5);
   };
 
-  E.findEnemy = function (S, src, rangeTiles, unitsFirst) {
+  E.findEnemy = function (S, src, rangeTiles, unitsFirst, w) {
     let best = null, bd = 1e9;
     const r = rangeTiles * T;
     for (const e of S.entities) {
-      if (e.dead || e.owner === src.owner) continue;
+      if (e.dead || !E.isEnemy(e.owner, src.owner)) continue;
       if (src.owner === 0 && !E.visibleToPlayer(S, e)) continue;
+      if (w && !E.canHit(w, e)) continue;
       const d = E.distTo(src, e);
       if (d > r) continue;
       let score = d;
@@ -76,14 +84,19 @@ TB.E = (function () {
   function setPath(S, u, px, py) {
     const [sx, sy] = E.tileOf(u);
     const gx = U.clamp(Math.floor(px / T), 0, S.W - 1), gy = U.clamp(Math.floor(py / T), 0, S.H - 1);
-    const p = TB.Path.find(S, sx, sy, gx, gy);
+    const mode = E.moveMode(u.kind);
+    if (mode === 'air') {
+      u.path = [{ x: U.clamp(px, 4, S.W * T - 4), y: U.clamp(py, 4, S.H * T - 4) }]; u.pi = 0;
+      return true;
+    }
+    const p = TB.Path.find(S, sx, sy, gx, gy, 5000, mode);
     if (!p) { u.path = null; return false; }
     u.path = p.map((i) => ({ x: (i % S.W) * T + T / 2, y: ((i / S.W) | 0) * T + T / 2 }));
     // Oxirgi nuqta aniq maqsad bo'lsin (agar o'sha katak bo'lsa)
     if (u.path.length) {
       const l = u.path[u.path.length - 1];
       if (Math.floor(l.x / T) === gx && Math.floor(l.y / T) === gy) { l.x = px; l.y = py; }
-    } else if (TB.Path.passable(S, gy * S.W + gx)) {
+    } else if (TB.Path.passable(S, gy * S.W + gx, mode)) {
       u.path.push({ x: px, y: py });
     }
     u.pi = 0;
@@ -109,7 +122,7 @@ TB.E = (function () {
     u.anim += dt * speed * 0.15;
     // Yo'lda paydo bo'lgan to'siqni tekshirish
     const ti = Math.floor(wp.y / T) * S.W + Math.floor(wp.x / T);
-    if (S.bld[ti]) { setPath(S, u, u.path[u.path.length - 1].x, u.path[u.path.length - 1].y); return false; }
+    if (S.bld[ti] && !d.air) { setPath(S, u, u.path[u.path.length - 1].x, u.path[u.path.length - 1].y); return false; }
     if (dist <= step) {
       u.x = wp.x; u.y = wp.y; u.pi++;
       if (u.pi >= u.path.length) { u.path = null; return true; }
@@ -129,13 +142,19 @@ TB.E = (function () {
     setPath(S, u, px, py);
   };
   E.orderAttack = function (S, u, tgt) {
-    if (!TB.UNITS[u.kind].weapon) { E.orderMove(S, u, tgt.x, tgt.y); return; }
+    const w = TB.UNITS[u.kind].weapon;
+    if (!w || !E.canHit(w, tgt)) { E.orderMove(S, u, tgt.x, tgt.y); return; }
     u.order = { type: 'attack', target: tgt.id };
     u.target = tgt.id; u.path = null; u.repathT = 0;
   };
   E.orderStop = function (S, u) {
     u.order = { type: 'idle' }; u.path = null; u.target = 0; u.gx = u.x; u.gy = u.y;
     if (u.kind === 'harvester') u.hs = 'idle';
+  };
+  // Muhandis: binoni egallash/ta'mirlash; piyoda: binoga kirish
+  E.orderEnter = function (S, u, b) {
+    u.order = { type: TB.UNITS[u.kind].engineer ? 'capture' : 'enter', target: b.id };
+    u.target = 0; u.path = null; u.repathT = 0;
   };
   E.orderHarvest = function (S, u, tileIndex) {
     if (u.kind !== 'harvester') return;
@@ -196,12 +215,33 @@ TB.E = (function () {
     const ang = d.turret ? src.tdir : src.dir;
     const r = src.t === 'b' ? 12 : d.radius + 2;
     const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
-    const ownerMult = S.players[src.owner].dmgMult || 1;
-    S.effects.push({ type: 'flash', x: mx, y: my, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
+    const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
+    const mz = E.isAir(src) ? 38 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? 40 : 6;
+    S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
+    if (w.proj === 'beam') {
+      S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: tgt.x, y2: tgt.y, z2: tz, t: 0, dur: 0.35, team: src.owner });
+      S.effects.push({ type: 'spark', x: tgt.x, y: tgt.y, t: 0, dur: 0.3 });
+      E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      TB.Audio.play('laser', src.x, src.y);
+      return;
+    }
+    if (w.proj === 'flame') {
+      S.effects.push({ type: 'flame', x: mx, y: my, x2: tgt.x, y2: tgt.y, t: 0, dur: 0.35 });
+      E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      const r = (w.splash || 0) * T;
+      for (const e of S.entities) {
+        if (e.dead || e === tgt || !E.isEnemy(e.owner, src.owner) || E.isAir(e)) continue;
+        const dd = e.t === 'b' ? E.distTo(tgt, e) : Math.hypot(e.x - tgt.x, e.y - tgt.y);
+        if (dd < r) E.damage(S, e, w.dmg * ownerMult * 0.5, w.warhead, src);
+      }
+      if (Math.random() < 0.3) S.effects.push({ type: 'smoke', x: tgt.x, y: tgt.y, t: 0, dur: 1, r: 4 });
+      TB.Audio.play('flame', src.x, src.y);
+      return;
+    }
     if (w.proj === 'bullet') {
       const jx = (Math.random() - 0.5) * 8, jy = (Math.random() - 0.5) * 8;
-      S.effects.push({ type: 'tracer', x: mx, y: my, x2: tgt.x + jx, y2: tgt.y + jy, t: 0, dur: 0.07 });
-      S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, t: 0, dur: 0.15 });
+      S.effects.push({ type: 'tracer', x: mx, y: my, z: mz, x2: tgt.x + jx, y2: tgt.y + jy, z2: tz, t: 0, dur: 0.07 });
+      S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, z: tz, t: 0, dur: 0.15 });
       E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
       TB.Audio.play('mg', src.x, src.y);
       return;
@@ -210,16 +250,16 @@ TB.E = (function () {
     for (let k = 0; k < twin; k++) {
       const off = twin === 2 ? (k ? 4 : -4) : 0;
       const ox = Math.cos(ang + Math.PI / 2) * off, oy = Math.sin(ang + Math.PI / 2) * off;
-      const spread = w.proj === 'arty' ? T * 0.6 : 6;
+      const spread = w.proj === 'arty' ? T * 0.6 : w.proj === 'grenade' ? T * 0.3 : 6;
       const tx = tgt.x + (Math.random() - 0.5) * spread, ty = tgt.y + (Math.random() - 0.5) * spread;
       const dist = Math.hypot(tx - mx, ty - my);
       S.projectiles.push({
         kind: w.proj, x: mx + ox, y: my + oy, sx: mx + ox, sy: my + oy, tx, ty, tid: tgt.id,
         t: 0, dur: Math.max(0.08, dist / w.speed), dmg: w.dmg * ownerMult, warhead: w.warhead,
-        splash: w.splash || 0, owner: src.owner, src: src.id,
+        splash: w.splash || 0, owner: src.owner, src: src.id, z0: mz, z1: tz,
       });
     }
-    TB.Audio.play(w.proj === 'rocket' ? 'rocket' : w.proj === 'arty' ? 'arty' : 'shell', src.x, src.y);
+    TB.Audio.play(w.proj === 'rocket' ? 'rocket' : w.proj === 'arty' ? 'arty' : w.proj === 'grenade' ? 'click' : 'shell', src.x, src.y);
   };
 
   E.updateProjectiles = function (S, dt) {
@@ -241,13 +281,14 @@ TB.E = (function () {
         if (p.splash) {
           const r = p.splash * T;
           for (const e of S.entities) {
-            if (e.dead || e.owner === p.owner || e.id === p.tid) continue;
+            if (e.dead || e.owner === p.owner || e.id === p.tid || E.isAir(e)) continue;
             const d = e.t === 'b' ? E.distTo({ x: p.x, y: p.y }, e) : Math.hypot(e.x - p.x, e.y - p.y);
             if (d < r) E.damage(S, e, p.dmg * (1 - (d / r) * 0.6), p.warhead, src);
           }
         }
-        S.effects.push({ type: 'exp', x: p.x, y: p.y, t: 0, dur: p.kind === 'arty' ? 0.6 : 0.35, r: p.kind === 'arty' ? 22 : 11 });
-        if (p.kind === 'arty') TB.Audio.play('boom', p.x, p.y);
+        const big = p.kind === 'arty' || p.kind === 'grenade';
+        S.effects.push({ type: 'exp', x: p.x, y: p.y, z: p.z1 > 20 ? p.z1 : 0, t: 0, dur: big ? 0.6 : 0.35, r: p.kind === 'arty' ? 22 : big ? 15 : 11 });
+        if (big) TB.Audio.play('boom', p.x, p.y);
       }
     }
     S.projectiles = S.projectiles.filter((p) => !p.done);
@@ -256,7 +297,8 @@ TB.E = (function () {
   E.damage = function (S, tgt, raw, warhead, src) {
     if (tgt.dead) return;
     const armor = E.def(tgt).armor;
-    const amt = raw * (TB.WARHEAD[warhead][armor] || 1);
+    let amt = raw * (TB.WARHEAD[warhead][armor] || 1);
+    if (tgt.t === 'u') amt *= 1 - 0.1 * TB.rank(tgt.kills || 0);
     tgt.hp -= amt;
     tgt.hitT = S.time;
     if (src && src.owner !== tgt.owner) {
@@ -266,7 +308,7 @@ TB.E = (function () {
       }
       if (tgt.owner === 1) { S.ai.attacked = { x: src.x, y: src.y, t: S.time, id: src.id }; }
       // Qarshi hujum
-      if (tgt.t === 'u' && TB.UNITS[tgt.kind].weapon && !tgt.target && tgt.order.type !== 'move' && src.id && S.byId.get(src.id)) {
+      if (tgt.t === 'u' && TB.UNITS[tgt.kind].weapon && E.canHit(TB.UNITS[tgt.kind].weapon, src) && !tgt.target && tgt.order.type === 'idle' && src.id && S.byId.get(src.id)) {
         tgt.target = src.id;
       }
     }
@@ -279,6 +321,7 @@ TB.E = (function () {
     const victim = S.players[e.owner];
     if (e.t === 'b') {
       markBld(S, e, 0);
+      if (e.garrison && e.garrison.length) E.evacuate(S, e);
       victim.stats.buildingsLost++;
       if (killerOwner >= 0 && killerOwner !== e.owner) S.players[killerOwner].stats.buildingsDestroyed++;
       for (let k = 0; k < e.w * e.h + 2; k++) {
@@ -306,7 +349,7 @@ TB.E = (function () {
   };
 
   E.sell = function (S, b) {
-    if (b.dead || b.t !== 'b') return;
+    if (b.dead || b.t !== 'b' || b.kind === 'house') return 0;
     const d = TB.BUILDINGS[b.kind];
     const refund = Math.floor(d.cost * 0.5 * (b.hp / d.hp));
     S.players[b.owner].credits += refund;
@@ -330,12 +373,94 @@ TB.E = (function () {
     return true;
   };
 
+  // ---------- Garnizon ----------
+  E.evacuate = function (S, b) {
+    if (!b.garrison) return;
+    for (const g of b.garrison) {
+      const p = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 5);
+      if (!p) continue;
+      const u = E.createUnit(S, g.owner, g.kind, p[0] * T + T / 2 + (Math.random() - 0.5) * 10, p[1] * T + T / 2 + (Math.random() - 0.5) * 10);
+      u.hp = g.hp; u.kills = g.kills || 0;
+    }
+    b.garrison = [];
+    if (!b.dead) { b.owner = 2; b.target = 0; }
+  };
+
+  function tryEnterOrCapture(S, u, dt) {
+    const b = S.byId.get(u.order.target);
+    const eng = TB.UNITS[u.kind].engineer;
+    const bad = !b || b.dead || b.t !== 'b' ||
+      (u.order.type === 'enter' && (!b.garrison || b.garrison.length >= TB.BUILDINGS[b.kind].garrison || (b.owner !== 2 && b.owner !== u.owner))) ||
+      (u.order.type === 'capture' && (b.kind === 'house' || (b.owner === u.owner && b.hp >= TB.BUILDINGS[b.kind].hp)));
+    if (bad) { u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; u.path = null; return; }
+    if (E.distTo(u, b) < T * 0.7) {
+      u.dead = true; // birlik binoga kiradi (statistikada yo'qotish emas)
+      if (u.order.type === 'enter') {
+        b.garrison.push({ kind: u.kind, owner: u.owner, hp: u.hp, kills: u.kills || 0, cool: 0 });
+        b.owner = u.owner; b.seen = true;
+        TB.Audio.play('select', b.x, b.y);
+      } else if (b.owner === u.owner) {
+        b.hp = TB.BUILDINGS[b.kind].hp;
+        if (u.owner === 0) S.events.push({ type: 'unit', text: TB.BUILDINGS[b.kind].name + " ta'mirlandi" });
+      } else {
+        const old = b.owner;
+        b.owner = u.owner; b.target = 0; b.repairing = false; b.rally = null; b.seen = true;
+        if (b.charge !== undefined) b.charge = 0;
+        S.players[u.owner].stats.captured = (S.players[u.owner].stats.captured || 0) + 1;
+        if (old === 0) S.events.push({ type: 'alert', x: b.x, y: b.y, text: TB.BUILDINGS[b.kind].name + ' dushman tomonidan egallandi!' });
+        else if (u.owner === 0) S.events.push({ type: 'ready', text: TB.BUILDINGS[b.kind].name + ' egallandi!' });
+        TB.Audio.play('place', b.x, b.y);
+      }
+      return;
+    }
+    u.repathT -= dt;
+    if (u.repathT <= 0 || !u.path) { u.repathT = 1; setPath(S, u, b.x, b.y); }
+    moveAlong(S, u, dt);
+  }
+
+  // ---------- Superqurol ----------
+  E.fireSuper = function (S, b, x, y) {
+    const sw = TB.BUILDINGS[b.kind].superweapon;
+    if (!sw || b.charge < sw.charge || b.dead) return false;
+    b.charge = 0;
+    S.strikes = S.strikes || [];
+    S.strikes.push({ kind: b.kind, x, y, t: 0, delay: sw.delay, dmg: sw.dmg, radius: sw.radius, owner: b.owner, sx: b.x, sy: b.y });
+    if (b.owner !== 0) S.events.push({ type: 'alert', x, y, text: `Dushman ${sw.name.toLowerCase()} uchirdi!` });
+    TB.Audio.play('alert');
+    return true;
+  };
+  E.updateStrikes = function (S, dt) {
+    if (!S.strikes || !S.strikes.length) return;
+    for (const k of S.strikes) {
+      k.t += dt;
+      if (k.t >= k.delay && !k.done) {
+        k.done = true;
+        const r = k.radius * T;
+        const src = { owner: k.owner, id: 0, x: k.x, y: k.y };
+        for (const e of S.entities) {
+          if (e.dead || e.owner === k.owner) continue;
+          const d = e.t === 'b' ? E.distTo({ x: k.x, y: k.y }, e) : Math.hypot(e.x - k.x, e.y - k.y);
+          if (d < r) E.damage(S, e, k.dmg * (1 - (d / r) * 0.55), 'super', src);
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = Math.random() * Math.PI * 2, rr = Math.random() * r;
+          S.effects.push({ type: 'exp', x: k.x + Math.cos(a) * rr, y: k.y + Math.sin(a) * rr, t: -Math.random() * 0.5, dur: 0.9, r: 22 + Math.random() * 20 });
+        }
+        S.effects.push({ type: 'shock', x: k.x, y: k.y, t: 0, dur: 1.2, r: r * 1.4 });
+        S.effects.push({ type: 'scorch', x: k.x, y: k.y, t: 0, dur: 60, r: r * 0.8 });
+        TB.Audio.play('bigboom'); TB.Audio.play('boom');
+        if (TB.UI && TB.UI.shake) TB.UI.shake(14);
+      }
+    }
+    S.strikes = S.strikes.filter((k) => k.t < k.delay + 0.1);
+  };
+
   // ---------- Birlik yangilanishi ----------
   function updateCombat(S, u, dt) {
     const d = TB.UNITS[u.kind], w = d.weapon, o = u.order;
     if (o.type === 'attack') {
       const t = S.byId.get(o.target);
-      if (!t || t.dead || (u.owner === 0 && !E.visibleToPlayer(S, t))) {
+      if (!t || t.dead || !E.canHit(w, t) || (u.owner === 0 && !E.visibleToPlayer(S, t))) {
         u.order = { type: 'idle' }; u.target = 0; u.gx = u.x; u.gy = u.y; u.path = null;
         return;
       }
@@ -343,12 +468,12 @@ TB.E = (function () {
       return;
     }
     let t = u.target ? S.byId.get(u.target) : null;
-    if (t && (t.dead || E.distTo(u, t) > (d.sight + 2) * T || (u.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; u.target = 0; }
+    if (t && (t.dead || !E.isEnemy(t.owner, u.owner) || !E.canHit(w, t) || E.distTo(u, t) > (d.sight + 2) * T || (u.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; u.target = 0; }
     u.scanT -= dt;
     if (!t && u.scanT <= 0) {
       u.scanT = 0.35 + Math.random() * 0.25;
       if (o.type !== 'move' || d.turret) {
-        t = E.findEnemy(S, u, o.type === 'move' ? w.range : d.sight, false);
+        t = E.findEnemy(S, u, o.type === 'move' ? w.range : d.sight, false, w);
         if (t) u.target = t.id;
       }
     }
@@ -520,6 +645,9 @@ TB.E = (function () {
   E.updateUnit = function (S, u, dt) {
     if (u.cool > 0) u.cool -= dt;
     const d = TB.UNITS[u.kind];
+    // Elita birliklar o'zini tiklaydi
+    if (u.kills >= 7 && u.hp < d.hp) u.hp = Math.min(d.hp, u.hp + d.hp * 0.02 * dt);
+    if (u.order.type === 'enter' || u.order.type === 'capture') return tryEnterOrCapture(S, u, dt);
     if (u.kind === 'harvester') return updateHarvester(S, u, dt);
     if (!d.weapon) {
       if (u.path) { if (moveAlong(S, u, dt)) u.order = { type: 'idle' }; }
@@ -540,14 +668,38 @@ TB.E = (function () {
         if (p.credits >= cost) { p.credits -= cost; b.hp += heal; }
       } else b.repairing = false;
     }
+    if (d.superweapon && b.owner !== 2) {
+      const before = b.charge;
+      if (!p.lowPower) b.charge = Math.min(d.superweapon.charge, b.charge + dt);
+      if (before < d.superweapon.charge && b.charge >= d.superweapon.charge) {
+        S.events.push(b.owner === 0 ? { type: 'ready', text: d.superweapon.name + ' tayyor!' } : { type: 'alert', x: b.x, y: b.y, text: 'Dushman superquroli tayyor!' });
+      }
+    }
+    if (b.garrison && b.garrison.length) {
+      let t = b.target ? S.byId.get(b.target) : null;
+      const maxR = Math.max(...b.garrison.map((g) => TB.UNITS[g.kind].weapon ? TB.UNITS[g.kind].weapon.range + 1 : 0));
+      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > maxR * T)) { t = null; b.target = 0; }
+      b.scanT -= dt;
+      if (!t && b.scanT <= 0) { b.scanT = 0.4; t = E.findEnemy(S, b, maxR, true); if (t) b.target = t.id; }
+      for (const g of b.garrison) {
+        const w = TB.UNITS[g.kind].weapon;
+        if (g.cool > 0) g.cool -= dt;
+        if (!w || !t || g.cool > 0 || !E.canHit(w, t) || E.distTo(b, t) > (w.range + 1) * T) continue;
+        g.cool = w.rate * (0.9 + Math.random() * 0.2);
+        b.tdir = Math.atan2(t.y - b.y, t.x - b.x);
+        const shooter = { owner: b.owner, x: b.x + (Math.random() - 0.5) * T, y: b.y + (Math.random() - 0.5) * T, t: 'b', kind: b.kind, tdir: b.tdir, dir: b.tdir, id: b.id, kills: g.kills };
+        E.fire(S, shooter, t, w);
+        if (t.dead) { g.kills = (g.kills || 0) + 1; break; }
+      }
+    }
     if (d.weapon) {
       if (b.cool > 0) b.cool -= dt * (p.lowPower ? 0.35 : 1);
       let t = b.target ? S.byId.get(b.target) : null;
-      if (t && (t.dead || E.distTo(b, t) > d.weapon.range * T || (b.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; b.target = 0; }
+      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > d.weapon.range * T || (b.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; b.target = 0; }
       b.scanT -= dt;
       if (!t && b.scanT <= 0) {
         b.scanT = 0.4;
-        t = E.findEnemy(S, b, d.weapon.range, true);
+        t = E.findEnemy(S, b, d.weapon.range, true, d.weapon);
         if (t) b.target = t.id;
       }
       if (t) aimAndFire(S, b, t, dt, d.weapon);
@@ -568,6 +720,8 @@ TB.E = (function () {
     const cat = E.catOf(kind);
     const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
     if (cat === 'building' && def.buildable === false) return { ok: false, reason: '' };
+    if (def.faction !== undefined && def.faction !== S.players[owner].faction) return { ok: false, reason: 'Boshqa fraksiyaniki' };
+    if (def.superweapon && counts[kind]) return { ok: false, reason: 'Faqat bitta superqurol' };
     const prod = TB.PRODUCER[cat];
     if (!counts[prod]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[prod].name };
     for (const r of def.req) if (!counts[r]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[r].name };
@@ -618,8 +772,9 @@ TB.E = (function () {
 
   E.updateProduction = function (S, owner, dt) {
     const p = S.players[owner];
-    for (const cat of ['building', 'infantry', 'vehicle']) {
+    for (const cat of TB.CATS) {
       const q = p.queues[cat];
+      if (!q) continue;
       if (!q.list.length || q.ready) continue;
       const kind = q.list[0];
       if (!E.available(S, owner, kind).ok) continue;
@@ -649,9 +804,14 @@ TB.E = (function () {
       b = S.entities.find((e) => !e.dead && e.t === 'b' && e.kind === prodKind && e.owner === owner);
     }
     if (!b) return null;
-    const ex = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 6);
-    if (!ex) return null;
-    const u = E.createUnit(S, owner, kind, ex[0] * T + T / 2, ex[1] * T + T / 2);
+    const mode = E.moveMode(kind);
+    let u;
+    if (mode === 'air') u = E.createUnit(S, owner, kind, b.x, b.y);
+    else {
+      const ex = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, mode === 'water' ? 6 : 6, mode);
+      if (!ex) return null;
+      u = E.createUnit(S, owner, kind, ex[0] * T + T / 2, ex[1] * T + T / 2);
+    }
     p.stats.unitsBuilt++;
     if (b.rally && kind !== 'harvester') E.orderMove(S, u, b.rally.x, b.rally.y);
     if (owner === 0) S.events.push({ type: 'unit', text: TB.UNITS[kind].name + ' tayyor' });
@@ -663,21 +823,22 @@ TB.E = (function () {
     if (tx < 0 || ty < 0 || tx + d.w > S.W || ty + d.h > S.H) return false;
     for (let y = ty; y < ty + d.h; y++) for (let x = tx; x < tx + d.w; x++) {
       const i = y * S.W + x;
-      if (!TB.BUILDABLE[S.terrain[i]] || S.bld[i] || S.ore[i] > 0) return false;
+      if (S.bld[i] || S.ore[i] > 0) return false;
+      if (d.naval ? S.terrain[i] !== TB.T.WATER : !TB.BUILDABLE[S.terrain[i]]) return false;
       if (owner === 0 && !S.explored[i]) return false;
     }
     for (const e of S.entities) {
-      if (e.dead || e.t !== 'u' || e.id === opts.ignoreUnit) continue;
+      if (e.dead || e.t !== 'u' || e.id === opts.ignoreUnit || E.isAir(e)) continue;
       const ux = Math.floor(e.x / T), uy = Math.floor(e.y / T);
       if (ux >= tx && ux < tx + d.w && uy >= ty && uy < ty + d.h) return false;
     }
     if (opts.ignoreAdj) return true;
     // O'z binolariga yaqin bo'lishi kerak
     for (const e of S.entities) {
-      if (e.dead || e.t !== 'b' || e.owner !== owner) continue;
+      if (e.dead || e.t !== 'b' || e.owner !== owner || e.kind === 'house') continue;
       const gx = Math.max(e.tx - (tx + d.w), tx - (e.tx + e.w), 0);
       const gy = Math.max(e.ty - (ty + d.h), ty - (e.ty + e.h), 0);
-      if (Math.max(gx, gy) <= 3) return true;
+      if (Math.max(gx, gy) <= (d.naval ? 8 : 3)) return true;
     }
     return false;
   };
@@ -733,7 +894,7 @@ TB.E = (function () {
         const a = grid.get(cx + ox + ',' + (cy + oy));
         if (!a) continue;
         for (const v of a) {
-          if (v.id <= u.id) continue;
+          if (v.id <= u.id || E.isAir(u) !== E.isAir(v)) continue;
           const rv = TB.UNITS[v.kind].radius;
           let dx = v.x - u.x, dy = v.y - u.y;
           let d = Math.hypot(dx, dy);
@@ -753,7 +914,7 @@ TB.E = (function () {
     const nx = u.x + dx, ny = u.y + dy;
     const tx = Math.floor(nx / T), ty = Math.floor(ny / T);
     if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H) return;
-    if (!TB.Path.passable(S, ty * S.W + tx)) return;
+    if (!TB.Path.passable(S, ty * S.W + tx, E.moveMode(u.kind))) return;
     u.x = nx; u.y = ny;
   }
 

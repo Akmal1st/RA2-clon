@@ -174,6 +174,41 @@ TB.R = (function () {
       { z0: 10, z1: 14, c: '#555', shapes: [['r', 7, -7, 7, 14, 2]] },
     ],
   };
+  UNIT_LAYERS.laser = [
+    { z0: 0, z1: 4, c: '#1e1e1c', shapes: [['r', -13, -9.5, 26, 5, 2], ['r', -13, 4.5, 26, 5, 2]] },
+    { z0: 3, z1: 8, c: 'team', shapes: [['p', [-12, -7], [9, -7], [14, 0], [9, 7], [-12, 7]]] },
+    { z0: 8, z1: 11, c: 'dark', rot: 'turret', shapes: [['c', -1, 0, 5]] },
+    { z0: 11, z1: 15, c: '#7fe8ff', rot: 'turret', topK: 1.4, shapes: [['p', [-4, 0], [0, -3.5], [4, 0], [0, 3.5]]] },
+    { z0: 9, z1: 11, c: '#bfc8cc', rot: 'turret', shapes: [['r', 3, -1, 13, 2, 1]] },
+  ];
+  UNIT_LAYERS.flame = [
+    { z0: 0, z1: 4, c: '#1e1e1c', shapes: [['r', -13, -10, 26, 5, 2], ['r', -13, 5, 26, 5, 2]] },
+    { z0: 3, z1: 9, c: 'dark', shapes: [['r', -12, -7.5, 24, 15, 3]] },
+    { z0: 9, z1: 13, c: '#c8641e', shapes: [['c', -7, -3.5, 3.2], ['c', -7, 3.5, 3.2]] },
+    { z0: 9, z1: 12, c: 'team', rot: 'turret', shapes: [['r', -2, -5, 9, 10, 2]] },
+    { z0: 10, z1: 11, c: '#2a2a2a', rot: 'turret', shapes: [['r', 6, -1.5, 9, 3, 1]] },
+  ];
+  UNIT_LAYERS.gunboat = [
+    { z0: 0, z1: 4, c: 'dark', shapes: [['p', [-15, -6], [7, -6], [17, 0], [7, 6], [-15, 6]]] },
+    { z0: 4, z1: 5, c: '#9a9a92', shapes: [['p', [-14, -5], [7, -5], [15, 0], [7, 5], [-14, 5]]] },
+    { z0: 5, z1: 9, c: 'team', shapes: [['r', -10, -3.5, 9, 7, 1.5]] },
+    { z0: 6, z1: 8, c: '#2a2a2a', rot: 'turret', shapes: [['c', 0, 0, 3], ['r', 0, -1, 9, 2, 0.5]] },
+  ];
+  UNIT_LAYERS.destroyer = [
+    { z0: 0, z1: 5, c: 'dark', shapes: [['p', [-21, -8], [11, -8], [24, 0], [11, 8], [-21, 8]]] },
+    { z0: 5, z1: 6, c: '#8e8e86', shapes: [['p', [-20, -7], [11, -7], [22, 0], [11, 7], [-20, 7]]] },
+    { z0: 6, z1: 12, c: 'team', shapes: [['r', -14, -4.5, 12, 9, 1.5]] },
+    { z0: 12, z1: 16, c: '#6a6a64', shapes: [['r', -11, -1.5, 3, 3, 1]] },
+    { z0: 7, z1: 10, c: '#3a3a36', rot: 'turret', shapes: [['r', -4, -4, 9, 8, 2]] },
+    { z0: 9, z1: 10, c: '#222', rot: 'turret', shapes: [['r', 4, -2.5, 13, 2, 0.5], ['r', 4, 0.5, 13, 2, 0.5]] },
+  ];
+  UNIT_LAYERS.heli = [
+    { z0: 40, z1: 47, c: 'team', shapes: [['r', -9, -4.5, 17, 9, 4.5], ['r', -22, -1.3, 15, 2.6, 1]] },
+    { z0: 44, z1: 46, c: 'dark', shapes: [['r', -24, -4, 4, 8, 1]] },
+    { z0: 41, z1: 43, c: '#2a2a2a', shapes: [['r', -3, -7.5, 8, 2, 1], ['r', -3, 5.5, 8, 2, 1]] },
+    { z0: 45, z1: 47, c: '#9cd4ff', topK: 1.3, shapes: [['r', 3, -3, 5, 6, 2.5]] },
+  ];
+
   const TURRET_LAYERS = {
     turret: [
       { z0: 6, z1: 10, c: 'team', rot: 'turret', shapes: [['c', 0, 0, 6]] },
@@ -202,10 +237,21 @@ TB.R = (function () {
     g.fillStyle = gr; rr(g, -3, -14, 6, 8, 2); g.fill();
     // Bosh va kaska
     g.fillStyle = '#c99c76'; g.beginPath(); g.arc(0.5, -16, 2.2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = shade(tm.dark, 1.1); g.beginPath(); g.arc(0.3, -16.8, 2.6, Math.PI, Math.PI * 2); g.fill();
+    const helmet = kind === 'engineer' ? '#e8c43a' : kind === 'sniper' ? '#3a4a2a' : shade(tm.dark, 1.1);
+    g.fillStyle = helmet; g.beginPath(); g.arc(0.3, -16.8, 2.6, Math.PI, Math.PI * 2); g.fill();
+    if (kind === 'grenad') { g.fillStyle = shade(tm.dark, 0.9); rr(g, -4, -14, 8, 5, 2); g.fill(); }
     // Qurol
     const up = dy < 0 ? -1.5 : 1;
-    if (kind === 'rocket') {
+    if (kind === 'engineer') {
+      g.fillStyle = '#8a5a2a'; g.fillRect(2, -9, 5, 4); g.fillStyle = '#c0c0c0'; g.fillRect(3, -10, 3, 1);
+    } else if (kind === 'sniper') {
+      g.strokeStyle = '#151515'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(-2, -10); g.lineTo(11, -10 + up * 1.4); g.stroke();
+      g.fillStyle = '#222'; g.fillRect(3, -12, 3, 1.5);
+    } else if (kind === 'grenad') {
+      g.fillStyle = '#4a4a3a'; g.beginPath(); g.arc(4, -15, 2, 0, 7); g.fill();
+      g.strokeStyle = '#151515'; g.lineWidth = 2; g.beginPath(); g.moveTo(1, -10); g.lineTo(6, -10 + up); g.stroke();
+    } else if (kind === 'rocket') {
       g.fillStyle = '#4e5e30'; g.save(); g.translate(0, -13); g.rotate(-0.15 + up * 0.1); g.fillRect(-5, -2, 13, 3.5); g.fillStyle = '#222'; g.fillRect(7, -2, 2, 3.5); g.restore();
     } else {
       g.strokeStyle = '#151515'; g.lineWidth = 1.6;
@@ -395,10 +441,10 @@ TB.R = (function () {
     const Z = (z) => z * k;
     const C = '#8a877d', CD = '#6a675f';
     const tdir = b ? b.tdir : -Math.PI / 4;
-    const hgt = { hq: 30, power: 34, refinery: 26, barracks: 22, factory: 26, radar: 30, turret: 10, cannon: 14, tech: 26 }[kind];
+    const hgt = { hq: 30, power: 34, refinery: 26, barracks: 22, factory: 26, radar: 30, turret: 10, cannon: 14, tech: 26, airfield: 16, shipyard: 26, orbital: 40, missile: 16, house: 30 }[kind];
     shadow(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, Z(hgt));
     // Beton poydevor
-    box(g, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0, 3, '#77746b', { edge: false });
+    if (kind !== 'house') box(g, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0, 3, kind === 'shipyard' ? '#6a675e' : '#77746b', { edge: false });
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     switch (kind) {
       case 'hq': {
@@ -540,6 +586,96 @@ TB.R = (function () {
         break;
       }
     }
+    switch (kind) {
+      case 'airfield': {
+        const pad = [P(x0 + 6, y0 + 6, 3.5), P(x1 - 6, y0 + 6, 3.5), P(x1 - 6, y1 - 6, 3.5), P(x0 + 6, y1 - 6, 3.5)];
+        poly(g, pad, '#55534d');
+        const [hx, hy] = P(cx + 4, cy + 4, 3.6);
+        g.strokeStyle = '#e8e4d0'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(hx, hy, 18, 9, 0, 0, 7); g.stroke();
+        g.fillStyle = '#e8e4d0'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('H', hx, hy + 4);
+        box(g, x0 + 6, y0 + 6, x0 + 18, y0 + 18, 3, Z(16), '#7d7a6e');
+        box(g, x0 + 6, y0 + 6, x0 + 18, y0 + 18, Z(16), Z(20), '#6aa8c8', { topFill: tm.color });
+        const bl = (time * 3) % 1 < 0.5;
+        g.fillStyle = bl ? '#ff4' : '#552'; g.beginPath(); g.arc(...P(x1 - 8, y1 - 8, 4), 2, 0, 7); g.fill();
+        break;
+      }
+      case 'shipyard': {
+        // Pirslar va havza
+        const basin = [P(x0 + 16, y0 + 10, 3.2), P(x1 - 16, y0 + 10, 3.2), P(x1 - 16, y1 - 4, 3.2), P(x0 + 16, y1 - 4, 3.2)];
+        poly(g, basin, '#24506e');
+        box(g, x0 + 4, y0 + 4, x0 + 16, y1 - 4, 3, Z(7), '#7d7a6e');
+        box(g, x1 - 16, y0 + 4, x1 - 4, y1 - 4, 3, Z(7), '#7d7a6e');
+        box(g, x0 + 4, y0 + 4, x1 - 4, y0 + 12, 3, Z(12), '#6f6c62');
+        box(g, x0 + 4, y0 + 4, x1 - 4, y0 + 7, Z(12), Z(13), tm.color, { edge: false });
+        // Kran
+        const [kx, ky] = P(x1 - 10, y0 + 30, Z(7));
+        g.strokeStyle = '#e0b030'; g.lineWidth = 3;
+        const ca = Math.sin(time * 0.5) * 0.5;
+        const [ex, ey] = P(x1 - 10 - Math.cos(ca) * 40, y0 + 30 + Math.sin(ca) * 20, Z(40));
+        g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx, ky - Z(30)); g.lineTo(ex, ey); g.stroke();
+        break;
+      }
+      case 'orbital': {
+        box(g, x0 + 6, y0 + 6, x1 - 6, y1 - 6, 3, Z(12), '#7d7a6e');
+        box(g, x0 + 6, y1 - 12, x1 - 6, y1 - 6, Z(12), Z(13), tm.color, { edge: false });
+        const ch = b && b.charge !== undefined ? b.charge / TB.BUILDINGS.orbital.superweapon.charge : 0.3;
+        cyl(g, cx, cy, 5, Z(12), Z(30), '#9aa');
+        const [sx, sy] = P(cx, cy, Z(34));
+        const gr = g.createLinearGradient(sx - 22, sy, sx + 22, sy);
+        gr.addColorStop(0, '#f2f2f2'); gr.addColorStop(1, '#8a8a8a');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(sx, sy, 22, 10, 0, 0, 7); g.fill();
+        g.strokeStyle = '#666'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = '#4a4a4a'; g.beginPath(); g.ellipse(sx, sy, 15, 6.5, 0, 0, 7); g.fill();
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+        const glow = g.createRadialGradient(sx, sy - 8, 0, sx, sy - 8, 16);
+        glow.addColorStop(0, `rgba(150,240,255,${0.3 + ch * 0.7 * pulse})`); glow.addColorStop(1, 'rgba(80,200,255,0)');
+        g.fillStyle = glow; g.beginPath(); g.arc(sx, sy - 8, 16, 0, 7); g.fill();
+        g.strokeStyle = '#ccc'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy - 14); g.stroke();
+        break;
+      }
+      case 'missile': {
+        box(g, x0 + 4, y0 + 4, x1 - 4, y1 - 4, 3, Z(10), '#6f6c62');
+        const ch = b && b.charge !== undefined ? b.charge / TB.BUILDINGS.missile.superweapon.charge : 0.2;
+        const open = ch >= 1 ? 1 : 0;
+        const hole = [P(cx - 14, cy - 14, Z(10)), P(cx + 14, cy - 14, Z(10)), P(cx + 14, cy + 14, Z(10)), P(cx - 14, cy + 14, Z(10))];
+        poly(g, hole, '#1a1a18');
+        if (open) {
+          cyl(g, cx, cy, 5, Z(10), Z(30), '#ddd', '#c33');
+        }
+        const d1 = 14 * (1 - open * 0.9);
+        poly(g, [P(cx - 14, cy - 14, Z(10.5)), P(cx - 14 + d1, cy - 14, Z(10.5)), P(cx - 14 + d1, cy + 14, Z(10.5)), P(cx - 14, cy + 14, Z(10.5))], '#8a8478', 'rgba(0,0,0,0.3)');
+        poly(g, [P(cx + 14 - d1, cy - 14, Z(10.5)), P(cx + 14, cy - 14, Z(10.5)), P(cx + 14, cy + 14, Z(10.5)), P(cx + 14 - d1, cy + 14, Z(10.5))], '#8a8478', 'rgba(0,0,0,0.3)');
+        for (let i = 0; i < 6; i++) {
+          poly(g, [P(x0 + 6 + i * 8, y1 - 5, Z(10.6)), P(x0 + 10 + i * 8, y1 - 5, Z(10.6)), P(x0 + 10 + i * 8, y1 - 9, Z(10.6)), P(x0 + 6 + i * 8, y1 - 9, Z(10.6))], i % 2 ? '#222' : tm.color);
+        }
+        break;
+      }
+      case 'house': {
+        const wall = '#a8765a';
+        box(g, x0 + 5, y0 + 5, x1 - 5, y1 - 5, 0, 18, wall);
+        // Derazalar
+        for (let i = 0; i < 3; i++) {
+          const wx = x0 + 12 + i * 15;
+          poly(g, [P(wx, y1 - 5, 7), P(wx + 6, y1 - 5, 7), P(wx + 6, y1 - 5, 13), P(wx, y1 - 5, 13)], '#2a3a48');
+          const wy = y0 + 12 + i * 15;
+          poly(g, [P(x1 - 5, wy, 7), P(x1 - 5, wy + 6, 7), P(x1 - 5, wy + 6, 13), P(x1 - 5, wy, 13)], '#223040');
+        }
+        const ym = (y0 + y1) / 2;
+        const back = [P(x0 + 3, y0 + 3, 18), P(x1 - 3, y0 + 3, 18), P(x1 - 3, ym, 30), P(x0 + 3, ym, 30)];
+        const front = [P(x0 + 3, ym, 30), P(x1 - 3, ym, 30), P(x1 - 3, y1 - 3, 18), P(x0 + 3, y1 - 3, 18)];
+        poly(g, back, '#6e3a2a');
+        poly(g, [P(x1 - 5, y0 + 5, 18), P(x1 - 5, y1 - 5, 18), P(x1 - 5, ym, 30)], shade(wall, 0.6));
+        poly(g, front, vgrad(g, front, '#9a4a32', 0.8, 1.15));
+        box(g, x0 + 14, y0 + 12, x0 + 20, y0 + 18, 22, 36, '#7a5a4a');
+        if (b && b.garrison && b.garrison.length) {
+          const [fx, fy] = P(x1 - 10, y1 - 10, 22);
+          g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - 22); g.stroke();
+          g.fillStyle = TB.TEAMS[b.owner].color; g.beginPath(); g.moveTo(fx, fy - 22); g.lineTo(fx + 11, fy - 19 + Math.sin(time * 5) * 2); g.lineTo(fx, fy - 15); g.fill();
+          g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(b.garrison.length, fx + 5, fy - 24);
+        }
+        break;
+      }
+    }
     // Qurilish iskala
     if (b && b.built < 1) {
       g.strokeStyle = 'rgba(227,181,43,0.8)'; g.lineWidth = 1;
@@ -550,7 +686,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36 };
+  const B_HEIGHT = { hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -563,9 +699,30 @@ TB.R = (function () {
     }
     // Soya
     const [sx, sy] = P(e.x, e.y);
-    g.fillStyle = 'rgba(0,0,0,0.32)';
-    g.beginPath(); g.ellipse(sx + 4, sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7); g.fill();
-    stack(g, e.x, e.y, UNIT_LAYERS[e.kind], e.dir, e.tdir, tm, e.cargo / (d.capacity || 1));
+    if (d.naval) {
+      // Kema izi
+      if (e.path) {
+        g.fillStyle = 'rgba(230,245,255,0.35)';
+        const [bx, by] = P(e.x - Math.cos(e.dir) * d.radius * 1.4, e.y - Math.sin(e.dir) * d.radius * 1.4);
+        g.beginPath(); g.ellipse(bx, by, d.radius * 1.2, d.radius * 0.5, 0, 0, 7); g.fill();
+      }
+      g.fillStyle = 'rgba(0,20,40,0.35)'; g.beginPath(); g.ellipse(sx, sy + 1, d.radius * 1.7, d.radius * 0.75, 0, 0, 7); g.fill();
+    } else {
+      g.fillStyle = d.air ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.32)';
+      g.beginPath(); g.ellipse(sx + (d.air ? 10 : 4), sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7); g.fill();
+    }
+    stack(g, e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0), UNIT_LAYERS[e.kind], e.dir, e.tdir, tm, e.cargo / (d.capacity || 1));
+    if (d.air) {
+      // Parrak
+      const [rx, ry] = P(e.x, e.y, 49);
+      g.fillStyle = 'rgba(40,40,40,0.18)'; g.beginPath(); g.ellipse(rx, ry, 26, 13, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(30,30,30,0.7)'; g.lineWidth = 1.5;
+      const a = time * 25 + e.id;
+      for (let k = 0; k < 2; k++) {
+        const c = Math.cos(a + k * Math.PI / 2) * 24, s2 = Math.sin(a + k * Math.PI / 2) * 24;
+        g.beginPath(); g.moveTo(rx - (c - s2) / 1.414, ry - (c + s2) / 2.828); g.lineTo(rx + (c - s2) / 1.414, ry + (c + s2) / 2.828); g.stroke();
+      }
+    }
   }
 
   // ---------- Ikonkalar ----------
@@ -737,7 +894,7 @@ TB.R = (function () {
       } else {
         if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
         if (!isSel && !hover && e.owner !== 0) continue;
-        const h = d.infantry ? 22 : 20 + d.radius * 0.4;
+        const h = (d.infantry ? 22 : 20 + d.radius * 0.4) + (d.air ? 40 : 0);
         const [x, y] = P(e.x, e.y, h);
         const w = d.infantry ? 16 : d.radius * 2.4;
         hpBar(g, x - w / 2, y, w, e.hp / d.hp);
@@ -760,16 +917,17 @@ TB.R = (function () {
       const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
       if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H || !S.visible[ty * S.W + tx]) continue;
       const k = p.t / p.dur;
-      if (p.kind === 'arty') {
-        const z = 8 + Math.sin(k * Math.PI) * 90;
+      if (p.kind === 'arty' || p.kind === 'grenade') {
+        const z = 8 + Math.sin(k * Math.PI) * (p.kind === 'arty' ? 90 : 35);
         const [gx, gy] = P(p.x, p.y);
         g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(gx, gy, 3, 1.5, 0, 0, 7); g.fill();
         const [x, y] = P(p.x, p.y, z);
         g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
         g.fillStyle = 'rgba(255,200,100,0.3)'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
       } else if (p.kind === 'rocket') {
-        const [x, y] = P(p.x, p.y, 10);
-        const [ax, ay] = P(p.sx, p.sy, 10), [bx, by] = P(p.tx, p.ty, 10);
+        const pz = (p.z0 || 10) + ((p.z1 || 10) - (p.z0 || 10)) * k;
+        const [x, y] = P(p.x, p.y, pz);
+        const [ax, ay] = P(p.sx, p.sy, p.z0 || 10), [bx, by] = P(p.tx, p.ty, p.z1 || 10);
         const a = Math.atan2(by - ay, bx - ax);
         g.save(); g.translate(x, y); g.rotate(a);
         g.fillStyle = '#e8e8e8'; g.fillRect(-5, -1.5, 9, 3);
@@ -777,7 +935,7 @@ TB.R = (function () {
         g.fillStyle = fl; g.fillRect(-14, -2, 9, 4);
         g.restore();
       } else {
-        const [x, y] = P(p.x, p.y, 10);
+        const [x, y] = P(p.x, p.y, (p.z0 || 10) + ((p.z1 || 10) - (p.z0 || 10)) * k);
         g.fillStyle = '#fff3a0'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill();
         g.fillStyle = 'rgba(255,230,150,0.3)'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
       }
@@ -789,7 +947,7 @@ TB.R = (function () {
       const k = f.t / f.dur;
       switch (f.type) {
         case 'exp': {
-          const [x, y] = P(f.x, f.y, 4 + k * 10);
+          const [x, y] = P(f.x, f.y, (f.z || 0) + 4 + k * 10);
           const r = f.r * (0.4 + k * 0.9);
           const gr = g.createRadialGradient(x, y, 0, x, y, r);
           gr.addColorStop(0, `rgba(255,250,210,${Math.max(0, 1 - k * 2)})`);
@@ -803,20 +961,47 @@ TB.R = (function () {
           break;
         }
         case 'flash': {
-          const [x, y] = P(f.x, f.y, 10);
+          const [x, y] = P(f.x, f.y, f.z || 10);
           const gr = g.createRadialGradient(x, y, 0, x, y, f.r * 1.6);
           gr.addColorStop(0, `rgba(255,250,200,${1 - k})`); gr.addColorStop(1, 'rgba(255,180,60,0)');
           g.fillStyle = gr; g.beginPath(); g.arc(x, y, f.r * 1.6, 0, 7); g.fill();
           break;
         }
         case 'tracer': {
-          const [x, y] = P(f.x, f.y, 10), [x2, y2] = P(f.x2, f.y2, 6);
+          const [x, y] = P(f.x, f.y, f.z || 10), [x2, y2] = P(f.x2, f.y2, f.z2 || 6);
           g.strokeStyle = `rgba(255,240,160,${1 - k})`; g.lineWidth = 1.2;
           g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
           break;
         }
+        case 'beam': {
+          const [x, y] = P(f.x, f.y, f.z || 12), [x2, y2] = P(f.x2, f.y2, f.z2 || 6);
+          const col = TB.TEAMS[f.team] ? TB.TEAMS[f.team].light : '#9cf';
+          g.save(); g.globalAlpha = 1 - k; g.lineCap = 'round';
+          g.strokeStyle = col; g.lineWidth = 6; g.globalAlpha = (1 - k) * 0.35; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+          g.globalAlpha = 1 - k; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+          g.restore();
+          break;
+        }
+        case 'flame': {
+          for (let i = 0; i < 7; i++) {
+            const q = (i / 7 + k * 0.6) % 1;
+            const [x, y] = P(f.x + (f.x2 - f.x) * q, f.y + (f.y2 - f.y) * q, 8 - q * 3);
+            const r = 3 + q * 7;
+            const gr = g.createRadialGradient(x, y, 0, x, y, r);
+            gr.addColorStop(0, `rgba(255,240,150,${(1 - k) * 0.9})`); gr.addColorStop(0.5, `rgba(255,120,20,${(1 - k) * 0.7})`); gr.addColorStop(1, 'rgba(180,40,0,0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+          }
+          break;
+        }
+        case 'shock': {
+          const [x, y] = P(f.x, f.y);
+          const r = f.r * k;
+          g.strokeStyle = `rgba(255,230,180,${(1 - k) * 0.8})`; g.lineWidth = 4 * (1 - k) + 1;
+          g.beginPath(); g.ellipse(x, y, r * 1.414, r * 0.707, 0, 0, 7); g.stroke();
+          break;
+        }
         case 'spark': {
-          const [x, y] = P(f.x, f.y, 6);
+          const [x, y] = P(f.x, f.y, f.z || 6);
           g.fillStyle = `rgba(255,200,100,${1 - k})`; g.fillRect(x - 1.5, y - 1.5, 3, 3);
           break;
         }
@@ -837,6 +1022,39 @@ TB.R = (function () {
       }
     }
 
+    // Superqurol zarbalari
+    for (const st of S.strikes || []) {
+      const [x, y] = P(st.x, st.y);
+      const r = st.radius * T;
+      const k = Math.min(1, st.t / st.delay);
+      g.strokeStyle = `rgba(255,60,40,${0.4 + 0.4 * Math.sin(time * 12)})`; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, y, r * 1.414, r * 0.707, 0, 0, 7); g.stroke();
+      g.beginPath(); g.ellipse(x, y, r * 1.414 * (1 - k), r * 0.707 * (1 - k), 0, 0, 7); g.stroke();
+      if (st.kind === 'orbital') {
+        const a = Math.max(0, (k - 0.55) / 0.45);
+        if (a > 0) {
+          const w = 4 + a * 22;
+          const gr = g.createLinearGradient(x - w, 0, x + w, 0);
+          gr.addColorStop(0, 'rgba(120,220,255,0)'); gr.addColorStop(0.5, `rgba(240,255,255,${0.4 + a * 0.6})`); gr.addColorStop(1, 'rgba(120,220,255,0)');
+          g.fillStyle = gr; g.fillRect(x - w, y - 700, w * 2, 700);
+          const gl = g.createRadialGradient(x, y, 0, x, y, w * 2.5);
+          gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(1, 'rgba(120,220,255,0)');
+          g.fillStyle = gl; g.beginPath(); g.ellipse(x, y, w * 3, w * 1.5, 0, 0, 7); g.fill();
+        }
+      } else {
+        const fall = Math.max(0, (k - 0.5) / 0.5);
+        if (fall > 0) {
+          const z = 700 * (1 - fall);
+          const [mx, my] = P(st.x, st.y, z);
+          g.fillStyle = '#ddd'; g.fillRect(mx - 3, my - 22, 6, 22);
+          g.fillStyle = '#c33'; g.beginPath(); g.moveTo(mx - 3, my); g.lineTo(mx + 3, my); g.lineTo(mx, my + 7); g.fill();
+          const fl = g.createLinearGradient(0, my - 50, 0, my - 22);
+          fl.addColorStop(0, 'rgba(255,150,40,0)'); fl.addColorStop(1, 'rgba(255,230,140,0.9)');
+          g.fillStyle = fl; g.fillRect(mx - 3, my - 50, 6, 28);
+        }
+      }
+    }
+
     // Joylashtirish sharpasi
     if (ui.placing && ui.mouse.inside && ui.mouseWorld) {
       const d = TB.BUILDINGS[ui.placing];
@@ -845,7 +1063,7 @@ TB.R = (function () {
       for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
         const i = (ty + y) * S.W + tx + x;
         const inb = tx + x >= 0 && ty + y >= 0 && tx + x < S.W && ty + y < S.H;
-        const tok = inb && TB.BUILDABLE[S.terrain[i]] && !S.bld[i] && !S.ore[i];
+        const tok = inb && (d.naval ? S.terrain[i] === TB.T.WATER : TB.BUILDABLE[S.terrain[i]]) && !S.bld[i] && !S.ore[i];
         const pts = [P((tx + x) * T + 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y + 1) * T - 1), P((tx + x) * T + 1, (ty + y + 1) * T - 1)];
         poly(g, pts, ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)');
       }

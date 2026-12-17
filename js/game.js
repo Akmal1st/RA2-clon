@@ -3,16 +3,18 @@
 TB.Game = (function () {
   const T = TB.TILE;
 
-  function mkPlayer(owner, difficulty) {
+  function mkPlayer(owner, difficulty, faction) {
     const D = TB.DIFFICULTY[difficulty];
     return {
-      owner,
+      owner, faction,
       credits: owner === 0 ? 5000 : D.credits,
       power: 0, powerUsed: 0, lowPower: false,
       queues: {
         building: { list: [], progress: 0, ready: false },
         infantry: { list: [], progress: 0, ready: false },
         vehicle: { list: [], progress: 0, ready: false },
+        air: { list: [], progress: 0, ready: false },
+        naval: { list: [], progress: 0, ready: false },
       },
       primary: {},
       incomeMult: owner === 0 ? 1 : D.income,
@@ -25,19 +27,22 @@ TB.Game = (function () {
     };
   }
 
-  function baseState(seed, size, difficulty) {
+  function baseState(seed, size, difficulty, faction = 0) {
     const m = TB.Map.generate(seed, size);
     return {
       seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts,
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
-      time: 0, players: [mkPlayer(0, difficulty), mkPlayer(1, difficulty)], ai: TB.AI.create(difficulty),
-      cache: [{ counts: {} }, { counts: {} }], over: false, wellT: 0, visT: 0, winT: 0, lastAlert: -99,
+      time: 0, players: [mkPlayer(0, difficulty, faction), mkPlayer(1, difficulty, 1 - faction), mkPlayer(2, difficulty, 2)],
+      ai: TB.AI.create(difficulty), strikes: [],
+      cache: [{ counts: {} }, { counts: {} }, { counts: {} }], over: false, wellT: 0, visT: 0, winT: 0, lastAlert: -99,
     };
   }
 
   function newState(opts) {
-    const S = baseState(opts.seed, opts.size, opts.difficulty);
+    const faction = opts.faction || 0;
+    TB.setFactions(faction);
+    const S = baseState(opts.seed, opts.size, opts.difficulty, faction);
     S.starts.forEach((s, owner) => {
       TB.E.createBuilding(S, owner, 'hq', s.x - 1, s.y - 1, true);
       const dx = owner === 0 ? 1 : -1, dy = owner === 0 ? -1 : 1;
@@ -49,7 +54,28 @@ TB.Game = (function () {
         if (p) TB.E.createUnit(S, owner, k, p[0] * T + T / 2, p[1] * T + T / 2);
       });
     });
+    placeHouses(S);
     return S;
+  }
+
+  // Neytral fuqaro binolari (simmetrik juftlar)
+  function placeHouses(S) {
+    const R = TB.U.rng(S.seed + 99);
+    const n = S.size >= 64 ? 4 : 2;
+    let placed = 0;
+    for (let tries = 0; tries < 80 && placed < n; tries++) {
+      const fx = 0.2 + R() * 0.6, fy = 0.35 + R() * 0.55;
+      const tx = Math.floor(fx * S.W), ty = Math.floor(fy * S.H);
+      const mx = S.W - 2 - tx, my = S.H - 2 - ty;
+      if (Math.abs(tx - mx) < 4 && Math.abs(ty - my) < 4) continue;
+      const near = S.starts.some((st) => Math.hypot(st.x - tx, st.y - ty) < 12 || Math.hypot(st.x - mx, st.y - my) < 12);
+      if (near) continue;
+      if (!TB.E.canPlace(S, 2, 'house', tx, ty, { ignoreAdj: true }) || !TB.E.canPlace(S, 2, 'house', mx, my, { ignoreAdj: true })) continue;
+      // Atrofida yo'l bo'lsin
+      TB.E.createBuilding(S, 2, 'house', tx, ty, true);
+      TB.E.createBuilding(S, 2, 'house', mx, my, true);
+      placed += 2;
+    }
   }
 
   // ---------- Saqlash ----------
@@ -65,10 +91,18 @@ TB.Game = (function () {
     };
   }
   function deserialize(d) {
-    const S = baseState(d.seed, d.size, d.difficulty);
+    const faction = (d.players[0] && d.players[0].faction) || 0;
+    TB.setFactions(faction);
+    const S = baseState(d.seed, d.size, d.difficulty, faction);
     S.time = d.time; S.nextId = d.nextId; S.lastAlert = d.lastAlert || -99;
     S.ore = Uint16Array.from(d.ore);
     for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;
+    // Eski saqlashlar bilan moslik
+    d.players.forEach((p, i) => {
+      if (p.faction === undefined) p.faction = i === 0 ? 0 : 1;
+      for (const c of TB.CATS) if (!p.queues[c]) p.queues[c] = { list: [], progress: 0, ready: false };
+    });
+    if (!d.players[2]) d.players[2] = S.players[2];
     S.players = d.players; S.ai = d.ai;
     for (const e of d.entities) {
       S.entities.push(e); S.byId.set(e.id, e);
@@ -116,7 +150,7 @@ TB.Game = (function () {
   }
 
   function alive(S, owner) {
-    return S.entities.some((e) => !e.dead && e.owner === owner && (e.t === 'b' || e.kind === 'mcv'));
+    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house') || e.kind === 'mcv'));
   }
 
   // ---------- Simulyatsiya qadami ----------
@@ -134,6 +168,7 @@ TB.Game = (function () {
     }
     TB.E.separate(S);
     TB.E.updateProjectiles(S, dt);
+    TB.E.updateStrikes(S, dt);
     // Yonayotgan binolardan tutun
     for (const e of S.entities) {
       if (e.dead || e.t !== 'b') continue;

@@ -12,13 +12,22 @@ Hech qanday o'rnatish yoki build kerak emas:
 
 ## O'yin
 
-**Fraksiyalar:** siz **Shimoliy Ittifoq** (ko'k), raqib **Qizil Qum Legioni** (qizil, kompyuter).
+**Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
+- **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
+- **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
 
 **Maqsad:** dushmanning barcha binolarini va ko'chma shtabini yo'q qilish.
 
-**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Tadqiqot markazi.
+**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Aerodrom, Kema zavodi (suvda), Tadqiqot markazi, superqurol. Xaritada neytral fuqaro binolari ham bor.
 
-**Birliklar:** Avtomatchi, Raketachi, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab.
+**Birliklar:** Avtomatchi, Raketachi, Muhandis, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab, Hujumchi vertolyot, Patrul kemasi, Esminets va fraksiyaga xos birliklar.
+
+**Maxsus mexanikalar:**
+- Muhandis dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi
+- Piyodalar fuqaro binolariga kirib, ichidan o'q uzadi (5 tagacha)
+- Superqurollar har 5 daqiqada zaryadlanadi; raqib ogohlantiriladi
+- Vertolyotlarga faqat zenit qurollari (raketachi, pulemyotlar) ura oladi; kemalar faqat suvda yuradi
+- Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
 - Izometrik 2D grafika: silliq yer o'tishlari, suv va qirg'oq ko'piklari, 3D binolar (yorug'lik va soyalar bilan), qatlamli (sprite stacking) tanklar, yumshoq tuman, sichqoncha g'ildiragi bilan zoom

@@ -39,17 +39,22 @@ TB.Path = (function () {
     return top;
   }
 
-  function passable(S, i) { return TB.PASSABLE[S.terrain[i]] && !S.bld[i]; }
+  // mode: 'land' (standart), 'water' (kemalar), 'air' (hamma joy)
+  function passable(S, i, mode) {
+    if (mode === 'air') return true;
+    if (mode === 'water') return S.terrain[i] === TB.T.WATER && !S.bld[i];
+    return TB.PASSABLE[S.terrain[i]] && !S.bld[i];
+  }
 
   // Eng yaqin o'tiladigan katakni topish
-  function nearestFree(S, gx, gy, sx, sy, maxR = 8) {
+  function nearestFree(S, gx, gy, sx, sy, maxR = 8, mode) {
     const W = S.W, H = S.H;
-    if (gx >= 0 && gy >= 0 && gx < W && gy < H && passable(S, gy * W + gx)) return [gx, gy];
+    if (gx >= 0 && gy >= 0 && gx < W && gy < H && passable(S, gy * W + gx, mode)) return [gx, gy];
     for (let r = 1; r <= maxR; r++) {
       let best = null, bd = 1e9;
       for (let y = gy - r; y <= gy + r; y++) for (let x = gx - r; x <= gx + r; x++) {
         if (Math.max(Math.abs(x - gx), Math.abs(y - gy)) !== r) continue;
-        if (x < 0 || y < 0 || x >= W || y >= H || !passable(S, y * W + x)) continue;
+        if (x < 0 || y < 0 || x >= W || y >= H || !passable(S, y * W + x, mode)) continue;
         const d = Math.hypot(x - gx, y - gy) * 2 + Math.hypot(x - sx, y - sy) * 0.1;
         if (d < bd) { bd = d; best = [x, y]; }
       }
@@ -58,10 +63,10 @@ TB.Path = (function () {
     return null;
   }
 
-  function find(S, sx, sy, gx, gy, maxNodes = 5000) {
+  function find(S, sx, sy, gx, gy, maxNodes = 5000, mode) {
     const W = S.W, H = S.H;
     ensure(W * H);
-    const goal = nearestFree(S, gx, gy, sx, sy);
+    const goal = nearestFree(S, gx, gy, sx, sy, mode === 'water' ? 20 : 8, mode);
     if (!goal) return null;
     [gx, gy] = goal;
     const start = sy * W + sx, target = gy * W + gx;
@@ -89,8 +94,8 @@ TB.Path = (function () {
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const ni = ny * W + nx;
-        if (!passable(S, ni) && ni !== start) continue;
-        if (dx && dy && (!passable(S, cy * W + nx) || !passable(S, ny * W + cx))) continue;
+        if (!passable(S, ni, mode) && ni !== start) continue;
+        if (dx && dy && (!passable(S, cy * W + nx, mode) || !passable(S, ny * W + cx, mode))) continue;
         const ng = g[cur] + (dx && dy ? 1.414 : 1);
         if (stamp[ni] !== gen || ng < g[ni]) {
           stamp[ni] = gen; g[ni] = ng; from[ni] = cur;
