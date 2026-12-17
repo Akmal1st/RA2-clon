@@ -37,7 +37,7 @@ TB.Storage = (function () {
     SLOTS,
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
-    settings() { return Object.assign({ volume: 0.6, scroll: 1, music: true }, get(KEYS.settings, {})); },
+    settings() { return Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: 'real' }, get(KEYS.settings, {})); },
     saveSettings(s) { set(KEYS.settings, s); },
 
     // O'yin natijasini yozish

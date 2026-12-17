@@ -13,6 +13,7 @@ TB.UI = (function () {
     mouse: { x: -1, y: -1, inside: false }, groups: {}, tab: 'building',
   };
   let settings = TB.Storage.settings();
+  let pixCanvas = null, pixCtx = null;
   let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
   const keys = {};
   const buttons = {};
@@ -294,7 +295,11 @@ TB.UI = (function () {
         const sel = selectedEntities();
         if (sel.length) centerOn(sel[0].x, sel[0].y);
       } else if (k === 'p') showPause();
-      else if (k === 'q') setTab('building');
+      else if (k === 'g') {
+        settings.gfx = settings.gfx === 'pixel' ? 'real' : 'pixel';
+        TB.Storage.saveSettings(settings);
+        notify(settings.gfx === 'pixel' ? 'Grafika: pikselli' : 'Grafika: realistik');
+      } else if (k === 'q') setTab('building');
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
       else if (e.key === 'Delete') sellSelected();
@@ -543,10 +548,16 @@ TB.UI = (function () {
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
+        <label>Grafika uslubi</label>
+        <div class="radios">
+          <label><input type="radio" name="gfx" value="real" ${settings.gfx !== 'pixel' ? 'checked' : ''}> Realistik</label>
+          <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
+        </div>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
+    o.querySelectorAll('input[name=gfx]').forEach((r) => { r.onchange = () => { settings.gfx = r.value; TB.Storage.saveSettings(settings); }; });
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
   }
 
@@ -564,6 +575,7 @@ TB.UI = (function () {
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
+          <tr><td>G</td><td>Grafika: realistik / pikselli</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
           <tr><td>Q / W / E</td><td>Binolar / Piyoda / Texnika bo'limi</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
@@ -733,7 +745,19 @@ TB.UI = (function () {
         const own = ownUnitsSelected().length > 0;
         canvas.style.cursor = h && h.owner !== 0 && own ? 'crosshair' : h ? 'pointer' : '';
       }
-      TB.R.draw(g, S, cam, ui, realTime, zoom);
+      if (settings.gfx === 'pixel') {
+        // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
+        const PX = 3;
+        const pw = Math.ceil(canvas.width / PX), ph = Math.ceil(canvas.height / PX);
+        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d', { willReadFrequently: true }); }
+        if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
+        TB.R.draw(pixCtx, S, cam, ui, realTime, zoom / PX, PX);
+        TB.R.pixelate(pixCtx);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(pixCanvas, 0, 0, pw * PX, ph * PX);
+        TB.R.drawDragBox(g, ui);
+      } else TB.R.draw(g, S, cam, ui, realTime, zoom);
       uiT -= dt;
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;

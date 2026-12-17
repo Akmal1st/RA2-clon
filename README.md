@@ -22,6 +22,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 
 **Imkoniyatlar:**
 - Izometrik 2D grafika: silliq yer o'tishlari, suv va qirg'oq ko'piklari, 3D binolar (yorug'lik va soyalar bilan), qatlamli (sprite stacking) tanklar, yumshoq tuman, sichqoncha g'ildiragi bilan zoom
+- Ikki grafika uslubi: **Realistik** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
@@ -41,6 +42,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
 | Sichqoncha g'ildiragi | Zoom |
+| G | Grafika: realistik / pikselli |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E | Binolar / Piyoda / Texnika bo'limi |
 | Delete | Binoni sotish |

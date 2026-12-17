@@ -602,7 +602,7 @@ TB.R = (function () {
 
   // ---------- Asosiy chizish ----------
   // cam: izometrik ekran koordinatasidagi chap-yuqori nuqta; zoom: masshtab
-  function draw(g, S, cam, ui, time, zoom) {
+  function draw(g, S, cam, ui, time, zoom, px = 1) {
     const vw = g.canvas.width, vh = g.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#05070a'; g.fillRect(0, 0, vw, vh);
@@ -885,12 +885,7 @@ TB.R = (function () {
     g.drawImage(vignette, 0, 0);
 
     // Tanlash ramkasi va buyruq belgisi (ekran koordinatalarida)
-    if (ui.drag && ui.drag.active) {
-      const d = ui.drag;
-      g.strokeStyle = '#7dff7d'; g.lineWidth = 1; g.fillStyle = 'rgba(125,255,125,0.08)';
-      const x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
-      g.fillRect(x, y, w, h); g.strokeRect(x + 0.5, y + 0.5, w, h);
-    }
+    if (px === 1) drawDragBox(g, ui);
     if (ui.marker && time - ui.marker.t < 0.6) {
       const k = (time - ui.marker.t) / 0.6;
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
@@ -900,6 +895,34 @@ TB.R = (function () {
       g.globalAlpha = 1;
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
+  }
+
+  function drawDragBox(g, ui) {
+    if (!ui.drag || !ui.drag.active) return;
+    const d = ui.drag;
+    g.strokeStyle = '#7dff7d'; g.lineWidth = 1; g.fillStyle = 'rgba(125,255,125,0.08)';
+    const x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
+    g.fillRect(x, y, w, h); g.strokeRect(x + 0.5, y + 0.5, w, h);
+  }
+
+  // Piksel-art rejimi: kichik o'lchamdagi rasmni cheklangan palitraga keltirish (Bayer dithering bilan)
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v / 16 - 0.5));
+  function pixelate(g) {
+    const w = g.canvas.width, h = g.canvas.height;
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    const step = 255 / 9;
+    for (let y = 0; y < h; y++) {
+      const row = (y & 3) * 4;
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        const t = BAYER[row + (x & 3)] * step * 0.5;
+        d[o] = Math.round((d[o] + t) / step) * step;
+        d[o + 1] = Math.round((d[o + 1] + t) / step) * step;
+        d[o + 2] = Math.round((d[o + 2] + t) / step) * step;
+      }
+    }
+    g.putImageData(img, 0, 0);
   }
 
   function hpBar(g, x, y, w, f) {
@@ -944,5 +967,5 @@ TB.R = (function () {
     g.closePath(); g.stroke();
   }
 
-  return { buildTerrain, draw, drawMinimap, icon, B_HEIGHT, MARGIN: M };
+  return { buildTerrain, draw, drawMinimap, drawDragBox, pixelate, icon, B_HEIGHT, MARGIN: M };
 })();
