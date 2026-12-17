@@ -4,11 +4,17 @@ Brauzerda o'ynaladigan original real vaqt strategiya (RTS) o'yini. Klassik "baza
 
 ## Ishga tushirish
 
-Hech qanday o'rnatish yoki build kerak emas:
+Hech qanday build kerak emas:
 
-- `index.html` faylini brauzerda oching (ikki marta bosish kifoya), yoki
-- lokal server: `python3 -m http.server` va `http://localhost:8000` ni oching, yoki
-- GitHub Pages: repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
+- **Eng oddiy yo'l:** `index.html` faylini brauzerda oching (ikki marta bosish kifoya).
+- **Lokal server:** Windows'da `start.bat`, Linux/macOS'da `./start.sh` ni ishga tushiring, yoki `npm start` buyrug'ini bering. Brauzer `http://localhost:8080/` manzilida ochiladi. Node.js bo'lmasa skript Python'ning `http.server` idan foydalanadi.
+- **GitHub Pages:** repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
+
+### Ishlab chiquvchilar uchun
+
+- `npm install && npx playwright install chromium && npm test` buyrug'i tutun sinovini ishga tushiradi: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, saqlash/yuklash va 3D renderer tekshiriladi.
+- `npm run fetch-assets`, `npm run build-models` va `npm run build-fx` Kenney assetlarini qayta yig'adi.
+- AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
 
 ## O'yin
 
