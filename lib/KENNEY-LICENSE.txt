@@ -1,4 +1,4 @@
-3D modellar: Kenney (www.kenney.nl) — Space Kit, Nature Kit, Watercraft Pack.
+3D modellar va effektlar: Kenney (www.kenney.nl) — Space Kit, Nature Kit, Watercraft Pack, Smoke Particles.
 
 License: Creative Commons Zero (CC0)
 http://creativecommons.org/publicdomain/zero/1.0/

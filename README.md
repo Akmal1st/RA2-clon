@@ -31,6 +31,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 
 **Imkoniyatlar:**
 - Izometrik **3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
+- Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
 - Uch grafika uslubi: **3D modellar** (standart), **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
@@ -78,6 +79,7 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 | `js/render.js` | Izometrik canvas grafikasi (2D uslublar, 3D ustidagi HP, tuman, effektlar) |
 | `js/render3d.js` | 3D renderer: Kenney modellari, yer, suv, soyalar |
 | `js/assets3d.js` | Kenney GLB modellari (base64, internetsiz ishlashi uchun) |
+| `js/assetsfx.js` | Kenney portlash/tutun sprite atlasi (base64) |
 | `lib/` | three.js r147 va GLTFLoader (MIT), Kenney litsenziyasi (CC0) |
 | `js/game.js` | Simulyatsiya, saqlash/yuklash, g'alaba shartlari |
 | `js/ui.js` | Kiritish, yon panel, menyular, asosiy tsikl |
@@ -86,4 +88,4 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 
 ## Grafika manbalari
 
-3D modellar: **Kenney** (www.kenney.nl), Space Kit, Nature Kit va Watercraft Pack, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Nature Kit ranglari tabiiyroq ko'rinish uchun o'zgartirilgan. Renderer: three.js (MIT, `lib/three.LICENSE`).
+3D modellar va effektlar: **Kenney** (www.kenney.nl), Space Kit, Nature Kit, Watercraft Pack va Smoke Particles, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Nature Kit ranglari tabiiyroq ko'rinish uchun o'zgartirilgan. Renderer: three.js (MIT, `lib/three.LICENSE`).

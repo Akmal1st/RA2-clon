@@ -202,7 +202,16 @@ TB.R3 = (function () {
     }
     const o = build(spec || [{ m: 'barrels', fit: 20 }], tm.color);
     o.owner = e.owner;
-    if (e.t === 'u' && TB.UNITS[e.kind].infantry && e.kind === 'engineer') tint(o.g, '#f0d040');
+    if (e.t === 'u' && TB.UNITS[e.kind].infantry) {
+      if (e.kind === 'engineer') tint(o.g, '#f0d040');
+      // Yurish animatsiyasi uchun qo'l-oyoqlar
+      o.limbs = [];
+      o.g.traverse((n) => {
+        const m = /^(arm|leg)(Left|Right)$/.exec(n.name);
+        if (m) o.limbs.push({ n, base: n.rotation.x, s: (m[1] === 'arm' ? -1 : 1) * (m[2] === 'Left' ? 1 : -1) });
+      });
+      o.px = e.x; o.py = e.y; o.swing = 0;
+    }
     return o;
   }
 
@@ -259,6 +268,7 @@ TB.R3 = (function () {
       world.traverse((o) => { if (o.isMesh && o.userData.own) { o.geometry.dispose(); } });
     }
     objs.clear();
+    scorches.clear();
     world = new THREE.Group();
     world.scale.y = -1;
     scene.add(world);
@@ -462,6 +472,13 @@ TB.R3 = (function () {
         o.g.rotation.z = e.dir + HALF_PI;
         if (d.air) o.g.rotation.x = Math.sin(time * 1.7 + e.id) * 0.05;
         if (o.turret) o.turret.rotation.z = (e.tdir || e.dir) - e.dir;
+        if (o.limbs) {
+          const moving = Math.abs(e.x - o.px) + Math.abs(e.y - o.py) > 0.01;
+          o.px = e.x; o.py = e.y;
+          o.swing += ((moving ? 1 : 0) - o.swing) * 0.2;
+          const a = Math.sin(e.anim * 2.2) * 0.75 * o.swing;
+          for (const l of o.limbs) l.n.rotation.x = l.base + a * l.s;
+        }
       }
     }
     for (const [id, o] of objs) {
@@ -492,6 +509,40 @@ TB.R3 = (function () {
     }
   }
 
+  // ---------- Kuygan joylar ----------
+  let scorchTex = null, scorchGeo = null;
+  const scorches = new Map();
+  function syncScorch(S) {
+    if (!scorchTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      for (let k = 0; k < 14; k++) {
+        const x = 64 + (H(k, 1, 401) - 0.5) * 40, y = 64 + (H(k, 2, 402) - 0.5) * 40, r = 20 + H(k, 3, 403) * 30;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(20,16,12,0.35)'); gr.addColorStop(1, 'rgba(20,16,12,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      }
+      scorchTex = new THREE.CanvasTexture(c);
+      scorchGeo = new THREE.PlaneGeometry(1, 1);
+    }
+    const live = new Set();
+    for (const f of S.effects) {
+      if (f.type !== 'scorch') continue;
+      live.add(f);
+      let m = scorches.get(f);
+      if (!m) {
+        m = new THREE.Mesh(scorchGeo, new THREE.MeshLambertMaterial({ map: scorchTex, transparent: true, depthWrite: false }));
+        m.position.set(f.x, f.y, 1.5);
+        m.rotation.z = H(f.x | 0, f.y | 0, 405) * 6.28;
+        m.scale.set(f.r * 3, f.r * 3, 1);
+        m.receiveShadow = true;
+        world.add(m); scorches.set(f, m);
+      }
+      m.material.opacity = Math.min(1, (1 - f.t / f.dur) * 3);
+    }
+    for (const [f, m] of scorches) if (!live.has(f)) { world.remove(m); m.material.dispose(); scorches.delete(f); }
+  }
+
   // ---------- Chizish ----------
   function render(S, cam, zoom, time, ui, vw, vh) {
     if (!ready) return false;
@@ -506,6 +557,7 @@ TB.R3 = (function () {
     if (waterMat) waterMat.map.offset.set((time * 0.02) % 1, (time * 0.013) % 1);
     syncEntities(S, time);
     syncGhost(S, ui);
+    syncScorch(S);
     setCamera(S, cam, zoom, vw, vh);
     renderer.render(scene, camera);
     return true;

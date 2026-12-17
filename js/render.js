@@ -947,6 +947,7 @@ TB.R = (function () {
     for (const f of S.effects) {
       if (f.t < 0) continue;
       const k = f.t / f.dur;
+      if (drawFx(g, f, k)) continue;
       switch (f.type) {
         case 'exp': {
           const [x, y] = P(f.x, f.y, (f.z || 0) + 4 + k * 10);
@@ -1145,6 +1146,71 @@ TB.R = (function () {
       }
     }
     g.putImageData(img, 0, 0);
+  }
+
+  // ---------- Kenney 'Smoke Particles' sprite effektlari ----------
+  let fxImg = null;
+  function fxReady() {
+    if (!TB.FX_ATLAS) return false;
+    if (!fxImg) { fxImg = new Image(); fxImg.src = TB.FX_ATLAS.src; }
+    return fxImg.complete && fxImg.naturalWidth > 0;
+  }
+  function sprite(g, group, v, x, y, size, alpha, rot, add) {
+    if (alpha <= 0.01 || size <= 0) return;
+    const A = TB.FX_ATLAS, gr = A.groups[group], C = A.cell;
+    const idx = gr[0] + (((v % gr[1]) + gr[1]) % gr[1]);
+    g.save();
+    g.globalAlpha = Math.min(1, alpha);
+    if (add) g.globalCompositeOperation = 'lighter';
+    g.translate(x, y);
+    if (rot) g.rotate(rot);
+    g.drawImage(fxImg, (idx % A.cols) * C, Math.floor(idx / A.cols) * C, C, C, -size / 2, -size / 2, size, size);
+    g.restore();
+  }
+  // Effektni sprite bilan chizish; chizilmasa false
+  function drawFx(g, f, k) {
+    if (!fxReady()) return false;
+    const v = ((f.x * 7 + f.y * 13) | 0) & 1023;
+    switch (f.type) {
+      case 'exp': {
+        const r = f.r;
+        if (k > 0.2) for (let i = 0; i < 2; i++) {
+          const [x, y] = P(f.x + Math.cos(v + i * 3) * r * 0.3, f.y + Math.sin(v + i * 3) * r * 0.3, (f.z || 0) + 6 + k * 22 + i * 6);
+          sprite(g, 'smoke', v + i, x, y, r * (1.2 + k * 1.8), Math.min(1, (k - 0.2) * 3) * (1 - k) * 0.9, v + i);
+        }
+        for (let i = 0; i < 3; i++) {
+          const a = v + i * 2.1, d = r * 0.35 * (0.4 + k);
+          const [x, y] = P(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, (f.z || 0) + 5 + k * 10);
+          sprite(g, 'fire', v + i, x, y, r * (1.0 + k * 1.4) * (i ? 0.8 : 1.1), k < 0.45 ? 1 : (1 - k) / 0.55, a);
+        }
+        if (k < 0.35) {
+          const [x, y] = P(f.x, f.y, (f.z || 0) + 6);
+          sprite(g, 'flash', v, x, y, r * 2.6 * (0.6 + k), (1 - k / 0.35) * 0.9, 0, true);
+        }
+        return true;
+      }
+      case 'fire': {
+        const [x, y] = P(f.x, f.y, (f.z || 0) + k * 14);
+        sprite(g, 'fire', v, x, y, f.r * (1.6 + k), (k < 0.3 ? k / 0.3 : (1 - k) / 0.7) * 0.95, v);
+        return true;
+      }
+      case 'smoke': {
+        const [x, y] = P(f.x, f.y, (f.z || 8) + k * 26);
+        sprite(g, f.light ? 'puff' : 'smoke', v, x, y, (f.r || 4) * (1 + k * 2) * 2.6, (f.light ? 0.45 : 0.7) * (1 - k) * Math.min(1, k * 6), v + k);
+        return true;
+      }
+      case 'dust': {
+        const [x, y] = P(f.x, f.y, 2 + k * 6);
+        sprite(g, 'puff', v, x, y, (3 + k * 7) * 2.6, 0.5 * (1 - k), v);
+        return true;
+      }
+      case 'flash': {
+        const [x, y] = P(f.x, f.y, f.z || 10);
+        sprite(g, 'flash', v, x, y, f.r * 3.4, 1 - k, v, true);
+        return true;
+      }
+    }
+    return false;
   }
 
   function hpBar(g, x, y, w, f) {

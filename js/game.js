@@ -176,9 +176,12 @@ TB.Game = (function () {
       if (f < 0.5 && Math.random() < (0.6 - f) * dt * 8) {
         S.effects.push({ type: 'smoke', x: (e.tx + Math.random() * e.w) * T, y: (e.ty + Math.random() * e.h) * T, z: 14, t: 0, dur: 1.6, r: 6 });
       }
+      if (f < 0.3 && e.built >= 1 && Math.random() < dt * 4) {
+        S.effects.push({ type: 'fire', x: (e.tx + 0.2 + Math.random() * (e.w - 0.4)) * T, y: (e.ty + 0.2 + Math.random() * (e.h - 0.4)) * T, z: 8, t: 0, dur: 0.9, r: 7 });
+      }
       if (e.kind === 'power' && e.built >= 1 && Math.random() < dt * 2) {
         const left = Math.random() < 0.5;
-        S.effects.push({ type: 'smoke', x: left ? e.tx * T + 18 : (e.tx + e.w) * T - 18, y: e.ty * T + (left ? 18 : 20), z: 36, t: 0, dur: 2, r: 5 });
+        S.effects.push({ type: 'smoke', x: left ? e.tx * T + 18 : (e.tx + e.w) * T - 18, y: e.ty * T + (left ? 18 : 20), z: 36, t: 0, dur: 2, r: 5, light: true });
       }
     }
     for (const f of S.effects) f.t += dt;
