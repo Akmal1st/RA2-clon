@@ -1,0 +1,64 @@
+// Tutun sinovi (Playwright): o'yin ochiladi, qurilish, ishlab chiqarish, simulyatsiya,
+// saqlash/yuklash va 3D renderer xatosiz ishlashi tekshiriladi.
+// Ishlatish: npm install && npx playwright install chromium && npm test
+import { chromium } from 'playwright';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { resolve, dirname } from 'node:path';
+import { mkdirSync } from 'node:fs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const URL = process.env.GAME_URL || pathToFileURL(resolve(ROOT, 'index.html')).href;
+const OUTDIR = resolve(ROOT, 'tests/output');
+mkdirSync(OUTDIR, { recursive: true });
+
+const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.stack || String(e)));
+
+await page.goto(URL);
+await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
+console.log('3D renderer:', await page.evaluate(() => (TB.R3.ready ? 'tayyor' : 'WebGL yo\'q, 2D ishlatiladi')));
+
+await page.click("text=Yangi o'yin");
+await page.fill('#ng-seed', '4242');
+await page.click('text=Boshlash');
+await page.mouse.move(600, 430);
+
+const res = await page.evaluate(() => {
+  const S = TB.UI.state, E = TB.E;
+  const st = (n) => { for (let i = 0; i < n; i++) TB.Game.step(S, TB.TICK); };
+  S.players[0].credits = 60000;
+  const build = (kind) => {
+    st(2); E.enqueue(S, 0, kind);
+    for (let i = 0; i < 6000 && !S.players[0].queues.building.ready; i++) TB.Game.step(S, TB.TICK);
+    const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+    for (let r = 1; r < 20; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && E.place(S, 0, hq.tx + dx, hq.ty + dy)) return true;
+    return false;
+  };
+  const placed = ['power', 'refinery', 'barracks', 'power', 'factory', 'radar', 'turret'].map(build);
+  ['htank', 'ltank', 'harvester'].forEach((k) => E.enqueue(S, 0, k, 1));
+  E.enqueue(S, 0, 'rifle', 3);
+  st(30 * 120);
+  const json = JSON.stringify(TB.Game.serialize(S));
+  const S2 = TB.Game.deserialize(JSON.parse(json));
+  for (let i = 0; i < 300; i++) TB.Game.step(S2, TB.TICK);
+  const mine = S.entities.filter((e) => e.owner === 0 && !e.dead);
+  return { placed, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
+});
+console.log(res);
+if (res.placed.includes(false)) fail('bino joylashmadi');
+if (res.units < 4) fail('birliklar ishlab chiqarilmadi');
+if (res.loadedEntities < 5) fail('saqlash/yuklash');
+
+await page.keyboard.press('h');
+await page.waitForTimeout(1000);
+await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
+for (let i = 0; i < 2; i++) { await page.keyboard.press('g'); await page.waitForTimeout(500); }
+await page.screenshot({ path: resolve(OUTDIR, 'smoke-pixel.png') });
+
+if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
+await browser.close();
+console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');
