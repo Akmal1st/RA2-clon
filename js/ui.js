@@ -25,7 +25,9 @@ TB.UI = (function () {
 
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
-  let zoom = 0.85;
+  let zoom = 1;
+  const GFX_NEXT = { '3d': 'real', real: 'pixel', pixel: '3d' };
+  const GFX_NAME = { '3d': '3D modellar', real: 'chizilgan 2D', pixel: 'pikselli' };
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
     const [sx, sy] = TB.Iso.toScreen(x, y);
@@ -325,9 +327,9 @@ TB.UI = (function () {
         if (sel.length) centerOn(sel[0].x, sel[0].y);
       } else if (k === 'p') showPause();
       else if (k === 'g') {
-        settings.gfx = settings.gfx === 'pixel' ? 'real' : 'pixel';
+        settings.gfx = GFX_NEXT[settings.gfx] || '3d';
         TB.Storage.saveSettings(settings);
-        notify(settings.gfx === 'pixel' ? 'Grafika: pikselli' : 'Grafika: realistik');
+        notify('Grafika: ' + GFX_NAME[settings.gfx]);
       } else if (k === 'q') setTab('building');
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
@@ -600,7 +602,8 @@ TB.UI = (function () {
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
         <label>Grafika uslubi</label>
         <div class="radios">
-          <label><input type="radio" name="gfx" value="real" ${settings.gfx !== 'pixel' ? 'checked' : ''}> Realistik</label>
+          <label><input type="radio" name="gfx" value="3d" ${settings.gfx === '3d' ? 'checked' : ''}> 3D modellar (Kenney)</label>
+          <label><input type="radio" name="gfx" value="real" ${settings.gfx === 'real' ? 'checked' : ''}> Chizilgan 2D</label>
           <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
         </div>
       </div>
@@ -625,7 +628,7 @@ TB.UI = (function () {
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
-          <tr><td>G</td><td>Grafika: realistik / pikselli</td></tr>
+          <tr><td>G</td><td>Grafika: 3D / chizilgan 2D / pikselli</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
@@ -805,7 +808,12 @@ TB.UI = (function () {
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = 'crosshair';
-      if (settings.gfx === 'pixel') {
+      const use3d = settings.gfx === '3d' && TB.R3.ready;
+      if (!use3d) TB.R3.hide();
+      if (use3d) {
+        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height);
+        TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
+      } else if (settings.gfx === 'pixel') {
         // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
         const PX = 3;
         const pw = Math.ceil(canvas.width / PX), ph = Math.ceil(canvas.height / PX);
@@ -841,6 +849,7 @@ TB.UI = (function () {
 
   function init() {
     canvas = $('#game'); g = canvas.getContext('2d');
+    TB.R3.init($('#viewport'));
     mini = $('#minimap'); mg = mini.getContext('2d');
     TB.Audio.setVolume(settings.volume);
     TB.Audio.setMusic(settings.music);

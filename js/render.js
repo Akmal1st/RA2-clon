@@ -759,10 +759,12 @@ TB.R = (function () {
 
   // ---------- Asosiy chizish ----------
   // cam: izometrik ekran koordinatasidagi chap-yuqori nuqta; zoom: masshtab
-  function draw(g, S, cam, ui, time, zoom, px = 1) {
+  // overlay=true: yer va ob'ektlarni 3D renderer chizadi, bu yerda faqat ustki qatlam
+  function draw(g, S, cam, ui, time, zoom, px = 1, overlay = false) {
     const vw = g.canvas.width, vh = g.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#05070a'; g.fillRect(0, 0, vw, vh);
+    if (overlay) g.clearRect(0, 0, vw, vh);
+    else { g.fillStyle = '#05070a'; g.fillRect(0, 0, vw, vh); }
     if (!terrain) return;
     g.setTransform(zoom, 0, 0, zoom, 0, 0);
     const VW = vw / zoom, VH = vh / zoom;
@@ -771,7 +773,7 @@ TB.R = (function () {
     // Yer
     const sx0 = Math.max(0, cam.x + HT), sy0 = Math.max(0, cam.y + M);
     const sx1 = Math.min(terrain.width, cam.x + HT + VW), sy1 = Math.min(terrain.height, cam.y + M + VH);
-    if (sx1 > sx0 && sy1 > sy0) {
+    if (!overlay && sx1 > sx0 && sy1 > sy0) {
       g.imageSmoothingEnabled = zoom < 1;
       g.drawImage(terrain, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0 - HT - cam.x, sy0 - M - cam.y, sx1 - sx0, sy1 - sy0);
     }
@@ -787,7 +789,7 @@ TB.R = (function () {
     const ty0 = Math.max(0, Math.floor(wy0 / T)), ty1 = Math.min(S.H - 1, Math.floor(wy1 / T));
 
     // Yer sathidagi effektlar
-    for (const f of S.effects) {
+    for (const f of overlay ? [] : S.effects) {
       if (f.type === 'scorch') {
         const [x, y] = P(f.x, f.y);
         const a = 0.5 * (1 - f.t / f.dur);
@@ -802,7 +804,7 @@ TB.R = (function () {
     }
 
     // Ruda kristallari
-    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    if (!overlay) for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * S.W + x;
       const o = S.ore[i];
       if (o <= 0 || !S.explored[i]) continue;
@@ -819,7 +821,7 @@ TB.R = (function () {
         g.fillStyle = 'rgba(255,255,220,0.8)'; g.fillRect(px - s * 0.4, py - s * 1.8, 1, s);
       }
     }
-    for (const w of S.wells) {
+    for (const w of overlay ? [] : S.wells) {
       const x = w % S.W, y = (w / S.W) | 0;
       if (!S.explored[w]) continue;
       const [px, py] = P(x * T + T / 2, y * T + T / 2);
@@ -856,12 +858,12 @@ TB.R = (function () {
       if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
       list.push({ d: e.x + e.y + (e.t === 'b' ? 0 : 0), e });
     }
-    for (const t of trees) {
+    for (const t of overlay ? [] : trees) {
       if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
       list.push({ d: t.x + t.y, tree: t });
     }
     list.sort((a, b) => a.d - b.d);
-    for (const it of list) {
+    if (!overlay) for (const it of list) {
       if (it.tree) {
         const t = it.tree, [x, y] = P(t.x, t.y), sp = treeSprites[t.v];
         g.drawImage(sp, x - 28 * t.s, y - 64 * t.s, 56 * t.s, 70 * t.s);
@@ -1067,9 +1069,11 @@ TB.R = (function () {
         const pts = [P((tx + x) * T + 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y + 1) * T - 1), P((tx + x) * T + 1, (ty + y + 1) * T - 1)];
         poly(g, pts, ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)');
       }
-      g.save(); g.globalAlpha = 0.6;
-      drawBuilding(g, ui.placing, TB.TEAMS[0], tx, ty, d.w, d.h, time, null);
-      g.restore();
+      if (!overlay) {
+        g.save(); g.globalAlpha = 0.6;
+        drawBuilding(g, ui.placing, TB.TEAMS[0], tx, ty, d.w, d.h, time, null);
+        g.restore();
+      }
     }
 
     // Yumshoq tuman (past aniqlikdagi rasm + bilinear kattalashtirish)

@@ -2,7 +2,8 @@
 html, body { margin: 0; height: 100%; background: #000; color: #d6e2d0; font-family: 'Segoe UI', Tahoma, sans-serif; overflow: hidden; user-select: none; }
 #app { display: flex; height: 100vh; position: relative; }
 #viewport { flex: 1; position: relative; overflow: hidden; }
-#game { display: block; }
+#game { display: block; position: relative; z-index: 1; }
+#gl { position: absolute; left: 0; top: 0; z-index: 0; display: none; }
 
 #sidebar {
   width: 236px; background: linear-gradient(#1d241c, #121712); border-left: 2px solid #3d4a36;
