@@ -1,0 +1,761 @@
+'use strict';
+// Birliklar, binolar, jang, ishlab chiqarish mantiqi
+TB.E = (function () {
+  const T = TB.TILE;
+  const U = TB.U;
+
+  const E = {};
+  E.def = (e) => (e.t === 'b' ? TB.BUILDINGS[e.kind] : TB.UNITS[e.kind]);
+  E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
+
+  function markBld(S, b, val) {
+    for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) S.bld[y * S.W + x] = val;
+  }
+  E.markBld = markBld;
+
+  E.createBuilding = function (S, owner, kind, tx, ty, instant) {
+    const d = TB.BUILDINGS[kind];
+    const b = {
+      id: S.nextId++, t: 'b', kind, owner, tx, ty, w: d.w, h: d.h,
+      x: (tx + d.w / 2) * T, y: (ty + d.h / 2) * T, hp: d.hp, cool: 0, target: 0,
+      tdir: owner === 0 ? -Math.PI / 4 : (Math.PI * 3) / 4, built: instant ? 1 : 0,
+      repairing: false, seen: owner === 0, scanT: 0, rally: null,
+    };
+    S.entities.push(b); S.byId.set(b.id, b);
+    markBld(S, b, b.id);
+    return b;
+  };
+
+  E.createUnit = function (S, owner, kind, x, y) {
+    const d = TB.UNITS[kind];
+    const dir = owner === 0 ? -Math.PI / 4 : (Math.PI * 3) / 4;
+    const u = {
+      id: S.nextId++, t: 'u', kind, owner, x, y, hp: d.hp, dir, tdir: dir,
+      path: null, pi: 0, order: { type: 'idle' }, cool: Math.random() * 0.5, repathT: 0,
+      scanT: Math.random() * 0.5, target: 0, gx: x, gy: y, kills: 0, anim: Math.random() * 10,
+      cargo: 0, hs: kind === 'harvester' ? 'seek' : null, htimer: 0, prefTile: -1, oreTile: -1, refId: 0, tries: 0,
+    };
+    S.entities.push(u); S.byId.set(u.id, u);
+    return u;
+  };
+
+  // ---------- Masofa va qidiruv ----------
+  E.distTo = function (u, e) {
+    if (e.t === 'b') {
+      const x0 = e.tx * T, y0 = e.ty * T, x1 = x0 + e.w * T, y1 = y0 + e.h * T;
+      const cx = U.clamp(u.x, x0, x1), cy = U.clamp(u.y, y0, y1);
+      return Math.hypot(u.x - cx, u.y - cy);
+    }
+    return Math.max(0, Math.hypot(u.x - e.x, u.y - e.y) - TB.UNITS[e.kind].radius * 0.5);
+  };
+
+  E.findEnemy = function (S, src, rangeTiles, unitsFirst) {
+    let best = null, bd = 1e9;
+    const r = rangeTiles * T;
+    for (const e of S.entities) {
+      if (e.dead || e.owner === src.owner) continue;
+      if (src.owner === 0 && !E.visibleToPlayer(S, e)) continue;
+      const d = E.distTo(src, e);
+      if (d > r) continue;
+      let score = d;
+      if (e.t === 'b') score += unitsFirst ? 2000 : 120;
+      else if (e.kind === 'harvester') score += 40;
+      if (score < bd) { bd = score; best = e; }
+    }
+    return best;
+  };
+
+  E.visibleToPlayer = function (S, e) {
+    if (e.owner === 0) return true;
+    if (e.t === 'b') return e.seen;
+    const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T);
+    return S.visible[ty * S.W + tx] === 1;
+  };
+
+  // ---------- Harakat ----------
+  function setPath(S, u, px, py) {
+    const [sx, sy] = E.tileOf(u);
+    const gx = U.clamp(Math.floor(px / T), 0, S.W - 1), gy = U.clamp(Math.floor(py / T), 0, S.H - 1);
+    const p = TB.Path.find(S, sx, sy, gx, gy);
+    if (!p) { u.path = null; return false; }
+    u.path = p.map((i) => ({ x: (i % S.W) * T + T / 2, y: ((i / S.W) | 0) * T + T / 2 }));
+    // Oxirgi nuqta aniq maqsad bo'lsin (agar o'sha katak bo'lsa)
+    if (u.path.length) {
+      const l = u.path[u.path.length - 1];
+      if (Math.floor(l.x / T) === gx && Math.floor(l.y / T) === gy) { l.x = px; l.y = py; }
+    } else if (TB.Path.passable(S, gy * S.W + gx)) {
+      u.path.push({ x: px, y: py });
+    }
+    u.pi = 0;
+    return true;
+  }
+  E.setPath = setPath;
+
+  function moveAlong(S, u, dt) {
+    if (!u.path || u.pi >= u.path.length) { u.path = null; return true; }
+    const d = TB.UNITS[u.kind];
+    const wp = u.path[u.pi];
+    const dx = wp.x - u.x, dy = wp.y - u.y;
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx);
+    let speed = d.speed;
+    if (!d.infantry) {
+      const diff = Math.abs(U.angDiff(u.dir, ang));
+      u.dir = U.turn(u.dir, ang, 5 * dt);
+      if (diff > 1.3) speed *= 0.25;
+      if (!d.turret || u.target === 0) u.tdir = U.turn(u.tdir, u.dir, 6 * dt);
+    } else u.dir = ang;
+    const step = speed * dt;
+    u.anim += dt * speed * 0.15;
+    // Yo'lda paydo bo'lgan to'siqni tekshirish
+    const ti = Math.floor(wp.y / T) * S.W + Math.floor(wp.x / T);
+    if (S.bld[ti]) { setPath(S, u, u.path[u.path.length - 1].x, u.path[u.path.length - 1].y); return false; }
+    if (dist <= step) {
+      u.x = wp.x; u.y = wp.y; u.pi++;
+      if (u.pi >= u.path.length) { u.path = null; return true; }
+    } else {
+      u.x += (dx / dist) * step; u.y += (dy / dist) * step;
+    }
+    return false;
+  }
+  E.moveAlong = moveAlong;
+
+  // ---------- Buyruqlar ----------
+  E.orderMove = function (S, u, px, py, attackMove) {
+    u.target = 0;
+    u.tries = 0;
+    if (u.kind === 'harvester') { u.hs = 'idle'; }
+    u.order = { type: attackMove ? 'amove' : 'move', x: px, y: py };
+    setPath(S, u, px, py);
+  };
+  E.orderAttack = function (S, u, tgt) {
+    if (!TB.UNITS[u.kind].weapon) { E.orderMove(S, u, tgt.x, tgt.y); return; }
+    u.order = { type: 'attack', target: tgt.id };
+    u.target = tgt.id; u.path = null; u.repathT = 0;
+  };
+  E.orderStop = function (S, u) {
+    u.order = { type: 'idle' }; u.path = null; u.target = 0; u.gx = u.x; u.gy = u.y;
+    if (u.kind === 'harvester') u.hs = 'idle';
+  };
+  E.orderHarvest = function (S, u, tileIndex) {
+    if (u.kind !== 'harvester') return;
+    u.order = { type: 'idle' };
+    u.prefTile = tileIndex; u.hs = 'seek'; u.path = null;
+  };
+  E.orderReturn = function (S, u, ref) {
+    if (u.kind !== 'harvester') return;
+    u.order = { type: 'idle' };
+    u.refId = ref ? ref.id : 0; u.hs = 'return'; u.path = null;
+  };
+
+  // ---------- Jang ----------
+  function aimAndFire(S, u, tgt, dt, w) {
+    const d = E.def(u);
+    const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
+    let aligned;
+    if (d.turret) {
+      u.tdir = U.turn(u.tdir, ang, (u.t === 'b' ? 3.5 : 4.5) * dt);
+      aligned = Math.abs(U.angDiff(u.tdir, ang)) < 0.15;
+    } else if (d.infantry) {
+      u.dir = ang; aligned = true;
+    } else {
+      u.dir = U.turn(u.dir, ang, 4 * dt);
+      u.tdir = u.dir;
+      aligned = Math.abs(U.angDiff(u.dir, ang)) < 0.15;
+    }
+    if (aligned && u.cool <= 0) {
+      u.cool = w.rate * (0.9 + Math.random() * 0.2);
+      E.fire(S, u, tgt, w);
+    }
+  }
+
+  function engage(S, u, tgt, dt) {
+    const w = TB.UNITS[u.kind].weapon;
+    const dist = E.distTo(u, tgt);
+    const inRange = dist <= w.range * T && (!w.minRange || dist >= w.minRange * T);
+    if (inRange) {
+      u.path = null;
+      aimAndFire(S, u, tgt, dt, w);
+      return true;
+    }
+    u.repathT -= dt;
+    if (u.repathT <= 0 || !u.path) {
+      u.repathT = 0.9 + Math.random() * 0.5;
+      if (w.minRange && dist < w.minRange * T) {
+        // Artilleriya: orqaga chekinish
+        const a = Math.atan2(u.y - tgt.y, u.x - tgt.x);
+        setPath(S, u, u.x + Math.cos(a) * T * 3, u.y + Math.sin(a) * T * 3);
+      } else setPath(S, u, tgt.x, tgt.y);
+    }
+    moveAlong(S, u, dt);
+    return false;
+  }
+
+  E.fire = function (S, src, tgt, w) {
+    const d = E.def(src);
+    const ang = d.turret ? src.tdir : src.dir;
+    const r = src.t === 'b' ? 12 : d.radius + 2;
+    const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
+    const ownerMult = S.players[src.owner].dmgMult || 1;
+    S.effects.push({ type: 'flash', x: mx, y: my, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
+    if (w.proj === 'bullet') {
+      const jx = (Math.random() - 0.5) * 8, jy = (Math.random() - 0.5) * 8;
+      S.effects.push({ type: 'tracer', x: mx, y: my, x2: tgt.x + jx, y2: tgt.y + jy, t: 0, dur: 0.07 });
+      S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, t: 0, dur: 0.15 });
+      E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      TB.Audio.play('mg', src.x, src.y);
+      return;
+    }
+    const twin = w.twin ? 2 : 1;
+    for (let k = 0; k < twin; k++) {
+      const off = twin === 2 ? (k ? 4 : -4) : 0;
+      const ox = Math.cos(ang + Math.PI / 2) * off, oy = Math.sin(ang + Math.PI / 2) * off;
+      const spread = w.proj === 'arty' ? T * 0.6 : 6;
+      const tx = tgt.x + (Math.random() - 0.5) * spread, ty = tgt.y + (Math.random() - 0.5) * spread;
+      const dist = Math.hypot(tx - mx, ty - my);
+      S.projectiles.push({
+        kind: w.proj, x: mx + ox, y: my + oy, sx: mx + ox, sy: my + oy, tx, ty, tid: tgt.id,
+        t: 0, dur: Math.max(0.08, dist / w.speed), dmg: w.dmg * ownerMult, warhead: w.warhead,
+        splash: w.splash || 0, owner: src.owner, src: src.id,
+      });
+    }
+    TB.Audio.play(w.proj === 'rocket' ? 'rocket' : w.proj === 'arty' ? 'arty' : 'shell', src.x, src.y);
+  };
+
+  E.updateProjectiles = function (S, dt) {
+    for (const p of S.projectiles) {
+      p.t += dt;
+      const tgt = S.byId.get(p.tid);
+      if (p.kind === 'rocket' && tgt && !tgt.dead) { p.tx = tgt.x; p.ty = tgt.y; }
+      const k = Math.min(1, p.t / p.dur);
+      const px = p.x, py = p.y;
+      p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k;
+      if (p.kind === 'rocket' && Math.random() < 0.6) S.effects.push({ type: 'smoke', x: px, y: py, t: 0, dur: 0.5, r: 3 });
+      if (k >= 1) {
+        p.done = true;
+        const src = S.byId.get(p.src) || { owner: p.owner, id: p.src, x: p.sx, y: p.sy };
+        if (tgt && !tgt.dead) {
+          const near = tgt.t === 'b' ? E.distTo({ x: p.x, y: p.y }, tgt) < 10 : Math.hypot(tgt.x - p.x, tgt.y - p.y) < TB.UNITS[tgt.kind].radius + 10;
+          if (near) E.damage(S, tgt, p.dmg, p.warhead, src);
+        }
+        if (p.splash) {
+          const r = p.splash * T;
+          for (const e of S.entities) {
+            if (e.dead || e.owner === p.owner || e.id === p.tid) continue;
+            const d = e.t === 'b' ? E.distTo({ x: p.x, y: p.y }, e) : Math.hypot(e.x - p.x, e.y - p.y);
+            if (d < r) E.damage(S, e, p.dmg * (1 - (d / r) * 0.6), p.warhead, src);
+          }
+        }
+        S.effects.push({ type: 'exp', x: p.x, y: p.y, t: 0, dur: p.kind === 'arty' ? 0.6 : 0.35, r: p.kind === 'arty' ? 22 : 11 });
+        if (p.kind === 'arty') TB.Audio.play('boom', p.x, p.y);
+      }
+    }
+    S.projectiles = S.projectiles.filter((p) => !p.done);
+  };
+
+  E.damage = function (S, tgt, raw, warhead, src) {
+    if (tgt.dead) return;
+    const armor = E.def(tgt).armor;
+    const amt = raw * (TB.WARHEAD[warhead][armor] || 1);
+    tgt.hp -= amt;
+    tgt.hitT = S.time;
+    if (src && src.owner !== tgt.owner) {
+      if (tgt.owner === 0 && S.time - (S.lastAlert || -99) > 12 && (tgt.t === 'b' || tgt.kind === 'harvester')) {
+        S.lastAlert = S.time;
+        S.events.push({ type: 'alert', x: tgt.x, y: tgt.y, text: tgt.t === 'b' ? 'Bazamiz hujumga uchradi!' : "Yig'uvchimiz hujumga uchradi!" });
+      }
+      if (tgt.owner === 1) { S.ai.attacked = { x: src.x, y: src.y, t: S.time, id: src.id }; }
+      // Qarshi hujum
+      if (tgt.t === 'u' && TB.UNITS[tgt.kind].weapon && !tgt.target && tgt.order.type !== 'move' && src.id && S.byId.get(src.id)) {
+        tgt.target = src.id;
+      }
+    }
+    if (tgt.hp <= 0) E.kill(S, tgt, src ? src.owner : -1, src);
+  };
+
+  E.kill = function (S, e, killerOwner, src) {
+    if (e.dead) return;
+    e.dead = true; e.hp = 0;
+    const victim = S.players[e.owner];
+    if (e.t === 'b') {
+      markBld(S, e, 0);
+      victim.stats.buildingsLost++;
+      if (killerOwner >= 0 && killerOwner !== e.owner) S.players[killerOwner].stats.buildingsDestroyed++;
+      for (let k = 0; k < e.w * e.h + 2; k++) {
+        S.effects.push({
+          type: 'exp', x: (e.tx + Math.random() * e.w) * T, y: (e.ty + Math.random() * e.h) * T,
+          t: -Math.random() * 0.6, dur: 0.7, r: 18 + Math.random() * 14,
+        });
+      }
+      S.effects.push({ type: 'scorch', x: e.x, y: e.y, t: 0, dur: 30, r: Math.max(e.w, e.h) * T * 0.6 });
+      TB.Audio.play('bigboom', e.x, e.y);
+    } else {
+      victim.stats.unitsLost++;
+      if (killerOwner >= 0 && killerOwner !== e.owner) {
+        S.players[killerOwner].stats.unitsKilled++;
+        if (src && src.t === 'u') src.kills = (src.kills || 0) + 1;
+      }
+      const d = TB.UNITS[e.kind];
+      if (d.infantry) S.effects.push({ type: 'corpse', x: e.x, y: e.y, t: 0, dur: 6, team: e.owner });
+      else {
+        S.effects.push({ type: 'exp', x: e.x, y: e.y, t: 0, dur: 0.7, r: d.radius * 2 });
+        S.effects.push({ type: 'scorch', x: e.x, y: e.y, t: 0, dur: 20, r: d.radius * 1.4 });
+        TB.Audio.play('boom', e.x, e.y);
+      }
+    }
+  };
+
+  E.sell = function (S, b) {
+    if (b.dead || b.t !== 'b') return;
+    const d = TB.BUILDINGS[b.kind];
+    const refund = Math.floor(d.cost * 0.5 * (b.hp / d.hp));
+    S.players[b.owner].credits += refund;
+    b.dead = true;
+    markBld(S, b, 0);
+    S.effects.push({ type: 'exp', x: b.x, y: b.y, t: 0, dur: 0.5, r: 20 });
+    // Sotilgan binodan bir avtomatchi chiqadi
+    const p = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 4);
+    if (p) E.createUnit(S, b.owner, 'rifle', p[0] * T + T / 2, p[1] * T + T / 2);
+    TB.Audio.play('cash');
+    return refund;
+  };
+
+  E.deploy = function (S, u) {
+    if (u.kind !== 'mcv' || u.dead) return false;
+    const tx = Math.floor(u.x / T) - 1, ty = Math.floor(u.y / T) - 1;
+    if (!E.canPlace(S, u.owner, 'hq', tx, ty, { ignoreAdj: true, ignoreUnit: u.id })) return false;
+    u.dead = true;
+    E.createBuilding(S, u.owner, 'hq', tx, ty, false);
+    TB.Audio.play('place', u.x, u.y);
+    return true;
+  };
+
+  // ---------- Birlik yangilanishi ----------
+  function updateCombat(S, u, dt) {
+    const d = TB.UNITS[u.kind], w = d.weapon, o = u.order;
+    if (o.type === 'attack') {
+      const t = S.byId.get(o.target);
+      if (!t || t.dead || (u.owner === 0 && !E.visibleToPlayer(S, t))) {
+        u.order = { type: 'idle' }; u.target = 0; u.gx = u.x; u.gy = u.y; u.path = null;
+        return;
+      }
+      engage(S, u, t, dt);
+      return;
+    }
+    let t = u.target ? S.byId.get(u.target) : null;
+    if (t && (t.dead || E.distTo(u, t) > (d.sight + 2) * T || (u.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; u.target = 0; }
+    u.scanT -= dt;
+    if (!t && u.scanT <= 0) {
+      u.scanT = 0.35 + Math.random() * 0.25;
+      if (o.type !== 'move' || d.turret) {
+        t = E.findEnemy(S, u, o.type === 'move' ? w.range : d.sight, false);
+        if (t) u.target = t.id;
+      }
+    }
+    if (o.type === 'move') {
+      const arrived = moveAlong(S, u, dt);
+      if (t && d.turret && E.distTo(u, t) <= w.range * T && (!w.minRange || E.distTo(u, t) >= w.minRange * T)) {
+        const ang = Math.atan2(t.y - u.y, t.x - u.x);
+        u.tdir = U.turn(u.tdir, ang, 4.5 * dt);
+        if (Math.abs(U.angDiff(u.tdir, ang)) < 0.15 && u.cool <= 0) { u.cool = w.rate; E.fire(S, u, t, w); }
+      } else if (t && !d.turret) { u.target = 0; }
+      if (arrived) { u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; }
+      return;
+    }
+    if (o.type === 'amove') {
+      if (t) {
+        engage(S, u, t, dt);
+        if (t.dead) { u.target = 0; u.path = null; }
+        return;
+      }
+      if (!u.path) {
+        if (Math.hypot(u.x - o.x, u.y - o.y) < T * 1.5 || u.tries > 3) {
+          u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; return;
+        }
+        u.tries++;
+        setPath(S, u, o.x, o.y);
+      }
+      if (moveAlong(S, u, dt) && Math.hypot(u.x - o.x, u.y - o.y) < T * 1.5) {
+        u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y;
+      }
+      return;
+    }
+    // idle — qo'riqlash rejimi
+    if (t) {
+      const leash = (d.sight + 4) * T;
+      if (Math.hypot(u.x - u.gx, u.y - u.gy) > leash && E.distTo(u, t) > w.range * T) {
+        u.target = 0; setPath(S, u, u.gx, u.gy);
+      } else engage(S, u, t, dt);
+    } else if (u.path) {
+      moveAlong(S, u, dt);
+    } else if (Math.hypot(u.x - u.gx, u.y - u.gy) > T * 2) {
+      setPath(S, u, u.gx, u.gy);
+      if (!u.path) { u.gx = u.x; u.gy = u.y; }
+    }
+  }
+
+  function findOre(S, cx, cy, maxR, owner, self) {
+    const W = S.W, H = S.H;
+    const claimed = new Set();
+    for (const e of S.entities) if (e.kind === 'harvester' && e.owner === owner && e !== self && !e.dead && e.oreTile >= 0) claimed.add(e.oreTile);
+    for (let r = 0; r <= maxR; r++) {
+      let best = -1, bd = 1e9, fallback = -1;
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+        if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const i = y * W + x;
+        if (S.ore[i] <= 0 || S.bld[i] || !TB.PASSABLE[S.terrain[i]]) continue;
+        const d = Math.hypot(x - cx, y - cy);
+        if (claimed.has(i)) { if (fallback < 0) fallback = i; continue; }
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0) return best;
+      if (fallback >= 0 && r > 3) return fallback;
+    }
+    return -1;
+  }
+
+  function nearestRefinery(S, u) {
+    let best = null, bd = 1e9;
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'b' || e.kind !== 'refinery' || e.owner !== u.owner || e.built < 1) continue;
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  function updateHarvester(S, u, dt) {
+    const cap = TB.UNITS.harvester.capacity;
+    if (u.order.type === 'move' || u.order.type === 'amove') {
+      if (moveAlong(S, u, dt)) { u.order = { type: 'idle' }; u.hs = 'idle'; }
+      return;
+    }
+    const W = S.W;
+    switch (u.hs) {
+      case 'seek': {
+        const [tx, ty] = E.tileOf(u);
+        let cx = tx, cy = ty;
+        if (u.prefTile >= 0) { cx = u.prefTile % W; cy = (u.prefTile / W) | 0; }
+        let i = findOre(S, cx, cy, 14, u.owner, u);
+        if (i < 0) {
+          const r = nearestRefinery(S, u);
+          if (r) i = findOre(S, Math.floor(r.x / T), Math.floor(r.y / T), Math.max(S.W, S.H), u.owner, u);
+        }
+        if (i < 0) { u.hs = 'wait'; u.htimer = 4; u.oreTile = -1; break; }
+        u.oreTile = i;
+        setPath(S, u, (i % W) * T + T / 2, ((i / W) | 0) * T + T / 2);
+        u.hs = 'goto';
+        break;
+      }
+      case 'goto': {
+        const arrived = moveAlong(S, u, dt);
+        if (u.oreTile < 0 || S.ore[u.oreTile] <= 0) { u.hs = 'seek'; u.prefTile = u.oreTile; break; }
+        if (arrived) {
+          const [tx, ty] = E.tileOf(u);
+          const here = ty * W + tx;
+          if (S.ore[here] > 0) { u.hs = 'mine'; u.htimer = 0.3; u.oreTile = here; }
+          else { u.prefTile = u.oreTile; u.hs = 'seek'; u.tries++; if (u.tries > 4) { u.hs = 'wait'; u.htimer = 3; u.tries = 0; } }
+        }
+        break;
+      }
+      case 'mine': {
+        const [tx, ty] = E.tileOf(u);
+        const i = ty * W + tx;
+        u.dir += dt * 0.6; // yig'ish paytida ozgina aylanadi
+        if (S.ore[i] <= 0) { u.prefTile = i; u.hs = u.cargo >= cap * 0.8 ? 'return' : 'seek'; break; }
+        u.htimer -= dt;
+        if (u.htimer <= 0) {
+          u.htimer = 0.35;
+          const take = Math.min(45, S.ore[i], cap - u.cargo);
+          S.ore[i] -= take; u.cargo += take; u.tries = 0;
+          if (Math.random() < 0.5) S.effects.push({ type: 'dust', x: u.x + (Math.random() - 0.5) * 20, y: u.y + (Math.random() - 0.5) * 20, t: 0, dur: 0.5 });
+        }
+        if (u.cargo >= cap) { u.prefTile = i; u.hs = 'return'; u.oreTile = -1; }
+        break;
+      }
+      case 'return': {
+        let r = u.refId ? S.byId.get(u.refId) : null;
+        if (!r || r.dead) r = nearestRefinery(S, u);
+        if (!r) { u.hs = 'wait'; u.htimer = 3; break; }
+        u.refId = r.id;
+        setPath(S, u, (r.tx + 1) * T + T / 2, (r.ty + r.h) * T + T / 2);
+        u.hs = 'toref';
+        break;
+      }
+      case 'toref': {
+        const r = S.byId.get(u.refId);
+        if (!r || r.dead) { u.hs = 'return'; u.refId = 0; break; }
+        const arrived = moveAlong(S, u, dt);
+        if (E.distTo(u, r) < T * 0.9) { u.hs = 'unload'; u.htimer = 0.3; u.path = null; break; }
+        if (arrived) { u.tries++; u.hs = u.tries > 5 ? 'wait' : 'return'; u.htimer = 2; }
+        break;
+      }
+      case 'unload': {
+        const r = S.byId.get(u.refId);
+        if (!r || r.dead) { u.hs = 'return'; break; }
+        u.dir = U.turn(u.dir, -Math.PI / 2, dt * 3);
+        u.htimer -= dt;
+        if (u.htimer <= 0) {
+          u.htimer = 0.15;
+          const amt = Math.min(40, u.cargo);
+          u.cargo -= amt;
+          const p = S.players[u.owner];
+          const gain = amt * (p.incomeMult || 1);
+          p.credits += gain; p.stats.harvested += gain;
+          if (u.owner === 0) TB.Audio.play('cash');
+        }
+        if (u.cargo <= 0) { u.cargo = 0; u.hs = 'seek'; u.tries = 0; }
+        break;
+      }
+      case 'wait':
+        u.htimer -= dt;
+        if (u.htimer <= 0) u.hs = u.cargo >= cap * 0.5 ? 'return' : 'seek';
+        break;
+      default: // idle
+        if (u.path) moveAlong(S, u, dt);
+    }
+  }
+
+  E.updateUnit = function (S, u, dt) {
+    if (u.cool > 0) u.cool -= dt;
+    const d = TB.UNITS[u.kind];
+    if (u.kind === 'harvester') return updateHarvester(S, u, dt);
+    if (!d.weapon) {
+      if (u.path) { if (moveAlong(S, u, dt)) u.order = { type: 'idle' }; }
+      return;
+    }
+    updateCombat(S, u, dt);
+  };
+
+  // ---------- Bino yangilanishi ----------
+  E.updateBuilding = function (S, b, dt) {
+    if (b.built < 1) { b.built = Math.min(1, b.built + dt / 1.5); return; }
+    const d = TB.BUILDINGS[b.kind];
+    const p = S.players[b.owner];
+    if (b.repairing) {
+      if (b.hp < d.hp) {
+        const heal = Math.min(d.hp - b.hp, 40 * dt);
+        const cost = (heal / d.hp) * d.cost * 0.3;
+        if (p.credits >= cost) { p.credits -= cost; b.hp += heal; }
+      } else b.repairing = false;
+    }
+    if (d.weapon) {
+      if (b.cool > 0) b.cool -= dt * (p.lowPower ? 0.35 : 1);
+      let t = b.target ? S.byId.get(b.target) : null;
+      if (t && (t.dead || E.distTo(b, t) > d.weapon.range * T || (b.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; b.target = 0; }
+      b.scanT -= dt;
+      if (!t && b.scanT <= 0) {
+        b.scanT = 0.4;
+        t = E.findEnemy(S, b, d.weapon.range, true);
+        if (t) b.target = t.id;
+      }
+      if (t) aimAndFire(S, b, t, dt, d.weapon);
+    }
+  };
+
+  // ---------- Qurilish va ishlab chiqarish ----------
+  E.ownedCounts = function (S, owner) {
+    const c = {};
+    for (const e of S.entities) if (!e.dead && e.t === 'b' && e.owner === owner) c[e.kind] = (c[e.kind] || 0) + 1;
+    return c;
+  };
+
+  E.catOf = (kind) => (TB.BUILDINGS[kind] ? 'building' : TB.UNITS[kind].cat);
+
+  E.available = function (S, owner, kind) {
+    const counts = S.cache[owner].counts;
+    const cat = E.catOf(kind);
+    const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+    if (cat === 'building' && def.buildable === false) return { ok: false, reason: '' };
+    const prod = TB.PRODUCER[cat];
+    if (!counts[prod]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[prod].name };
+    for (const r of def.req) if (!counts[r]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[r].name };
+    return { ok: true };
+  };
+
+  E.buildTime = function (S, owner, kind) {
+    const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+    const cat = E.catOf(kind);
+    const p = S.players[owner];
+    const n = S.cache[owner].counts[TB.PRODUCER[cat]] || 1;
+    let t = def.cost / 75;
+    t /= 1 + 0.4 * (n - 1);
+    if (p.lowPower) t *= 2;
+    t /= p.buildMult || 1;
+    return Math.max(1.5, t);
+  };
+
+  E.enqueue = function (S, owner, kind, count = 1) {
+    const cat = E.catOf(kind);
+    const q = S.players[owner].queues[cat];
+    if (!E.available(S, owner, kind).ok) return false;
+    let added = 0;
+    for (let k = 0; k < count; k++) {
+      if (cat === 'building') { if (q.list.length) break; }
+      else if (q.list.length >= 10) break;
+      q.list.push(kind); added++;
+    }
+    return added > 0;
+  };
+
+  E.cancel = function (S, owner, kind) {
+    const cat = E.catOf(kind);
+    const q = S.players[owner].queues[cat];
+    const idx = q.list.lastIndexOf(kind);
+    if (idx < 0) return false;
+    if (idx === 0) {
+      if (q.list.filter((k) => k === kind).length > 1 && cat !== 'building') {
+        q.list.splice(q.list.lastIndexOf(kind), 1);
+        return true;
+      }
+      S.players[owner].credits += q.progress;
+      q.progress = 0; q.ready = false;
+    }
+    q.list.splice(idx, 1);
+    return true;
+  };
+
+  E.updateProduction = function (S, owner, dt) {
+    const p = S.players[owner];
+    for (const cat of ['building', 'infantry', 'vehicle']) {
+      const q = p.queues[cat];
+      if (!q.list.length || q.ready) continue;
+      const kind = q.list[0];
+      if (!E.available(S, owner, kind).ok) continue;
+      const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+      const rate = def.cost / E.buildTime(S, owner, kind);
+      const spend = Math.min(rate * dt, def.cost - q.progress, p.credits);
+      if (spend <= 0) continue;
+      p.credits -= spend; q.progress += spend;
+      if (q.progress >= def.cost - 0.01) {
+        if (cat === 'building') {
+          q.ready = true;
+          if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilishga tayyor' });
+        } else {
+          q.list.shift(); q.progress = 0;
+          E.spawnUnit(S, owner, kind);
+        }
+      }
+    }
+  };
+
+  E.spawnUnit = function (S, owner, kind) {
+    const cat = TB.UNITS[kind].cat;
+    const prodKind = TB.PRODUCER[cat];
+    const p = S.players[owner];
+    let b = p.primary[cat] ? S.byId.get(p.primary[cat]) : null;
+    if (!b || b.dead || b.kind !== prodKind) {
+      b = S.entities.find((e) => !e.dead && e.t === 'b' && e.kind === prodKind && e.owner === owner);
+    }
+    if (!b) return null;
+    const ex = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 6);
+    if (!ex) return null;
+    const u = E.createUnit(S, owner, kind, ex[0] * T + T / 2, ex[1] * T + T / 2);
+    p.stats.unitsBuilt++;
+    if (b.rally && kind !== 'harvester') E.orderMove(S, u, b.rally.x, b.rally.y);
+    if (owner === 0) S.events.push({ type: 'unit', text: TB.UNITS[kind].name + ' tayyor' });
+    return u;
+  };
+
+  E.canPlace = function (S, owner, kind, tx, ty, opts = {}) {
+    const d = TB.BUILDINGS[kind];
+    if (tx < 0 || ty < 0 || tx + d.w > S.W || ty + d.h > S.H) return false;
+    for (let y = ty; y < ty + d.h; y++) for (let x = tx; x < tx + d.w; x++) {
+      const i = y * S.W + x;
+      if (!TB.BUILDABLE[S.terrain[i]] || S.bld[i] || S.ore[i] > 0) return false;
+      if (owner === 0 && !S.explored[i]) return false;
+    }
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'u' || e.id === opts.ignoreUnit) continue;
+      const ux = Math.floor(e.x / T), uy = Math.floor(e.y / T);
+      if (ux >= tx && ux < tx + d.w && uy >= ty && uy < ty + d.h) return false;
+    }
+    if (opts.ignoreAdj) return true;
+    // O'z binolariga yaqin bo'lishi kerak
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'b' || e.owner !== owner) continue;
+      const gx = Math.max(e.tx - (tx + d.w), tx - (e.tx + e.w), 0);
+      const gy = Math.max(e.ty - (ty + d.h), ty - (e.ty + e.h), 0);
+      if (Math.max(gx, gy) <= 3) return true;
+    }
+    return false;
+  };
+
+  E.place = function (S, owner, tx, ty) {
+    const q = S.players[owner].queues.building;
+    if (!q.ready || !q.list.length) return null;
+    const kind = q.list[0];
+    if (!E.canPlace(S, owner, kind, tx, ty)) return null;
+    const b = E.createBuilding(S, owner, kind, tx, ty, false);
+    q.list.shift(); q.ready = false; q.progress = 0;
+    S.players[owner].stats.buildingsBuilt++;
+    if (kind === 'refinery') {
+      const ex = TB.Path.nearestFree(S, tx + 1, ty + d_h(kind), tx, ty, 5);
+      if (ex) {
+        const h = E.createUnit(S, owner, 'harvester', ex[0] * T + T / 2, ex[1] * T + T / 2);
+        h.htimer = 1.5; h.hs = 'wait';
+      }
+    }
+    TB.Audio.play('place', b.x, b.y);
+    return b;
+  };
+  function d_h(kind) { return TB.BUILDINGS[kind].h; }
+
+  E.computePower = function (S) {
+    for (let o = 0; o < S.players.length; o++) {
+      let prod = 0, use = 0;
+      for (const e of S.entities) {
+        if (e.dead || e.t !== 'b' || e.owner !== o) continue;
+        const pw = TB.BUILDINGS[e.kind].power;
+        if (pw > 0) prod += e.built >= 1 ? pw * (0.5 + 0.5 * e.hp / TB.BUILDINGS[e.kind].hp) : 0;
+        else use -= pw;
+      }
+      const p = S.players[o];
+      p.power = Math.round(prod); p.powerUsed = use; p.lowPower = use > prod;
+    }
+  };
+
+  // Birliklar bir-birining ustiga chiqmasligi uchun itarish
+  E.separate = function (S) {
+    const grid = new Map();
+    const units = [];
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'u') continue;
+      units.push(e);
+      const k = ((e.x / 48) | 0) + ',' + ((e.y / 48) | 0);
+      let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(e);
+    }
+    for (const u of units) {
+      const ru = TB.UNITS[u.kind].radius;
+      const cx = (u.x / 48) | 0, cy = (u.y / 48) | 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const a = grid.get(cx + ox + ',' + (cy + oy));
+        if (!a) continue;
+        for (const v of a) {
+          if (v.id <= u.id) continue;
+          const rv = TB.UNITS[v.kind].radius;
+          let dx = v.x - u.x, dy = v.y - u.y;
+          let d = Math.hypot(dx, dy);
+          const min = (ru + rv) * 0.8;
+          if (d >= min) continue;
+          if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+          const push = (min - d) * 0.5;
+          const nx = dx / d, ny = dy / d;
+          const um = u.path ? 0.3 : 1, vm = v.path ? 0.3 : 1;
+          tryShift(S, u, -nx * push * um, -ny * push * um);
+          tryShift(S, v, nx * push * vm, ny * push * vm);
+        }
+      }
+    }
+  };
+  function tryShift(S, u, dx, dy) {
+    const nx = u.x + dx, ny = u.y + dy;
+    const tx = Math.floor(nx / T), ty = Math.floor(ny / T);
+    if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H) return;
+    if (!TB.Path.passable(S, ty * S.W + tx)) return;
+    u.x = nx; u.y = ny;
+  }
+
+  return E;
+})();

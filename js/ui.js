@@ -1,0 +1,735 @@
+'use strict';
+// Interfeys: kiritish, yon panel, menyular, asosiy tsikl
+TB.UI = (function () {
+  const T = TB.TILE;
+  const $ = (s) => document.querySelector(s);
+  const E = TB.E;
+
+  let S = null;
+  let canvas, g, mini, mg;
+  const cam = { x: 0, y: 0 };
+  const ui = {
+    selected: new Set(), placing: null, attackMove: false, drag: null, hoverId: 0, marker: null,
+    mouse: { x: -1, y: -1, inside: false }, groups: {}, tab: 'building',
+  };
+  let settings = TB.Storage.settings();
+  let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
+  const keys = {};
+  const buttons = {};
+  const TABS = {
+    building: TB.BUILD_ORDER,
+    infantry: ['rifle', 'rocket'],
+    vehicle: ['scout', 'ltank', 'htank', 'arty', 'harvester', 'mcv'],
+  };
+
+  // ---------- Yordamchilar ----------
+  function onScreen(x, y, m = 0) {
+    return x >= cam.x - m && y >= cam.y - m && x <= cam.x + canvas.width + m && y <= cam.y + canvas.height + m;
+  }
+  function clampCam() {
+    cam.x = TB.U.clamp(cam.x, 0, Math.max(0, S.W * T - canvas.width));
+    cam.y = TB.U.clamp(cam.y, 0, Math.max(0, S.H * T - canvas.height));
+  }
+  function centerOn(x, y) { cam.x = x - canvas.width / 2; cam.y = y - canvas.height / 2; clampCam(); }
+
+  function notify(text, cls = '') {
+    const n = $('#notify');
+    const d = document.createElement('div');
+    d.className = 'note ' + cls;
+    d.textContent = text;
+    n.appendChild(d);
+    while (n.children.length > 5) n.removeChild(n.firstChild);
+    setTimeout(() => d.classList.add('fade'), 3500);
+    setTimeout(() => d.remove(), 4300);
+  }
+
+  function pick(wx, wy) {
+    let best = null, bd = 1e9;
+    for (const e of S.entities) {
+      if (e.dead || !E.visibleToPlayer(S, e)) continue;
+      if (e.t === 'u') {
+        const r = TB.UNITS[e.kind].radius + 5;
+        const d = Math.hypot(e.x - wx, e.y - wy);
+        if (d < r && d < bd) { bd = d; best = e; }
+      }
+    }
+    if (best) return best;
+    const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'b' || !E.visibleToPlayer(S, e)) continue;
+      if (tx >= e.tx && tx < e.tx + e.w && ty >= e.ty && ty < e.ty + e.h) return e;
+    }
+    return null;
+  }
+
+  function selectedEntities() {
+    const out = [];
+    for (const id of ui.selected) {
+      const e = S.byId.get(id);
+      if (e && !e.dead) out.push(e); else ui.selected.delete(id);
+    }
+    return out;
+  }
+  function ownUnitsSelected() { return selectedEntities().filter((e) => e.t === 'u' && e.owner === 0); }
+
+  // ---------- Buyruqlar ----------
+  function formation(units, wx, wy) {
+    const n = units.length;
+    const cols = Math.ceil(Math.sqrt(n));
+    const sp = T * 0.9;
+    // Birliklarni maqsadga nisbatan tartiblash
+    const sorted = units.slice().sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy));
+    return sorted.map((u, i) => {
+      const cx = (i % cols) - (cols - 1) / 2, cy = Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2;
+      return [u, wx + cx * sp, wy + cy * sp];
+    });
+  }
+
+  function command(wx, wy, attackMove) {
+    const units = ownUnitsSelected();
+    const target = pick(wx, wy);
+    if (!units.length) {
+      // Bino tanlangan bo'lsa: yig'ilish nuqtasi
+      const bs = selectedEntities().filter((e) => e.t === 'b' && e.owner === 0 && TB.BUILDINGS[e.kind].produces);
+      if (bs.length) {
+        for (const b of bs) b.rally = { x: wx, y: wy };
+        ui.marker = { x: wx, y: wy, t: realTime, color: '#7dff7d' };
+        TB.Audio.play('move');
+      }
+      return;
+    }
+    if (target && target.owner !== 0) {
+      for (const u of units) E.orderAttack(S, u, target);
+      ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ff5050' };
+      TB.Audio.play('attack');
+      return;
+    }
+    const harv = units.filter((u) => u.kind === 'harvester');
+    let rest = units.filter((u) => u.kind !== 'harvester');
+    const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    const ti = ty * S.W + tx;
+    if (harv.length && target && target.t === 'b' && target.kind === 'refinery' && target.owner === 0) {
+      for (const h of harv) E.orderReturn(S, h, target);
+    } else if (harv.length && S.ore[ti] > 0 && S.explored[ti]) {
+      for (const h of harv) E.orderHarvest(S, h, ti);
+    } else rest = units;
+    if (rest.length) {
+      for (const [u, x, y] of formation(rest, wx, wy)) E.orderMove(S, u, x, y, attackMove);
+    }
+    ui.marker = { x: wx, y: wy, t: realTime, color: attackMove ? '#ffb050' : '#7dff7d' };
+    TB.Audio.play(attackMove ? 'attack' : 'move');
+  }
+
+  function tryPlace() {
+    const d = TB.BUILDINGS[ui.placing];
+    const tx = Math.floor((ui.mouse.x + cam.x) / T - d.w / 2 + 0.5), ty = Math.floor((ui.mouse.y + cam.y) / T - d.h / 2 + 0.5);
+    const b = E.place(S, 0, tx, ty);
+    if (b) { ui.placing = null; }
+    else { TB.Audio.play('error'); notify("Bu yerga qurib bo'lmaydi", 'warn'); }
+  }
+
+  function deploySelected() {
+    for (const u of ownUnitsSelected()) {
+      if (u.kind !== 'mcv') continue;
+      if (E.deploy(S, u)) notify("Shtab joylashtirildi");
+      else { notify("Joy yetarli emas", 'warn'); TB.Audio.play('error'); }
+    }
+  }
+
+  // ---------- Sichqoncha ----------
+  function setupInput() {
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousemove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
+      if (ui.drag) {
+        ui.drag.x1 = ui.mouse.x; ui.drag.y1 = ui.mouse.y;
+        if (Math.abs(ui.drag.x1 - ui.drag.x0) + Math.abs(ui.drag.y1 - ui.drag.y0) > 8) ui.drag.active = true;
+      }
+    });
+    canvas.addEventListener('mouseleave', () => { ui.mouse.inside = false; });
+    canvas.addEventListener('mouseenter', (e) => {
+      const r = canvas.getBoundingClientRect();
+      ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
+    });
+    canvas.addEventListener('mousedown', (e) => {
+      TB.Audio.init(); TB.Audio.startMusic();
+      if (!S || paused) return;
+      const wx = ui.mouse.x + cam.x, wy = ui.mouse.y + cam.y;
+      if (e.button === 0) {
+        if (ui.placing) { tryPlace(); return; }
+        if (ui.attackMove) { command(wx, wy, true); ui.attackMove = false; canvas.style.cursor = ''; return; }
+        ui.drag = { x0: ui.mouse.x, y0: ui.mouse.y, x1: ui.mouse.x, y1: ui.mouse.y, active: false, shift: e.shiftKey };
+      } else if (e.button === 2) {
+        if (ui.placing) { ui.placing = null; return; }
+        if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; return; }
+        command(wx, wy, e.ctrlKey);
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button !== 0 || !ui.drag || !S) return;
+      const d = ui.drag; ui.drag = null;
+      if (d.active) {
+        const x0 = Math.min(d.x0, d.x1) + cam.x, x1 = Math.max(d.x0, d.x1) + cam.x;
+        const y0 = Math.min(d.y0, d.y1) + cam.y, y1 = Math.max(d.y0, d.y1) + cam.y;
+        if (!d.shift) ui.selected.clear();
+        let any = false;
+        const inBox = S.entities.filter((u) => !u.dead && u.t === 'u' && u.owner === 0 && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1);
+        const combat = inBox.filter((u) => u.kind !== 'harvester');
+        for (const u of (combat.length ? combat : inBox)) { ui.selected.add(u.id); any = true; }
+        if (any) TB.Audio.play('select');
+      } else {
+        const wx = d.x0 + cam.x, wy = d.y0 + cam.y;
+        const t = pick(wx, wy);
+        if (!d.shift) ui.selected.clear();
+        if (t) {
+          if (d.shift && ui.selected.has(t.id)) ui.selected.delete(t.id); else ui.selected.add(t.id);
+          if (t.owner === 0) TB.Audio.play('select');
+        }
+      }
+      refreshSelInfo();
+    });
+    canvas.addEventListener('dblclick', () => {
+      if (!S) return;
+      const t = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      if (!t || t.t !== 'u' || t.owner !== 0) return;
+      for (const u of S.entities) {
+        if (!u.dead && u.t === 'u' && u.owner === 0 && u.kind === t.kind && onScreen(u.x, u.y)) ui.selected.add(u.id);
+      }
+      refreshSelInfo();
+    });
+
+    // Mini-xarita
+    let miniDrag = false;
+    const miniPos = (e) => {
+      const r = mini.getBoundingClientRect();
+      return [((e.clientX - r.left) / r.width) * S.W * T, ((e.clientY - r.top) / r.height) * S.H * T];
+    };
+    mini.addEventListener('contextmenu', (e) => e.preventDefault());
+    mini.addEventListener('mousedown', (e) => {
+      if (!S || !hasRadar()) return;
+      const [x, y] = miniPos(e);
+      if (e.button === 0) { miniDrag = true; centerOn(x, y); }
+      else if (e.button === 2) command(x, y, e.ctrlKey);
+    });
+    window.addEventListener('mousemove', (e) => { if (miniDrag && S) { const [x, y] = miniPos(e); centerOn(x, y); } });
+    window.addEventListener('mouseup', () => { miniDrag = false; });
+
+    // Klaviatura
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      keys[e.key] = true;
+      if (!S) return;
+      const k = e.key.toLowerCase();
+      if (e.key === 'Escape') {
+        if (ui.placing) ui.placing = null;
+        else if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; }
+        else if (paused) resume();
+        else showPause();
+        return;
+      }
+      if (paused) return;
+      if (/^[0-9]$/.test(e.key)) {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          ui.groups[e.key] = ownUnitsSelected().map((u) => u.id);
+          notify(`${e.key}-guruh saqlandi`);
+        } else {
+          const grp = (ui.groups[e.key] || []).filter((id) => S.byId.get(id));
+          if (grp.length) {
+            const now = performance.now();
+            if (ui.lastGroup === e.key && now - ui.lastGroupT < 350) {
+              const u = S.byId.get(grp[0]); centerOn(u.x, u.y);
+            }
+            ui.lastGroup = e.key; ui.lastGroupT = now;
+            ui.selected = new Set(grp); refreshSelInfo();
+          }
+        }
+        return;
+      }
+      if (k === 's') { for (const u of ownUnitsSelected()) E.orderStop(S, u); }
+      else if (k === 'a') { if (ownUnitsSelected().length) { ui.attackMove = true; canvas.style.cursor = 'crosshair'; } }
+      else if (k === 'd') deploySelected();
+      else if (k === 'h') {
+        const hq = S.entities.find((x) => x.owner === 0 && x.kind === 'hq');
+        if (hq) centerOn(hq.x, hq.y);
+      } else if (k === ' ') {
+        e.preventDefault();
+        const sel = selectedEntities();
+        if (sel.length) centerOn(sel[0].x, sel[0].y);
+      } else if (k === 'p') showPause();
+      else if (k === 'q') setTab('building');
+      else if (k === 'w') setTab('infantry');
+      else if (k === 'e') setTab('vehicle');
+      else if (e.key === 'Delete') sellSelected();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  }
+
+  // ---------- Yon panel ----------
+  function hasRadar() {
+    return !!(S && S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'radar' && e.built >= 1) && !S.players[0].lowPower);
+  }
+
+  function setTab(tab) {
+    ui.tab = tab;
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.bbtn').forEach((b) => { b.style.display = b.dataset.tab === tab ? '' : 'none'; });
+  }
+
+  function buildSidebar() {
+    const grid = $('#buildgrid');
+    grid.innerHTML = '';
+    for (const [tab, kinds] of Object.entries(TABS)) {
+      for (const kind of kinds) {
+        const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+        const el = document.createElement('div');
+        el.className = 'bbtn'; el.dataset.tab = tab; el.dataset.kind = kind;
+        const ic = TB.R.icon(kind, 0);
+        el.appendChild(ic);
+        el.insertAdjacentHTML('beforeend',
+          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
+        el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
+        el.addEventListener('contextmenu', (e) => e.preventDefault());
+        grid.appendChild(el);
+        buttons[kind] = { el, prog: el.querySelector('.prog'), badge: el.querySelector('.badge'), state: el.querySelector('.state') };
+      }
+    }
+    document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+    setTab(ui.tab);
+  }
+
+  function onBuildClick(kind, e) {
+    if (!S || paused) return;
+    const cat = E.catOf(kind);
+    const q = S.players[0].queues[cat];
+    if (e.button === 2) {
+      if (ui.placing === kind) ui.placing = null;
+      if (E.cancel(S, 0, kind)) TB.Audio.play('click');
+      return;
+    }
+    const av = E.available(S, 0, kind);
+    if (!av.ok) { TB.Audio.play('error'); notify(av.reason || 'Mavjud emas', 'warn'); return; }
+    if (cat === 'building') {
+      if (q.ready && q.list[0] === kind) { ui.placing = kind; TB.Audio.play('click'); return; }
+      if (q.list.length) { TB.Audio.play('error'); notify('Boshqa bino qurilmoqda', 'warn'); return; }
+    }
+    if (E.enqueue(S, 0, kind, e.shiftKey ? 5 : 1)) TB.Audio.play('click');
+    else TB.Audio.play('error');
+  }
+
+  function updateSidebar() {
+    const p = S.players[0];
+    $('#credits').textContent = '$' + Math.floor(p.credits);
+    const max = Math.max(p.power, p.powerUsed, 1);
+    $('#powerfill').style.height = Math.min(100, (p.power / max) * 100) + '%';
+    $('#powerused').style.bottom = Math.min(100, (p.powerUsed / max) * 100) + '%';
+    $('#powertext').textContent = `⚡ ${p.powerUsed}/${p.power}`;
+    $('#powertext').classList.toggle('low', p.lowPower);
+    $('#gametime').textContent = TB.U.fmtTime(S.time);
+    for (const [kind, b] of Object.entries(buttons)) {
+      const cat = E.catOf(kind);
+      const q = p.queues[cat];
+      const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
+      const av = E.available(S, 0, kind);
+      b.el.classList.toggle('locked', !av.ok);
+      b.el.title = `${def.name} — $${def.cost}\n${def.desc}${av.ok ? '' : '\n' + av.reason}`;
+      const n = q.list.filter((k) => k === kind).length;
+      const head = q.list[0] === kind;
+      b.prog.style.height = head ? (100 - (q.progress / def.cost) * 100) + '%' : '0%';
+      b.el.classList.toggle('building', head && !q.ready);
+      b.badge.textContent = n > 1 ? n : '';
+      const ready = cat === 'building' && head && q.ready;
+      b.el.classList.toggle('ready', ready);
+      b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YO'Q" : '';
+      b.el.classList.toggle('busy', cat === 'building' && q.list.length > 0 && !head);
+    }
+  }
+
+  function refreshSelInfo() {
+    const box = $('#selinfo');
+    if (!S) { box.innerHTML = ''; return; }
+    const sel = selectedEntities();
+    if (!sel.length) { box.innerHTML = '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'; return; }
+    if (sel.length === 1) {
+      const e = sel[0], d = E.def(e);
+      let html = `<div class="sname" style="color:${TB.TEAMS[e.owner].light}">${TB.U.esc(d.name)}</div>`;
+      html += `<div class="shp">HP: ${Math.ceil(e.hp)} / ${d.hp}</div>`;
+      if (e.t === 'u' && e.kills) html += `<div class="shp">Yo'q qilgan: ${e.kills}</div>`;
+      if (e.kind === 'harvester') html += `<div class="shp">Yuk: ${Math.floor(e.cargo)} / ${d.capacity}</div>`;
+      if (e.owner === 0) {
+        html += '<div class="sbtns">';
+        if (e.t === 'b') {
+          html += `<button data-act="repair">${e.repairing ? "Ta'mirni to'xtatish" : "Ta'mirlash"}</button>`;
+          html += `<button data-act="sell">Sotish</button>`;
+          if (d.produces) html += `<button data-act="primary">Asosiy</button>`;
+        } else if (e.kind === 'mcv') html += `<button data-act="deploy">Joylashtirish (D)</button>`;
+        else html += `<button data-act="stop">To'xta (S)</button>`;
+        html += '</div>';
+      }
+      box.innerHTML = html;
+    } else {
+      const counts = {};
+      for (const e of sel) counts[e.kind] = (counts[e.kind] || 0) + 1;
+      box.innerHTML = `<div class="sname">${sel.length} ta tanlangan</div>` +
+        Object.entries(counts).map(([k, n]) => `<div class="shp">${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)} × ${n}</div>`).join('') +
+        `<div class="sbtns"><button data-act="stop">To'xta (S)</button><button data-act="amove">Hujumkor yurish (A)</button></div>`;
+    }
+    box.querySelectorAll('button').forEach((b) => { b.onclick = () => selAction(b.dataset.act); });
+  }
+
+  function sellSelected() {
+    for (const e of selectedEntities()) if (e.t === 'b' && e.owner === 0) {
+      const r = E.sell(S, e);
+      notify(`${TB.BUILDINGS[e.kind].name} sotildi: +$${r}`);
+    }
+    ui.selected.clear(); refreshSelInfo();
+  }
+
+  function selAction(act) {
+    const sel = selectedEntities();
+    if (act === 'sell') sellSelected();
+    else if (act === 'repair') { for (const e of sel) if (e.t === 'b') e.repairing = !e.repairing; }
+    else if (act === 'primary') { for (const e of sel) if (e.t === 'b') { S.players[0].primary[TB.BUILDINGS[e.kind].produces] = e.id; notify('Asosiy bino tanlandi'); } }
+    else if (act === 'deploy') deploySelected();
+    else if (act === 'stop') { for (const u of ownUnitsSelected()) E.orderStop(S, u); }
+    else if (act === 'amove') { ui.attackMove = true; canvas.style.cursor = 'crosshair'; }
+    refreshSelInfo();
+  }
+
+  // ---------- Menyular ----------
+  function overlay(html) {
+    const o = $('#overlay');
+    o.innerHTML = `<div class="panel">${html}</div>`;
+    o.classList.add('show');
+    o.querySelectorAll('[data-go]').forEach((b) => {
+      b.onclick = () => { TB.Audio.init(); TB.Audio.play('click'); ACTIONS[b.dataset.go](b.dataset.arg); };
+    });
+    return o;
+  }
+  function hideOverlay() { $('#overlay').classList.remove('show'); }
+
+  function showMain() {
+    paused = true;
+    const hasAuto = !!TB.Storage.meta('auto');
+    overlay(`
+      <h1 class="title">TEMIR BO'RON</h1>
+      <div class="subtitle">Real vaqt strategiyasi</div>
+      <div class="menu">
+        ${S && !S.over ? '<button data-go="resume">Davom etish</button>' : ''}
+        ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi o\'yinni davom ettirish</button>' : ''}
+        <button data-go="newGame">Yangi o'yin</button>
+        <button data-go="load">Yuklash</button>
+        <button data-go="stats">Statistika</button>
+        <button data-go="settings">Sozlamalar</button>
+        <button data-go="help">Qo'llanma</button>
+      </div>
+      <div class="foot">v${TB.VERSION} · Natijalar va saqlashlar brauzer xotirasida (localStorage) saqlanadi</div>`);
+    ui.back = showMain;
+  }
+
+  function showNewGame() {
+    const seed = Math.floor(Math.random() * 999999);
+    overlay(`
+      <h2>Yangi o'yin</h2>
+      <div class="form">
+        <label>Qiyinlik</label>
+        <div class="radios" id="ng-diff">
+          ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="diff" value="${k}" ${k === 'normal' ? 'checked' : ''}> ${d.name}</label>`).join('')}
+        </div>
+        <label>Xarita o'lchami</label>
+        <div class="radios">
+          <label><input type="radio" name="size" value="small"> Kichik</label>
+          <label><input type="radio" name="size" value="medium" checked> O'rta</label>
+          <label><input type="radio" name="size" value="large"> Katta</label>
+        </div>
+        <label>Xarita raqami (seed)</label>
+        <input type="number" id="ng-seed" value="${seed}">
+        <div class="sides">
+          <div><span class="dot" style="background:${TB.TEAMS[0].color}"></span> Siz: ${TB.TEAMS[0].name}</div>
+          <div><span class="dot" style="background:${TB.TEAMS[1].color}"></span> Raqib: ${TB.TEAMS[1].name}</div>
+        </div>
+      </div>
+      <div class="menu row">
+        <button data-go="back">Orqaga</button>
+        <button data-go="start" class="primary">Boshlash</button>
+      </div>`);
+  }
+
+  function showLoad() {
+    const rows = TB.Storage.SLOTS.map((slot) => {
+      const m = TB.Storage.meta(slot);
+      const name = slot === 'auto' ? 'Avtosaqlash' : `Slot ${slot}`;
+      if (!m) return `<tr><td>${name}</td><td colspan="3" class="muted">Bo'sh</td><td></td></tr>`;
+      return `<tr><td>${name}</td><td>${TB.U.fmtDate(m.time)}</td><td>${TB.DIFFICULTY[m.difficulty].name}</td><td>${TB.U.fmtTime(m.gameTime)}</td>
+        <td><button data-go="loadSlot" data-arg="${slot}">Yuklash</button> <button data-go="delSlot" data-arg="${slot}" class="danger">✕</button></td></tr>`;
+    }).join('');
+    overlay(`<h2>Saqlangan o'yinlar</h2>
+      <table class="tbl"><tr><th>Slot</th><th>Sana</th><th>Qiyinlik</th><th>O'yin vaqti</th><th></th></tr>${rows}</table>
+      <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+  }
+
+  function showSave() {
+    const rows = ['1', '2', '3'].map((slot) => {
+      const m = TB.Storage.meta(slot);
+      return `<tr><td>Slot ${slot}</td><td>${m ? TB.U.fmtDate(m.time) + ' · ' + TB.U.fmtTime(m.gameTime) : '<span class="muted">Bo\'sh</span>'}</td>
+        <td><button data-go="saveSlot" data-arg="${slot}">Saqlash</button></td></tr>`;
+    }).join('');
+    overlay(`<h2>O'yinni saqlash</h2><table class="tbl">${rows}</table>
+      <div class="menu row"><button data-go="pause">Orqaga</button></div>`);
+  }
+
+  function showStats() {
+    const p = TB.Storage.profile();
+    const h = TB.Storage.history();
+    const wr = p.games ? Math.round((p.wins / p.games) * 100) : 0;
+    const stat = (l, v) => `<div class="stat"><div class="sv">${v}</div><div class="sl">${l}</div></div>`;
+    const hist = h.slice(0, 15).map((r) => `<tr class="${r.result}"><td>${TB.U.fmtDate(r.date)}</td><td>${r.result === 'win' ? "G'alaba" : "Mag'lubiyat"}</td>
+      <td>${TB.DIFFICULTY[r.difficulty] ? TB.DIFFICULTY[r.difficulty].name : r.difficulty}</td><td>${TB.U.fmtTime(r.duration)}</td>
+      <td>${r.stats.unitsKilled}/${r.stats.unitsLost}</td><td>${r.score}</td></tr>`).join('');
+    overlay(`<h2>Statistika</h2>
+      <div class="stats">
+        ${stat("O'yinlar", p.games)}${stat("G'alabalar", p.wins)}${stat("Mag'lubiyatlar", p.losses)}${stat("G'alaba %", wr + '%')}
+        ${stat("Eng yaxshi ball", p.bestScore)}${stat("Eng tez g'alaba", p.fastestWin ? TB.U.fmtTime(p.fastestWin) : '—')}
+        ${stat("Jami o'yin vaqti", TB.U.fmtTime(p.playTime))}${stat("Yig'ilgan ruda", '$' + p.harvested)}
+        ${stat("Yo'q qilingan birlik", p.unitsKilled)}${stat("Yo'qotilgan birlik", p.unitsLost)}
+        ${stat("Vayron qilingan bino", p.buildingsDestroyed)}${stat("Qurilgan bino", p.buildingsBuilt)}
+      </div>
+      <h3>Oxirgi o'yinlar</h3>
+      ${h.length ? `<table class="tbl small"><tr><th>Sana</th><th>Natija</th><th>Qiyinlik</th><th>Vaqt</th><th>O'ldirdi/Yo'qotdi</th><th>Ball</th></tr>${hist}</table>` : '<div class="muted">Hali o\'yin o\'ynalmagan</div>'}
+      <div class="menu row"><button data-go="back">Orqaga</button><button data-go="clearStats" class="danger">Statistikani tozalash</button></div>`);
+  }
+
+  function showSettings() {
+    const o = overlay(`<h2>Sozlamalar</h2>
+      <div class="form">
+        <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
+        <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
+        <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
+      </div>
+      <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+    o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
+    o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
+    o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
+  }
+
+  function showHelp() {
+    overlay(`<h2>Qo'llanma</h2>
+      <div class="help">
+        <p><b>Maqsad:</b> dushmanning barcha binolarini (va ko'chma shtabini) yo'q qiling.</p>
+        <p><b>Iqtisod:</b> Elektr stansiyasi → Ruda zavodi quring. Yig'uvchi oltin rangli rudani yig'ib pulga aylantiradi. Energiya yetmasa, qurilish sekinlashadi va minoralar sust otadi.</p>
+        <table class="tbl small">
+          <tr><td>Chap tugma / ramka</td><td>Tanlash (Shift — qo'shish, ikki marta bosish — bir turdagilar)</td></tr>
+          <tr><td>O'ng tugma</td><td>Yurish / hujum / ruda yig'ish / yig'ilish nuqtasi</td></tr>
+          <tr><td>Ctrl + o'ng tugma, yoki A</td><td>Hujumkor yurish (yo'lda dushmanga hujum qiladi)</td></tr>
+          <tr><td>S</td><td>To'xtash</td></tr>
+          <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
+          <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
+          <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
+          <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
+          <tr><td>Q / W / E</td><td>Binolar / Piyoda / Texnika bo'limi</td></tr>
+          <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
+          <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
+        </table>
+        <p>Qurish panelida: chap tugma — navbatga qo'shish (Shift — 5 ta), o'ng tugma — bekor qilish. Bino tayyor bo'lgach, uni bosib xaritaga joylang.</p>
+      </div>
+      <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+  }
+
+  function showPause() {
+    paused = true;
+    overlay(`<h2>Pauza</h2>
+      <div class="menu">
+        <button data-go="resume" class="primary">Davom etish</button>
+        <button data-go="save">Saqlash</button>
+        <button data-go="load">Yuklash</button>
+        <button data-go="settings">Sozlamalar</button>
+        <button data-go="help">Qo'llanma</button>
+        <button data-go="surrender" class="danger">Taslim bo'lish</button>
+        <button data-go="quit">Asosiy menyu</button>
+      </div>`);
+    ui.back = showPause;
+  }
+
+  function showEnd(result, rec) {
+    paused = true;
+    const s = rec.stats;
+    overlay(`<h1 class="title ${result}">${result === 'win' ? "G'ALABA!" : "MAG'LUBIYAT"}</h1>
+      <div class="subtitle">${result === 'win' ? "Qizil Qum Legioni tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
+      <div class="stats">
+        <div class="stat"><div class="sv">${rec.score}</div><div class="sl">Ball</div></div>
+        <div class="stat"><div class="sv">${TB.U.fmtTime(rec.duration)}</div><div class="sl">Vaqt</div></div>
+        <div class="stat"><div class="sv">${s.unitsBuilt}</div><div class="sl">Tayyorlangan birlik</div></div>
+        <div class="stat"><div class="sv">${s.unitsKilled}</div><div class="sl">Yo'q qilingan dushman</div></div>
+        <div class="stat"><div class="sv">${s.unitsLost}</div><div class="sl">Yo'qotishlar</div></div>
+        <div class="stat"><div class="sv">${s.buildingsDestroyed}</div><div class="sl">Vayron qilingan bino</div></div>
+        <div class="stat"><div class="sv">$${Math.round(s.harvested)}</div><div class="sl">Yig'ilgan ruda</div></div>
+        <div class="stat"><div class="sv">${s.buildingsBuilt}</div><div class="sl">Qurilgan bino</div></div>
+      </div>
+      <div class="muted">Natija brauzer xotirasida saqlandi.</div>
+      <div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Yangi o'yin</button><button data-go="quit">Asosiy menyu</button></div>`);
+    ui.back = () => showEnd(result, rec);
+  }
+
+  function resume() {
+    if (!S || S.over) return;
+    paused = false; hideOverlay();
+  }
+
+  const ACTIONS = {
+    resume,
+    newGame: showNewGame,
+    load: showLoad,
+    stats: showStats,
+    settings: showSettings,
+    help: showHelp,
+    save: showSave,
+    pause: showPause,
+    back: () => (ui.back || showMain)(),
+    quit: () => { autosave(); S = null; showMain(); },
+    start: () => {
+      const diff = document.querySelector('input[name=diff]:checked').value;
+      const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
+      const seed = parseInt($('#ng-seed').value, 10) || 1;
+      startGame(TB.Game.newState({ seed, size, difficulty: diff }));
+      notify(`O'yin boshlandi · ${TB.DIFFICULTY[diff].name}`);
+      notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
+    },
+    loadSlot: (slot) => {
+      const s = TB.Storage.load(slot);
+      if (!s) { notify('Saqlash topilmadi', 'warn'); return; }
+      try {
+        const st = TB.Game.deserialize(s.data);
+        startGame(st, s.data.cam);
+        notify("O'yin yuklandi");
+      } catch (e) { console.error(e); notify("Saqlashni o'qib bo'lmadi", 'warn'); }
+    },
+    delSlot: (slot) => { if (confirm("Ushbu saqlashni o'chirasizmi?")) { TB.Storage.remove(slot); showLoad(); } },
+    saveSlot: (slot) => {
+      const ok = TB.Storage.save(slot, TB.Game.serialize(S, cam));
+      notify(ok ? `Slot ${slot} ga saqlandi` : 'Saqlab bo\'lmadi (xotira to\'lgan?)', ok ? '' : 'warn');
+      showPause();
+    },
+    clearStats: () => { if (confirm("Barcha statistika va tarix o'chiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
+    surrender: () => { if (confirm("Rostdan ham taslim bo'lasizmi?")) { S.over = 'loss'; resume(); paused = false; } },
+  };
+
+  function startGame(state, camPos) {
+    S = state;
+    ui.selected.clear(); ui.placing = null; ui.attackMove = false; ui.groups = {};
+    TB.R.buildTerrain(S);
+    TB.Game.computeVisibility(S);
+    resize();
+    if (camPos) { cam.x = camPos.x; cam.y = camPos.y; clampCam(); }
+    else { const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq'); if (hq) centerOn(hq.x, hq.y); }
+    for (let o = 0; o < 2; o++) S.cache[o].counts = E.ownedCounts(S, o);
+    buildSidebar(); refreshSelInfo();
+    $('#difftag').textContent = TB.DIFFICULTY[S.difficulty].name;
+    autosaveT = 60;
+    paused = false; hideOverlay();
+    TB.Audio.init(); TB.Audio.startMusic();
+  }
+
+  function autosave() {
+    if (S && !S.over) TB.Storage.save('auto', TB.Game.serialize(S, cam));
+  }
+
+  function endGame() {
+    const result = S.over;
+    const rec = {
+      date: Date.now(), result, difficulty: S.difficulty, duration: Math.round(S.time), size: S.size, seed: S.seed,
+      stats: Object.assign({}, S.players[0].stats), score: TB.Game.score(S, result),
+    };
+    rec.stats.harvested = Math.round(rec.stats.harvested);
+    TB.Storage.recordResult(rec);
+    TB.Storage.remove('auto');
+    TB.Audio.play(result === 'win' ? 'win' : 'lose');
+    showEnd(result, rec);
+  }
+
+  function processEvents() {
+    for (const ev of S.events) {
+      if (ev.type === 'alert') { notify(ev.text, 'alert'); if (!ev.silent) TB.Audio.play('alert'); }
+      else if (ev.type === 'ready') { notify(ev.text, 'good'); TB.Audio.play('ready'); }
+      else if (ev.type === 'unit') { notify(ev.text); }
+    }
+    S.events.length = 0;
+  }
+
+  // ---------- Asosiy tsikl ----------
+  function resize() {
+    const wrap = $('#viewport');
+    canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight;
+    if (S) clampCam();
+  }
+
+  function frame(ts) {
+    const dt = Math.min(0.1, (ts - lastFrame) / 1000 || 0);
+    lastFrame = ts;
+    realTime += dt;
+    if (S) {
+      if (!paused && !S.over) {
+        // Kamera
+        const sp = 900 * settings.scroll * dt;
+        if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
+        if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
+        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag) {
+          const m = 14;
+          if (ui.mouse.x < m) cam.x -= sp; else if (ui.mouse.x > canvas.width - m) cam.x += sp;
+          if (ui.mouse.y < m) cam.y -= sp; else if (ui.mouse.y > canvas.height - m) cam.y += sp;
+        }
+        clampCam();
+        acc += dt;
+        let steps = 0;
+        while (acc >= TB.TICK && steps < 5) { TB.Game.step(S, TB.TICK); acc -= TB.TICK; steps++; }
+        if (steps >= 5) acc = 0;
+        processEvents();
+        autosaveT -= dt;
+        if (autosaveT <= 0) { autosaveT = 60; autosave(); }
+        if (S.over) endGame();
+      }
+      const h = pick(ui.mouse.x + cam.x, ui.mouse.y + cam.y);
+      ui.hoverId = h ? h.id : 0;
+      if (!ui.placing && !ui.attackMove) {
+        const own = ownUnitsSelected().length > 0;
+        canvas.style.cursor = h && h.owner !== 0 && own ? 'crosshair' : h ? 'pointer' : '';
+      }
+      TB.R.draw(g, S, cam, ui, realTime);
+      uiT -= dt;
+      if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
+      miniT -= dt;
+      if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, canvas.width, canvas.height, hasRadar()); }
+    } else {
+      g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Tanlangan ob'ekt HP sini tez yangilash (butun panelni qayta chizmasdan)
+  let lastSelKey = '';
+  function refreshSelInfoLight() {
+    const sel = selectedEntities();
+    const key = sel.map((e) => e.id + ':' + Math.ceil(e.hp) + ':' + (e.repairing ? 1 : 0) + ':' + Math.floor(e.cargo || 0)).join(',');
+    if (key !== lastSelKey) { lastSelKey = key; refreshSelInfo(); }
+  }
+
+  function init() {
+    canvas = $('#game'); g = canvas.getContext('2d');
+    mini = $('#minimap'); mg = mini.getContext('2d');
+    TB.Audio.setVolume(settings.volume);
+    TB.Audio.setMusic(settings.music);
+    window.addEventListener('resize', resize);
+    resize();
+    setupInput();
+    $('#btn-menu').onclick = () => { if (S) showPause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+    window.addEventListener('beforeunload', autosave);
+    showMain();
+    requestAnimationFrame(frame);
+  }
+
+  return { init, onScreen, notify, get state() { return S; }, cam, ui, ACTIONS, startGame };
+})();
+
+window.addEventListener('load', () => TB.UI.init());

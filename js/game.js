@@ -1,0 +1,177 @@
+'use strict';
+// O'yin holati, asosiy tsikl, saqlash/yuklash, g'alaba shartlari
+TB.Game = (function () {
+  const T = TB.TILE;
+
+  function mkPlayer(owner, difficulty) {
+    const D = TB.DIFFICULTY[difficulty];
+    return {
+      owner,
+      credits: owner === 0 ? 5000 : D.credits,
+      power: 0, powerUsed: 0, lowPower: false,
+      queues: {
+        building: { list: [], progress: 0, ready: false },
+        infantry: { list: [], progress: 0, ready: false },
+        vehicle: { list: [], progress: 0, ready: false },
+      },
+      primary: {},
+      incomeMult: owner === 0 ? 1 : D.income,
+      buildMult: owner === 0 ? 1 : D.build,
+      dmgMult: 1,
+      stats: {
+        unitsBuilt: 0, unitsLost: 0, unitsKilled: 0, buildingsBuilt: 0,
+        buildingsLost: 0, buildingsDestroyed: 0, harvested: 0,
+      },
+    };
+  }
+
+  function baseState(seed, size, difficulty) {
+    const m = TB.Map.generate(seed, size);
+    return {
+      seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts,
+      bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
+      entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
+      time: 0, players: [mkPlayer(0, difficulty), mkPlayer(1, difficulty)], ai: TB.AI.create(difficulty),
+      cache: [{ counts: {} }, { counts: {} }], over: false, wellT: 0, visT: 0, winT: 0, lastAlert: -99,
+    };
+  }
+
+  function newState(opts) {
+    const S = baseState(opts.seed, opts.size, opts.difficulty);
+    S.starts.forEach((s, owner) => {
+      TB.E.createBuilding(S, owner, 'hq', s.x - 1, s.y - 1, true);
+      const dx = owner === 0 ? 1 : -1, dy = owner === 0 ? -1 : 1;
+      const spots = [[3, 2], [3, 3], [2, 3], [4, 2], [2, 4]];
+      const kinds = ['ltank', 'rifle', 'rifle', 'rifle', 'rocket'];
+      kinds.forEach((k, i) => {
+        const [ox, oy] = spots[i];
+        const p = TB.Path.nearestFree(S, s.x + ox * dx, s.y + oy * dy, s.x, s.y, 5);
+        if (p) TB.E.createUnit(S, owner, k, p[0] * T + T / 2, p[1] * T + T / 2);
+      });
+    });
+    return S;
+  }
+
+  // ---------- Saqlash ----------
+  function serialize(S, cam) {
+    const ents = S.entities.filter((e) => !e.dead).map((e) => Object.assign({}, e));
+    let explored = '';
+    for (let i = 0; i < S.explored.length; i++) explored += S.explored[i] ? '1' : '0';
+    return {
+      v: 1, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
+      ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
+      players: S.players, ai: S.ai, lastAlert: S.lastAlert,
+      cam: cam ? { x: cam.x, y: cam.y } : null,
+    };
+  }
+  function deserialize(d) {
+    const S = baseState(d.seed, d.size, d.difficulty);
+    S.time = d.time; S.nextId = d.nextId; S.lastAlert = d.lastAlert || -99;
+    S.ore = Uint16Array.from(d.ore);
+    for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;
+    S.players = d.players; S.ai = d.ai;
+    for (const e of d.entities) {
+      S.entities.push(e); S.byId.set(e.id, e);
+      if (e.t === 'b') TB.E.markBld(S, e, e.id);
+    }
+    return S;
+  }
+
+  // ---------- Ko'rinish ----------
+  function computeVisibility(S) {
+    S.visible.fill(0);
+    const W = S.W, H = S.H;
+    for (const e of S.entities) {
+      if (e.dead || e.owner !== 0) continue;
+      const r = TB.E.def(e).sight;
+      const cx = Math.floor(e.x / T), cy = Math.floor(e.y / T);
+      const r2 = r * r;
+      for (let y = Math.max(0, cy - r); y <= Math.min(H - 1, cy + r); y++) {
+        for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) {
+          if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) {
+            const i = y * W + x; S.visible[i] = 1; S.explored[i] = 1;
+          }
+        }
+      }
+    }
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'b' || e.owner === 0 || e.seen) continue;
+      for (let y = e.ty; y < e.ty + e.h && !e.seen; y++) for (let x = e.tx; x < e.tx + e.w; x++) {
+        if (S.visible[y * W + x]) { e.seen = true; break; }
+      }
+    }
+  }
+
+  function regrowOre(S) {
+    for (const w of S.wells) {
+      const wx = w % S.W, wy = (w / S.W) | 0;
+      for (let k = 0; k < 2; k++) {
+        const x = wx + Math.round((Math.random() - 0.5) * 5), y = wy + Math.round((Math.random() - 0.5) * 5);
+        if (x < 0 || y < 0 || x >= S.W || y >= S.H) continue;
+        const i = y * S.W + x;
+        if (!TB.PASSABLE[S.terrain[i]] || S.bld[i]) continue;
+        S.ore[i] = Math.min(450, S.ore[i] + 35);
+      }
+    }
+  }
+
+  function alive(S, owner) {
+    return S.entities.some((e) => !e.dead && e.owner === owner && (e.t === 'b' || e.kind === 'mcv'));
+  }
+
+  // ---------- Simulyatsiya qadami ----------
+  function step(S, dt) {
+    S.time += dt;
+    for (let o = 0; o < 2; o++) S.cache[o].counts = TB.E.ownedCounts(S, o);
+    TB.E.computePower(S);
+    TB.E.updateProduction(S, 0, dt);
+    TB.E.updateProduction(S, 1, dt);
+    TB.AI.update(S, dt);
+    for (const e of S.entities) {
+      if (e.dead) continue;
+      if (e.t === 'u') TB.E.updateUnit(S, e, dt);
+      else TB.E.updateBuilding(S, e, dt);
+    }
+    TB.E.separate(S);
+    TB.E.updateProjectiles(S, dt);
+    // Yonayotgan binolardan tutun
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'b') continue;
+      const f = e.hp / TB.BUILDINGS[e.kind].hp;
+      if (f < 0.5 && Math.random() < (0.6 - f) * dt * 8) {
+        S.effects.push({ type: 'smoke', x: (e.tx + Math.random() * e.w) * T, y: (e.ty + Math.random() * e.h) * T, t: 0, dur: 1.4, r: 5 });
+      }
+      if (e.kind === 'power' && e.built >= 1 && Math.random() < dt * 2) {
+        S.effects.push({ type: 'smoke', x: e.x + (Math.random() < 0.5 ? -9 : 9), y: e.y - 6, t: 0, dur: 1.6, r: 3 });
+      }
+    }
+    for (const f of S.effects) f.t += dt;
+    S.effects = S.effects.filter((f) => f.t < f.dur);
+    if (S.entities.some((e) => e.dead)) {
+      S.entities = S.entities.filter((e) => {
+        if (e.dead) S.byId.delete(e.id);
+        return !e.dead;
+      });
+    }
+    S.visT -= dt;
+    if (S.visT <= 0) { S.visT = 0.2; computeVisibility(S); }
+    S.wellT -= dt;
+    if (S.wellT <= 0) { S.wellT = 3; regrowOre(S); }
+    S.winT -= dt;
+    if (S.winT <= 0 && !S.over) {
+      S.winT = 1;
+      if (!alive(S, 1)) { S.over = 'win'; }
+      else if (!alive(S, 0)) { S.over = 'loss'; }
+    }
+  }
+
+  function score(S, result) {
+    const s = S.players[0].stats;
+    const mult = { easy: 1, normal: 1.5, hard: 2.2 }[S.difficulty] || 1;
+    let v = s.unitsKilled * 10 + s.buildingsDestroyed * 50 + s.harvested / 20 + s.buildingsBuilt * 5 - s.unitsLost * 3;
+    if (result === 'win') v += 1000 + Math.max(0, 1800 - S.time);
+    return Math.max(0, Math.round(v * mult));
+  }
+
+  return { newState, serialize, deserialize, step, computeVisibility, score };
+})();
