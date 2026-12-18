@@ -26,8 +26,8 @@ TB.UI = (function () {
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
   let zoom = 1;
-  const GFX_NEXT = { '3d': 'real', real: 'pixel', pixel: '3d' };
-  const GFX_NAME = { '3d': '3D modellar', real: 'chizilgan 2D', pixel: 'pikselli' };
+  const GFX_NEXT = { sketch: '3d', '3d': 'real', real: 'pixel', pixel: 'sketch' };
+  const GFX_NAME = { sketch: "qo'lda chizilgan", '3d': 'Kenney 3D', real: 'chizilgan 2D', pixel: 'pikselli' };
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
     const [sx, sy] = TB.Iso.toScreen(x, y);
@@ -602,6 +602,7 @@ TB.UI = (function () {
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
         <label>Grafika uslubi</label>
         <div class="radios">
+          <label><input type="radio" name="gfx" value="sketch" ${settings.gfx === 'sketch' ? 'checked' : ''}> Qo'lda chizilgan (eskiz)</label>
           <label><input type="radio" name="gfx" value="3d" ${settings.gfx === '3d' ? 'checked' : ''}> 3D modellar (Kenney)</label>
           <label><input type="radio" name="gfx" value="real" ${settings.gfx === 'real' ? 'checked' : ''}> Chizilgan 2D</label>
           <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
@@ -628,7 +629,7 @@ TB.UI = (function () {
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
-          <tr><td>G</td><td>Grafika: 3D / chizilgan 2D / pikselli</td></tr>
+          <tr><td>G</td><td>Grafika: qo'lda chizilgan / Kenney 3D / chizilgan 2D / pikselli</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
@@ -808,10 +809,10 @@ TB.UI = (function () {
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = 'crosshair';
-      const use3d = settings.gfx === '3d' && TB.R3.ready;
+      const use3d = (settings.gfx === '3d' || settings.gfx === 'sketch') && TB.R3.ready;
       if (!use3d) TB.R3.hide();
       if (use3d) {
-        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height);
+        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height, settings.gfx === 'sketch' ? 'sketch' : 'kenney');
         TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
       } else if (settings.gfx === 'pixel') {
         // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish

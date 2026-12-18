@@ -55,7 +55,8 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish (`real`, `pixel` uslublari), 3D ustidagi qatlam (HP, tanlash, tuman, effektlar), mini-xarita |
 | `lib/three.min.js`, `lib/GLTFLoader.js` | three.js r147 (klassik global `THREE`) |
 | `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi |
-| `js/render3d.js` | `TB.R3`: WebGL renderer, Kenney modellari, yer, suv, soyalar |
+| `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
+| `js/render3d.js` | `TB.R3`: WebGL renderer, yer, suv, soyalar; `'kenney'` va `'sketch'` uslublari; eskiz post-effekti (`renderSketch`) |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
 | `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, yon panel, menyular, asosiy tsikl, avtomatik saqlash |
 
@@ -64,11 +65,11 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 - **Koordinatalar:** dunyo piksellarda, x sharqqa, y janubga, z yuqoriga. Bitta katak `TB.TILE = 32`. Izometrik proyeksiya: `TB.Iso.toScreen(x, y, z) = [x - y, (x + y) / 2 - z]`.
 - **3D proyeksiya** (`render3d.js`, `setCamera`) xuddi shu formulani affin matritsa sifatida ishlatadi. Shuning uchun 2D ustki qatlam (HP, tuman, tanlash) va sichqoncha bilan tanlash 3D bilan mos tushadi. Dunyo chap qo'lli bo'lgani uchun sahna `world.scale.y = -1` bilan ko'zgulangan. Buni o'zgartirmang, aks holda yuzalar ichidan ko'rinadi.
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
-- **Grafika uslubi** `settings.gfx`: `'3d'` (standart), `'real'`, `'pixel'`. `G` tugmasi almashtiradi. WebGL bo'lmasa avtomatik 2D ga o'tiladi.
+- **Grafika uslubi** `settings.gfx`: `'sketch'` (standart, qo'lda chizilgan), `'3d'` (Kenney), `'real'`, `'pixel'`. `G` tugmasi almashtiradi. WebGL bo'lmasa avtomatik 2D ga o'tiladi.
 - **Yangi bino yoki birlik qo'shish:**
   1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham).
   2. 2D ko'rinish uchun `render.js` dagi `drawBuilding` / `UNIT_LAYERS` ga qo'shing.
-  3. 3D ko'rinish uchun `render3d.js` dagi `BSPEC` / `USPEC` ga qo'shing. Model `tools/build-models.cjs` ro'yxatida bo'lishi kerak.
+  3. Eskiz uslubi uchun `models-mil.js` dagi `building()` / `vehicle()` / `soldier()` ga model yozing (o'lchamlar pikselda, birlik +X ga qaraydi, minora `turret` guruhida). Kenney uslubi uchun `render3d.js` dagi `BSPEC` / `USPEC` ga qo'shing; model `tools/build-models.cjs` ro'yxatida bo'lishi kerak.
   4. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
 - **Jamoa rangi:** Kenney Space modellaridagi `metalRed` materiali jamoa rangi bilan almashtiriladi.
 - **Effektlar** `S.effects` ga `{type, x, y, z, t, dur, r}` ko'rinishida qo'shiladi (`exp`, `smoke`, `fire`, `dust`, `flash`, `scorch`, `tracer`, `beam`, `flame`, `shock`, `spark`). `render.js` dagi `drawFx` sprite bilan chizadi.
@@ -88,7 +89,7 @@ npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 
 ## Keyingi g'oyalar
 
-- Haqiqiy harbiy tank modellari (CC0) topilsa, `USPEC` dagi rover va hover-mashinalarni almashtirish
+- Eskiz modellariga ko'proq detal (quvurlar, narvonlar, yozuvlar), binolarning shikastlangan holati
 - Kampaniya yoki missiyalar, ko'p o'yinchi rejimi (WebRTC)
 - Xarita muharriri, ko'proq xarita turlari (qishki, cho'l)
 - Mobil qurilmalar uchun sensorli boshqaruv

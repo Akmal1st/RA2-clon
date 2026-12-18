@@ -47,8 +47,22 @@ TB.R3 = (function () {
     gunboat: [{ m: 'boat-speed-a', fit: 30, keepOrigin: true }],
     destroyer: [{ m: 'boat-tug-b', fit: 42, keepOrigin: true }, { m: 'turret_single', fit: 14, x: 10, z: 7, turret: true }],
   };
-  const TREES = ['tree_pineRoundA', 'tree_pineRoundC', 'tree_default', 'tree_oak', 'tree_detailed', 'tree_default'];
-  const ROCKS = ['rock_largeA', 'rock_largeB', 'rock_largeC', 'rock_tallA', 'rock_tallB'];
+  // Ikki uslub: 'kenney' (Kenney CC0 modellari) va 'sketch' (o'z harbiy modellarimiz + qo'lda chizilgan effekt)
+  let style = 'kenney', worldStyle = null;
+  const NAT = {
+    kenney: { trees: ['tree_pineRoundA', 'tree_pineRoundC', 'tree_default', 'tree_oak', 'tree_detailed', 'tree_default'], rocks: ['rock_largeA', 'rock_largeB', 'rock_largeC', 'rock_tallA', 'rock_tallB'], bush: 'plant_bush', small: 'rock_smallA', ore: 'rock_crystals', well: [{ m: 'crater', fit: 44 }, { m: 'rock_crystalsLargeA', fit: 22, z: 1 }] },
+    sketch: { trees: ['mil_pine', 'mil_oak', 'mil_pine', 'mil_oak', 'mil_pine', 'mil_pine'], rocks: ['mil_rockA', 'mil_rockB', 'mil_rockA'], bush: 'mil_bush', small: 'mil_rockB', ore: 'mil_ore', well: [{ m: 'mil_crater', fit: 46 }] },
+  };
+  const nat = () => NAT[style];
+  function registerMil() {
+    if (!TB.MIL || models.mil_pine) return;
+    const n = TB.MIL.nature();
+    for (const [k, root] of Object.entries(n)) {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      models['mil_' + k] = { root, norm: new THREE.Matrix4(), h: box.max.z };
+    }
+  }
 
   function b64ToBuf(b64) {
     const s = atob(b64), n = s.length, u = new Uint8Array(n);
@@ -194,6 +208,13 @@ TB.R3 = (function () {
 
   function makeEntity(e) {
     const tm = TB.TEAMS[e.owner] || TB.NEUTRAL;
+    if (style === 'sketch') {
+      const o = e.t === 'b' ? TB.MIL.building(e.kind, tm.color) : TB.MIL.unit(e.kind, tm.color);
+      o.mil = true; o.owner = e.owner;
+      if (o.limbs) { o.px = e.x; o.py = e.y; o.swing = 0; }
+      if (e.t === 'b' && e.kind === 'radar') { o.spin = o.tnode; o.tnode = null; }
+      return o;
+    }
     let spec;
     if (e.t === 'b') spec = BSPEC[e.kind];
     else {
@@ -244,7 +265,11 @@ TB.R3 = (function () {
 
   // ---------- Xarita ----------
   function col(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
-  const TCOL = [col('#7dab4c'), col('#d6c088'), col('#4f6f5c'), col('#8c8474'), col('#5f8f3a')];
+  const TCOLS = {
+    kenney: [col('#7dab4c'), col('#d6c088'), col('#4f6f5c'), col('#8c8474'), col('#5f8f3a')],
+    sketch: [col('#a7b27a'), col('#ddcfa6'), col('#7c8e88'), col('#a39b8c'), col('#93a06a')],
+  };
+  let TCOL = TCOLS.kenney;
 
   function vertHeight(S, vx, vy) {
     let w = 0, r = 0, n = 0;
@@ -269,6 +294,8 @@ TB.R3 = (function () {
     }
     objs.clear();
     scorches.clear();
+    TCOL = TCOLS[style]; worldStyle = style;
+    if (style === 'sketch') registerMil();
     world = new THREE.Group();
     world.scale.y = -1;
     scene.add(world);
@@ -313,7 +340,7 @@ TB.R3 = (function () {
     // Suv
     const wc = document.createElement('canvas'); wc.width = wc.height = 128;
     const wg = wc.getContext('2d');
-    wg.fillStyle = '#3d86b8'; wg.fillRect(0, 0, 128, 128);
+    wg.fillStyle = style === 'sketch' ? '#7aa7bd' : '#3d86b8'; wg.fillRect(0, 0, 128, 128);
     for (let k = 0; k < 90; k++) {
       wg.fillStyle = `rgba(220,240,255,${0.05 + H(k, 1, 330) * 0.18})`;
       wg.fillRect(H(k, 2, 331) * 128, H(k, 3, 332) * 128, 6 + H(k, 4, 333) * 18, 1.5);
@@ -335,8 +362,8 @@ TB.R3 = (function () {
     // Ruda konlari (quduqlar)
     for (const w of S.wells) {
       const x = (w % W) * T + T / 2, y = ((w / W) | 0) * T + T / 2;
-      const c = build([{ m: 'crater', fit: 44 }, { m: 'rock_crystalsLargeA', fit: 22, z: 1 }]);
-      goldify(c.g);
+      const c = build(nat().well);
+      if (style === 'kenney') goldify(c.g);
       c.g.position.set(x, y, 0);
       c.g.userData.tile = w;
       c.g.visible = false;
@@ -401,17 +428,17 @@ TB.R3 = (function () {
         for (let k = 0; k < n; k++) {
           const px = (x + 0.2 + H(x, y, 71 + k) * 0.6) * T, py = (y + 0.2 + H(x, y, 75 + k) * 0.6) * T;
           const s = 20 + H(x, y, 85 + k) * 10;
-          add(TREES[Math.floor(H(x, y, 80 + k) * TREES.length)], place(px, py, 0, H(x, y, 87 + k) * 6.28, s, 0.8 + H(x, y, 88 + k) * 0.3));
+          add(nat().trees[Math.floor(H(x, y, 80 + k) * nat().trees.length)], place(px, py, 0, H(x, y, 87 + k) * 6.28, s, 0.8 + H(x, y, 88 + k) * 0.3));
         }
       } else if (t === 3) {
         const n = 1 + Math.floor(H(x, y, 50) * 1.6);
         for (let k = 0; k < n; k++) {
           const px = (x + 0.25 + H(x, y, 51 + k) * 0.5) * T, py = (y + 0.25 + H(x, y, 55 + k) * 0.5) * T;
           const s = 26 + H(x, y, 60 + k) * 18;
-          add(ROCKS[Math.floor(H(x, y, 52 + k) * ROCKS.length)], place(px, py, 4, H(x, y, 57 + k) * 6.28, s, 0.9 + H(x, y, 58 + k) * 0.8));
+          add(nat().rocks[Math.floor(H(x, y, 52 + k) * nat().rocks.length)], place(px, py, 4, H(x, y, 57 + k) * 6.28, s, 0.9 + H(x, y, 58 + k) * 0.8));
         }
       } else if ((t === 0 || t === 1) && H(x, y, 90) < 0.035 && !S.ore[i]) {
-        add(H(x, y, 91) < 0.5 ? 'plant_bush' : 'rock_smallA', place((x + 0.5) * T, (y + 0.5) * T, 0, H(x, y, 92) * 6.28, 10 + H(x, y, 93) * 6));
+        add(H(x, y, 91) < 0.5 ? nat().bush : nat().small, place((x + 0.5) * T, (y + 0.5) * T, 0, H(x, y, 92) * 6.28, 10 + H(x, y, 93) * 6));
       }
     }
     for (const [name, mats] of Object.entries(byModel)) for (const im of instanced(name, mats)) treeGroup.add(im);
@@ -423,7 +450,7 @@ TB.R3 = (function () {
     oreCap = 0;
     for (let i = 0; i < S.W * S.H; i++) if (S.ore[i] > 0) oreCap += 3;
     oreCap += 600;
-    oreMesh = instanced('rock_crystals', [], oreCap, goldDecor);
+    oreMesh = instanced(nat().ore, [], oreCap, style === 'kenney' ? goldDecor : null);
     for (const im of oreMesh) oreGroup.add(im);
   }
   function updateOre(S) {
@@ -435,7 +462,7 @@ TB.R3 = (function () {
       if (o <= 0 || !S.explored[i]) continue;
       const c = Math.min(3, 1 + Math.floor(o / 140));
       for (let k = 0; k < c && n < oreCap; k++, n++) {
-        const m = place((x + 0.2 + H(x, y, k + 90) * 0.6) * T, (y + 0.2 + H(x, y, k + 95) * 0.6) * T, 0, H(x, y, k + 97) * 6.28, 14 + Math.min(1, o / 300) * 10, 1.6);
+        const m = place((x + 0.2 + H(x, y, k + 90) * 0.6) * T, (y + 0.2 + H(x, y, k + 95) * 0.6) * T, 0, H(x, y, k + 97) * 6.28, 14 + Math.min(1, o / 300) * 10, style === 'sketch' ? 1 : 1.6);
         for (const im of oreMesh) im.setMatrixAt(n, tmp.multiplyMatrices(m, im.userData.rel));
       }
     }
@@ -461,7 +488,8 @@ TB.R3 = (function () {
       if (e.t === 'b') {
         o.g.position.set(e.x, e.y, TB.BUILDINGS[e.kind].naval ? -3 : 0);
         o.g.scale.z = 0.08 + 0.92 * Math.min(1, e.built);
-        if (o.tnode) { const n = o.tnode.userData.tnode; n.rotation.y = o.tnode.userData.tbase + e.tdir + HALF_PI; }
+        if (o.mil) { if (o.tnode) o.tnode.rotation.z = e.tdir; if (o.spin) o.spin.rotation.z = time * 0.6; }
+        else if (o.tnode) { const n = o.tnode.userData.tnode; n.rotation.y = o.tnode.userData.tbase + e.tdir + HALF_PI; }
       } else {
         const d = TB.UNITS[e.kind];
         let z = 0;
@@ -469,7 +497,8 @@ TB.R3 = (function () {
         else if (d.naval) z = -3 + Math.sin(time * 2 + e.id) * 0.6;
         else if (d.infantry) z = Math.abs(Math.sin(e.anim * 2)) * 1.2;
         o.g.position.set(e.x, e.y, z);
-        o.g.rotation.z = e.dir + HALF_PI;
+        o.g.rotation.z = e.dir + (o.mil ? 0 : HALF_PI);
+        if (o.rotor) o.rotor.rotation.z = time * 22;
         if (d.air) o.g.rotation.x = Math.sin(time * 1.7 + e.id) * 0.05;
         if (o.turret) o.turret.rotation.z = (e.tdir || e.dir) - e.dir;
         if (o.limbs) {
@@ -477,7 +506,7 @@ TB.R3 = (function () {
           o.px = e.x; o.py = e.y;
           o.swing += ((moving ? 1 : 0) - o.swing) * 0.2;
           const a = Math.sin(e.anim * 2.2) * 0.75 * o.swing;
-          for (const l of o.limbs) l.n.rotation.x = l.base + a * l.s;
+          for (const l of o.limbs) { if (o.mil) l.n.rotation.y = a * l.s; else l.n.rotation.x = l.base + a * l.s; }
         }
       }
     }
@@ -493,7 +522,7 @@ TB.R3 = (function () {
       if (ghost) world.remove(ghost);
       ghost = null; ghostKind = kind;
       if (kind) {
-        ghost = build(BSPEC[kind] || [], TB.TEAMS[0].color).g;
+        ghost = style === 'sketch' ? TB.MIL.building(kind, TB.TEAMS[0].color).g : build(BSPEC[kind] || [], TB.TEAMS[0].color).g;
         ghost.traverse((o) => {
           if (!o.isMesh) return;
           o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6;
@@ -543,12 +572,110 @@ TB.R3 = (function () {
     for (const [f, m] of scorches) if (!live.has(f)) { world.remove(m); m.material.dispose(); scorches.delete(f); }
   }
 
+  // ---------- Qo'lda chizilgan (eskiz) post-effekti ----------
+  // 1) rang + chuqurlik, 2) normallar; so'ng to'liq ekranli shader:
+  // chuqurlik/normal uzilishlaridan qora siyoh konturlar, qorong'i joylarda qalam
+  // shtrixlari, qog'oz teksturasi va chiziqlarning ozgina "qo'l titrashi".
+  let rtColor = null, rtNormal = null, postScene = null, postCam = null, postMat = null, normalMat = null, paperTex = null;
+  function makePaper() {
+    const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+    // silliq shovqin (bir necha oktava)
+    const oct = (x, y, f, seed) => {
+      const fx = x * f / N, fy = y * f / N, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const h = (a, b) => H(((a % f) + f) % f, ((b % f) + f) % f, seed);
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      return (h(ix, iy) * (1 - sx) + h(ix + 1, iy) * sx) * (1 - sy) + (h(ix, iy + 1) * (1 - sx) + h(ix + 1, iy + 1) * sx) * sy;
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      d[i] = 255 * oct(x, y, 16, 501); d[i + 1] = 255 * oct(x, y, 16, 502);
+      const fib = 0.55 * oct(x, y, 64, 503) + 0.3 * oct(x, y, 8, 504) + 0.15 * H(x, y, 505);
+      d[i + 2] = 255 * fib; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+  function ensurePost(vw, vh) {
+    if (rtColor && rtColor.width === vw && rtColor.height === vh) return;
+    if (rtColor) { rtColor.dispose(); rtNormal.dispose(); }
+    rtColor = new THREE.WebGLRenderTarget(vw, vh, { depthTexture: new THREE.DepthTexture(vw, vh), samples: 0 });
+    rtNormal = new THREE.WebGLRenderTarget(vw, vh);
+    if (!postMat) {
+      paperTex = makePaper();
+      normalMat = new THREE.MeshNormalMaterial();
+      postMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tColor: { value: null }, tNormal: { value: null }, tDepth: { value: null }, tPaper: { value: paperTex },
+          res: { value: new THREE.Vector2() }, R: { value: 1 }, ink: { value: new THREE.Color('#2b2724').convertSRGBToLinear() },
+        },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `
+          uniform sampler2D tColor, tNormal, tDepth, tPaper; uniform vec2 res; uniform float R; uniform vec3 ink;
+          varying vec2 vUv;
+          float dep(vec2 uv) { return texture2D(tDepth, uv).x * R; }
+          vec3 nrm(vec2 uv) { return texture2D(tNormal, uv).rgb * 2.0 - 1.0; }
+          void main() {
+            vec2 px = 1.0 / res;
+            vec4 pj = texture2D(tPaper, vUv * res / 256.0 * 0.35);
+            vec2 uv = vUv + (pj.rg - 0.5) * px * 2.2;
+            float d0 = dep(uv); vec3 n0 = nrm(uv);
+            float e = 0.0;
+            vec2 dirs[4]; dirs[0] = vec2(1.0, 0.0); dirs[1] = vec2(0.0, 1.0); dirs[2] = vec2(0.7, 0.7); dirs[3] = vec2(0.7, -0.7);
+            for (int i = 0; i < 4; i++) {
+              vec2 o = dirs[i] * px * 1.5;
+              float da = dep(uv + o), db = dep(uv - o);
+              e = max(e, smoothstep(3.0, 9.0, abs(da + db - 2.0 * d0)));
+              e = max(e, smoothstep(5.0, 14.0, max(abs(da - d0), abs(db - d0))) * 0.8);
+              e = max(e, smoothstep(0.18, 0.45, 1.0 - dot(n0, nrm(uv + o))));
+            }
+            vec3 c = texture2D(tColor, vUv).rgb;
+            float bg = step(0.9999, texture2D(tDepth, vUv).x);
+            float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            vec2 fc = gl_FragCoord.xy + (pj.rg - 0.5) * 3.0;
+            float h1 = smoothstep(0.42, 0.16, lum) * smoothstep(0.7, 0.95, abs(fract((fc.x + fc.y) / 5.0) - 0.5) * 2.0);
+            float h2 = smoothstep(0.15, 0.05, lum) * smoothstep(0.7, 0.95, abs(fract((fc.x - fc.y) / 5.0) - 0.5) * 2.0);
+            float paper = texture2D(tPaper, vUv * res / 256.0).b;
+            vec3 col = c * (0.9 + 0.16 * paper);
+            col = mix(col, ink, clamp(max(h1, h2), 0.0, 1.0) * 0.5);
+            col = mix(col, ink, e * (0.75 + 0.25 * pj.b) * (1.0 - bg));
+            gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+          }`,
+      });
+      postScene = new THREE.Scene();
+      postCam = new THREE.Camera();
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat);
+      q.frustumCulled = false;
+      postScene.add(q);
+    }
+  }
+  function renderSketch(S, vw, vh) {
+    ensurePost(vw, vh);
+    renderer.setRenderTarget(rtColor);
+    renderer.render(scene, camera);
+    const bg = scene.background;
+    scene.overrideMaterial = normalMat;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(rtNormal);
+    renderer.render(scene, camera);
+    renderer.shadowMap.autoUpdate = true;
+    scene.overrideMaterial = null; scene.background = bg;
+    renderer.setRenderTarget(null);
+    const u = postMat.uniforms;
+    u.tColor.value = rtColor.texture; u.tNormal.value = rtNormal.texture; u.tDepth.value = rtColor.depthTexture;
+    u.res.value.set(vw, vh); u.R.value = (S.W + S.H) * T + 6000;
+    renderer.render(postScene, postCam);
+  }
+
   // ---------- Chizish ----------
-  function render(S, cam, zoom, time, ui, vw, vh) {
+  function render(S, cam, zoom, time, ui, vw, vh, st) {
     if (!ready) return false;
+    style = st === 'sketch' && TB.MIL ? 'sketch' : 'kenney';
     if (glCanvas.width !== vw || glCanvas.height !== vh) renderer.setSize(vw, vh, false);
     glCanvas.style.display = 'block';
-    if (S !== curS) buildWorld(S);
+    if (S !== curS || style !== worldStyle) buildWorld(S);
     let ex = 0;
     for (let i = 0; i < S.explored.length; i++) ex += S.explored[i];
     if (ex !== exploredCount) { exploredCount = ex; rebuildNature(S); oreT = 0; }
@@ -559,7 +686,8 @@ TB.R3 = (function () {
     syncGhost(S, ui);
     syncScorch(S);
     setCamera(S, cam, zoom, vw, vh);
-    renderer.render(scene, camera);
+    if (style === 'sketch') renderSketch(S, vw, vh, time);
+    else renderer.render(scene, camera);
     return true;
   }
   function hide() { if (glCanvas) glCanvas.style.display = 'none'; }
