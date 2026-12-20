@@ -51,8 +51,8 @@ const r = await p.evaluate(() => {
 console.log(JSON.stringify(r));
 const fail = (m) => { console.error('XATO:', m); process.exitCode = 1; };
 if (errs.length) fail(errs.join('\n'));
-if (r.ok < 100) fail("yo'llar topilmadi");
-if (r.smoothPts * 3 > r.tilePath) fail("yo'l tekislanmadi");
+if (r.ok < 100) fail("yöllar topilmadi");
+if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
 if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");
 await b.close();
-console.log(process.exitCode ? "YO'L TOPISH SINOVI MUVAFFAQIYATSIZ" : "YO'L TOPISH SINOVI O'TDI");
+console.log(process.exitCode ? "YÖL TOPIŞ SINOVI MUVAFFAQIYATSIZ" : "YÖL TOPIŞ SINOVI ÖTDI");

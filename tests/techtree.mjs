@@ -28,7 +28,7 @@ const st = await p.evaluate(() => {
     if (U[k]) reqs.push(TB.PRODUCER[U[k].cat]);
     for (const r of reqs) {
       if (!B[r]) { out.bad.push(k + ' -> ' + r + ' (mavjud emas)'); continue; }
-      if (B[r].buildable === false && r !== 'hq') out.bad.push(k + ' -> ' + r + ' (qurib bo\'lmaydi)');
+      if (B[r].buildable === false && r !== 'hq') out.bad.push(k + ' -> ' + r + ' (qurib bölmaydi)');
       m = Math.max(m, depth(r, new Set(seen)) + 1);
     }
     return m;
@@ -39,13 +39,13 @@ const st = await p.evaluate(() => {
 if (st.bad.length) fail(st.bad.join('; '));
 const D = st.depth;
 for (const [a, bb] of [['power', 'refinery'], ['refinery', 'factory'], ['barracks', 'factory'], ['factory', 'radar'], ['radar', 'tech'], ['tech', 'orbital'], ['tech', 'missile'], ['radar', 'arty'], ['tech', 'htank']]) {
-  if (!(D[a] < D[bb])) fail(`${a} (${D[a]}) ${bb} (${D[bb]}) dan oldin ochilishi kerak`);
+  if (!(D[a] < D[bb])) fail(`${a} (${D[a]}) ${bb} (${D[bb]}) dan oldin oçilişi kerak`);
 }
 
 // 2. O'yinda: Tadqiqot markazi portlasa, Og'ir tankdan keyingi Yengil tank baribir ishlab chiqariladi
 await p.click('text=Tezkor jang');
 await p.fill('#ng-seed', '4242');
-await p.click('text=Boshlash', { noWaitAfter: true });
+await p.click('text=Boşlaş', { noWaitAfter: true });
 const r = await p.evaluate(() => {
   const S = TB.UI.state, E = TB.E;
   const step = (n) => { for (let i = 0; i < n; i++) TB.Game.step(S, TB.TICK); };
@@ -53,7 +53,7 @@ const r = await p.evaluate(() => {
   const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
   const build = (kind) => {
     step(2);
-    if (!E.enqueue(S, 0, kind)) return kind + ': navbatga qo\'shilmadi (' + E.available(S, 0, kind).reason + ')';
+    if (!E.enqueue(S, 0, kind)) return kind + ': navbatga qöşilmadi (' + E.available(S, 0, kind).reason + ')';
     for (let i = 0; i < 6000 && !S.players[0].queues.building.ready; i++) TB.Game.step(S, TB.TICK);
     for (let rr = 1; rr < 20; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++)
       if (Math.max(Math.abs(dx), Math.abs(dy)) === rr && E.place(S, 0, hq.tx + dx, hq.ty + dy)) return null;
@@ -99,18 +99,18 @@ const par = await p.evaluate(() => {
   out.placedDef = put('defense'); out.placedBld = put('building');
   return out;
 });
-if (!par.a || !par.b2) fail('Elektr stansiyasi va minora bir vaqtda navbatga qo\'shilmadi');
+if (!par.a || !par.b2) fail('Elektr stansiyasi va minora bir vaqtda navbatga qöşilmadi');
 if (!par.bp || !par.dp) fail('Binolar va mudofaa parallel qurilmadi: ' + JSON.stringify(par));
-if (par.placedDef !== 'turret' || par.placedBld !== 'power') fail('Joylashtirish noto\'g\'ri navbatdan oldi: ' + JSON.stringify(par));
+if (par.placedDef !== 'turret' || par.placedBld !== 'power') fail('Joylaştiriş notöğri navbatdan oldi: ' + JSON.stringify(par));
 
-if (r.radarEarly) fail("Radar Texnika zavodisiz ochilib qoldi");
+if (r.radarEarly) fail("Radar Texnika zavodisiz oçilib qoldi");
 if (r.errs.length) fail(r.errs.join('; '));
-if (!r.queued) fail("Og'ir va Yengil tank navbatga qo'shilmadi");
-if (!r.ltankBuilt) fail("Tadqiqot markazi yo'qolgach navbat to'xtab qoldi");
-if (!r.htankWaiting) fail("Og'ir tank navbatdan yo'qolib qoldi");
+if (!r.queued) fail("Oğir va Yengil tank navbatga qöşilmadi");
+if (!r.ltankBuilt) fail("Tadqiqot markazi yöqolgaç navbat töxtab qoldi");
+if (!r.htankWaiting) fail("Oğir tank navbatdan yöqolib qoldi");
 const tip = await p.evaluate(() => { const el = [...document.querySelectorAll('[title]')].find((e) => e.title.startsWith('Radar')); return el ? el.title : ''; });
-if (!/Ochadi: .*Artilleriya/.test(tip)) fail('Radar maslahatida "Ochadi" ro\'yxati yo\'q: ' + JSON.stringify(tip));
+if (!/Oçadi: .*Artilleriya/.test(tip)) fail('Radar maslahatida "Oçadi" röyxati yöq: ' + JSON.stringify(tip));
 if (errs.length) fail(errs.join('\n'));
 console.log(JSON.stringify({ depth: D, ...r }));
 await b.close();
-console.log(process.exitCode ? 'TEXNOLOGIYA DARAXTI SINOVI MUVAFFAQIYATSIZ' : "TEXNOLOGIYA DARAXTI SINOVI O'TDI");
+console.log(process.exitCode ? 'TEXNOLOGIYA DARAXTI SINOVI MUVAFFAQIYATSIZ' : "TEXNOLOGIYA DARAXTI SINOVI ÖTDI");

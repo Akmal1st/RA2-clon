@@ -23,7 +23,7 @@ await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeou
 
 await page.click('text=Tezkor jang');
 await page.fill('#ng-seed', '4242');
-await page.click('text=Boshlash', { noWaitAfter: true });
+await page.click('text=Boşlaş', { noWaitAfter: true });
 await page.mouse.move(600, 430);
 
 const res = await page.evaluate(() => {
@@ -63,15 +63,15 @@ const res = await page.evaluate(() => {
   return { shape, placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
 });
 console.log(res);
-if (res.placed.includes(false)) fail('bino joylashmadi');
-if (res.units < 4) fail('birliklar ishlab chiqarilmadi');
+if (res.placed.includes(false)) fail('bino joylaşmadi');
+if (res.units < 4) fail('birliklar işlab çiqarilmadi');
 if (res.loadedEntities < 5) fail('saqlash/yuklash');
 { const m = res.shape;
-  if (m.shape !== 'rect' || m.reloadShape !== 'rect') fail("xarita to'rtburchak emas: " + JSON.stringify(m));
-  if (Math.abs(m.rectW / m.rectH - 2) > 0.05) fail("to'rtburchak nisbati 2:1 emas: " + JSON.stringify(m));
-  if (!m.edgeOk) fail("chegara kataklari noto'g'ri");
-  if (m.oldShape !== 'diamond' || m.oldW !== m.size) fail("eski saqlash romb xaritada ochilmadi: " + JSON.stringify(m)); }
-if (!res.repaired) fail("dala ta'miri ishlamadi");
+  if (m.shape !== 'rect' || m.reloadShape !== 'rect') fail("xarita törtburçak emas: " + JSON.stringify(m));
+  if (Math.abs(m.rectW / m.rectH - 2) > 0.05) fail("törtburçak nisbati 2:1 emas: " + JSON.stringify(m));
+  if (!m.edgeOk) fail("çegara kataklari notöğri");
+  if (m.oldShape !== 'diamond' || m.oldW !== m.size) fail("eski saqlaş romb xaritada oçilmadi: " + JSON.stringify(m)); }
+if (!res.repaired) fail("dala ta'miri işlamadi");
 
 await page.keyboard.press('h');
 await page.waitForTimeout(1000);
@@ -85,12 +85,12 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   const c0 = await cam();
   await page.mouse.down({ button: 'middle' }); await page.mouse.move(vp[0] - 80, vp[1] - 40, { steps: 4 }); await page.mouse.up({ button: 'middle' });
   const c1 = await cam();
-  if (Math.abs(c1[0] - c0[0]) < 20 && Math.abs(c1[1] - c0[1]) < 10) fail("o'rta tugma bilan kamera siljimadi");
+  if (Math.abs(c1[0] - c0[0]) < 20 && Math.abs(c1[1] - c0[1]) < 10) fail("örta tugma bilan kamera siljimadi");
   await page.mouse.move(vp[0], vp[1]); await page.mouse.down({ button: 'right' });
   await page.mouse.move(vp[0] - 150, vp[1], { steps: 4 }); await page.waitForTimeout(400);
   await page.mouse.up({ button: 'right' });
   const c2 = await cam();
-  if (Math.abs(c2[0] - c1[0]) < 50) fail("o'ng tugmani bosib surish kamerani siljitmadi");
+  if (Math.abs(c2[0] - c1[0]) < 50) fail("öng tugmani bosib suriş kamerani siljitmadi");
   const ordered = await page.evaluate(async () => {
     const S = TB.UI.state, u = S.entities.find((e) => !e.dead && e.owner === 0 && e.t === 'u' && e.kind !== 'harvester');
     if (!u) return 'nounit';
@@ -100,25 +100,25 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   await page.mouse.click(vp[0] + 30, vp[1] + 20, { button: 'right' });
   await page.waitForTimeout(200);
   const moved = await page.evaluate((id) => { const u = TB.UI.state.byId.get(id); return !!u && !!((u.path && u.path.length) || u.target || u.order); }, ordered);
-  if (ordered !== 'nounit' && !moved) fail("o'ng tugma bosilganda buyruq berilmadi");
+  if (ordered !== 'nounit' && !moved) fail("öng tugma bosilganda buyruq berilmadi");
 }
 
 // Alohida katta radar: M bilan ochiladi, bosilganda kamera ko'chadi, Esc bilan yopiladi
 {
   await page.keyboard.press('m'); await page.waitForTimeout(300);
   const open = await page.evaluate(() => !document.querySelector('#radarbig').hidden);
-  if (!open) fail('katta radar ochilmadi');
+  if (!open) fail('katta radar oçilmadi');
   const r = await page.evaluate(() => document.querySelector('#bigradar').getBoundingClientRect().toJSON());
-  if (r.width < 400) fail('katta radar kichik: ' + r.width);
+  if (r.width < 400) fail('katta radar kiçik: ' + r.width);
   await page.evaluate(() => { const S = TB.UI.state; for (let i = 0; i < S.explored.length; i++) S.explored[i] = 1; });
   const c0 = await page.evaluate(() => [TB.UI.cam.x, TB.UI.cam.y]);
   await page.mouse.click(r.x + r.width * 0.85, r.y + r.height * 0.5);
   const c1 = await page.evaluate(() => [TB.UI.cam.x, TB.UI.cam.y]);
   const hasRadar = await page.evaluate(() => TB.UI.state.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'radar'));
-  if (hasRadar && Math.abs(c1[0] - c0[0]) < 50) fail('katta radar bosilganda kamera ko\'chmadi');
+  if (hasRadar && Math.abs(c1[0] - c0[0]) < 50) fail('katta radar bosilganda kamera köçmadi');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   if (await page.evaluate(() => !document.querySelector('#radarbig').hidden)) fail('katta radar Esc bilan yopilmadi');
-  if (await page.evaluate(() => { const o = document.querySelector('#overlay'); return o && getComputedStyle(o).display !== 'none' && !!o.querySelector('.panel'); })) fail("Esc radar o'rniga pauzani ochdi");
+  if (await page.evaluate(() => { const o = document.querySelector('#overlay'); return o && getComputedStyle(o).display !== 'none' && !!o.querySelector('.panel'); })) fail("Esc radar örniga pauzani oçdi");
 }
 
 // Koloniyalar: bonuslar sof holatda (UI'siz) tekshiriladi
@@ -140,13 +140,13 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     S = mk(0, 'nope'); out.fallback = S.players[0].colony;
     return out;
   });
-  if (JSON.stringify(c.fort) !== JSON.stringify(['fort', 450, 300])) fail("Tog'li qal'a narx bonusi: " + JSON.stringify(c));
-  if (!c.aiCol) fail("AI koloniyasi noto'g'ri");
-  if (!(c.fortHit < c.plainHit * 0.9)) fail("himoya mustahkamligi ishlamadi: " + JSON.stringify(c));
+  if (JSON.stringify(c.fort) !== JSON.stringify(['fort', 450, 300])) fail("Toğli qal'a narx bonusi: " + JSON.stringify(c));
+  if (!c.aiCol) fail("AI koloniyasi notöğri");
+  if (!(c.fortHit < c.plainHit * 0.9)) fail("himoya mustahkamligi işlamadi: " + JSON.stringify(c));
   if (JSON.stringify(c.sky) !== JSON.stringify([800, 675, 960])) fail('Osmon porti narxlari: ' + JSON.stringify(c.sky));
-  if (!(c.arcticHit < c.portHit * 0.9)) fail('Muzli Shimol bino mustahkamligi: ' + JSON.stringify(c));
-  if (Math.abs(c.carSpeed - 1.1) > 1e-9) fail("Cho'l karvoni tezligi: " + c.carSpeed);
-  if (c.fallback !== 'arctic') fail("noma'lum koloniya birinchisiga tushmadi: " + c.fallback);
+  if (!(c.arcticHit < c.portHit * 0.9)) fail('Muzli Şimol bino mustahkamligi: ' + JSON.stringify(c));
+  if (Math.abs(c.carSpeed - 1.1) > 1e-9) fail("Çöl karvoni tezligi: " + c.carSpeed);
+  if (c.fallback !== 'arctic') fail("noma'lum koloniya birinçisiga tuşmadi: " + c.fallback);
 }
 
 // Ta'mirlash ustaxonasi va dala gospitali
@@ -183,9 +183,9 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     G.computeVisibility(S); const lowPower = S.players[0].lowPower, off = frac();
     return { before, on, explored, enemySeen, lowPower, off, inDefense: TB.DEFENSE_ORDER.includes('superradar') };
   });
-  if (!(r.before < 0.5 && r.on === 1 && r.explored && r.enemySeen)) fail('super radar xaritani ochmadi: ' + JSON.stringify(r));
-  if (!(r.lowPower && r.off < 1)) fail('super radar energiyasiz ham ishladi: ' + JSON.stringify(r));
-  if (!r.inDefense) fail("super radar mudofaa bo'limida yo'q");
+  if (!(r.before < 0.5 && r.on === 1 && r.explored && r.enemySeen)) fail('super radar xaritani oçmadi: ' + JSON.stringify(r));
+  if (!(r.lowPower && r.off < 1)) fail('super radar energiyasiz ham işladi: ' + JSON.stringify(r));
+  if (!r.inDefense) fail("super radar mudofaa bölimida yöq");
 }
 
 // Laboratoriya obyektlari: qalqon, taran, ko'rinmaslik, belgi, zirhli piyoda, relsli to'p, qum girdobi
@@ -220,7 +220,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (Math.round(r.mark) !== 125) fail('belgi: ' + JSON.stringify(r));
   if (r.ram !== 150 || !r.ramT) fail('taran: ' + JSON.stringify(r));
   if (r.front !== 80) fail("old zirh: " + JSON.stringify(r));
-  if (!r.cloaked || !r.revealed) fail("ko'rinmaslik: " + JSON.stringify(r));
+  if (!r.cloaked || !r.revealed) fail("körinmaslik: " + JSON.stringify(r));
   const r2 = await page.evaluate(() => {
     const G = TB.Game, E = TB.E, T = TB.TILE;
     const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
@@ -235,7 +235,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     E.updateBuilding(S, vx, 0.05);
     return { a: TB.UNITS.ltank.hp - a.hp, b: TB.UNITS.ltank.hp - b.hp, vdmg: hv - v.hp, slow: E.speedMult(S, v) };
   });
-  if (!(r2.a > 0 && r2.b > 0)) fail("relsli to'p teshib o'tmadi: " + JSON.stringify(r2));
+  if (!(r2.a > 0 && r2.b > 0)) fail("relsli töp teşib ötmadi: " + JSON.stringify(r2));
   if (!(r2.vdmg > 0) || Math.abs(r2.slow - 0.6) > 1e-6) fail('qum girdobi: ' + JSON.stringify(r2));
 }
 
@@ -257,9 +257,9 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     out.aa = [E.canHit(aw, heli), E.canHit(aw, tank), E.canHit(aw, ship)];
     return out;
   });
-  if (!r.hidden || !r.byCruiser || !r.hiddenAgain || !r.firedShows) fail("suvosti kemasi ko'rinmasligi: " + JSON.stringify(r));
-  if (JSON.stringify(r.torp) !== '[true,false,false]') fail('torpeda nishonlari: ' + JSON.stringify(r));
-  if (JSON.stringify(r.aa) !== '[true,false,false]') fail('kreyser zenit nishonlari: ' + JSON.stringify(r));
+  if (!r.hidden || !r.byCruiser || !r.hiddenAgain || !r.firedShows) fail("suvosti kemasi körinmasligi: " + JSON.stringify(r));
+  if (JSON.stringify(r.torp) !== '[true,false,false]') fail('torpeda nişonlari: ' + JSON.stringify(r));
+  if (JSON.stringify(r.aa) !== '[true,false,false]') fail('kreyser zenit nişonlari: ' + JSON.stringify(r));
 }
 
 // Samolyotlar: o'q-dori, Aerodromga qaytish, qayta qurollanish, joylar soni, bombalar
@@ -295,9 +295,9 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     return out;
   });
   if (r.queued !== 4) fail("Aerodrom joylari 4 ta emas: " + JSON.stringify(r));
-  if (r.ammo0 !== 0 || !r.tankHit) fail("qiruvchi o'q-dorisi: " + JSON.stringify(r));
-  if (!r.landed || !r.home || !r.rearmed) fail('qiruvchi qaytib qurollanmadi: ' + JSON.stringify(r));
-  if (!(r.bomb[0] > 80) || r.bomb[1] !== 0 || r.bomb[2] !== 0) fail('bombardimonchi: ' + JSON.stringify(r));
+  if (r.ammo0 !== 0 || !r.tankHit) fail("qiruvçi öq-dorisi: " + JSON.stringify(r));
+  if (!r.landed || !r.home || !r.rearmed) fail('qiruvçi qaytib qurollanmadi: ' + JSON.stringify(r));
+  if (!(r.bomb[0] > 80) || r.bomb[1] !== 0 || r.bomb[2] !== 0) fail('bombardimonçi: ' + JSON.stringify(r));
 }
 
 // Koloniya obyektlari
@@ -338,12 +338,12 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     out.salvo = [shots, rt.cool > 5];
     return out;
   });
-  if (JSON.stringify(r.gate) !== '[true,false,false]') fail('koloniya obyekti cheklovi: ' + JSON.stringify(r));
+  if (JSON.stringify(r.gate) !== '[true,false,false]') fail('koloniya obyekti çeklovi: ' + JSON.stringify(r));
   if (Math.abs(r.slow - 0.5) > 1e-6 || !r.frozen) fail('kriyo: ' + JSON.stringify(r));
   if (JSON.stringify(r.drone) !== '[30,3]') fail('dron: ' + JSON.stringify(r));
   if (JSON.stringify(r.amphib) !== '[true,true,"amphib"]') fail('amfibiya: ' + JSON.stringify(r));
-  if (!(r.heal >= 10)) fail('shifokor: ' + JSON.stringify(r));
-  if (!r.howTarget) fail('gaubitsa yaqin nishonni tanladi: ' + JSON.stringify(r));
+  if (!(r.heal >= 10)) fail('şifokor: ' + JSON.stringify(r));
+  if (!r.howTarget) fail('gaubitsa yaqin nişonni tanladi: ' + JSON.stringify(r));
   if (r.salvo[0] !== 8 || !r.salvo[1]) fail('raketa zalpi: ' + JSON.stringify(r));
 }
 
@@ -365,4 +365,4 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
-console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');
+console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');

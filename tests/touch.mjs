@@ -23,7 +23,7 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
   await page.tap('text=Tezkor jang');
   await page.fill('#ng-seed', '4242');
-  await page.tap('text=Boshlash');
+  await page.tap('text=Boşlaş');
   await page.waitForTimeout(800);
   const cdp = await ctx.newCDPSession(page);
   const drag = async (x0, y0, x1, y1, holdMs = 0) => {
@@ -48,13 +48,13 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   await page.touchscreen.tap(up.x, up.y);
   await page.waitForTimeout(200);
   const sel = await page.evaluate(() => [...TB.UI.ui.selected]);
-  if (!sel.includes(up.id)) fail(orient + ': birlik bosish bilan tanlanmadi ' + JSON.stringify(sel));
+  if (!sel.includes(up.id)) fail(orient + ': birlik bosiş bilan tanlanmadi ' + JSON.stringify(sel));
   // 2. Yerni bosib yurish buyrug'i
   const tx = canvasBox.x + canvasBox.width * 0.5, ty = canvasBox.y + canvasBox.height * 0.3;
   await page.touchscreen.tap(tx, ty);
   await page.waitForTimeout(100);
   const order = await page.evaluate((id) => { const u = TB.UI.state.byId.get(id); return u.order.type + ' ' + !!u.path; }, up.id);
-  if (!/move/.test(order)) fail(orient + ': yurish buyrug\'i berilmadi: ' + order);
+  if (!/move/.test(order)) fail(orient + ': yuriş buyruği berilmadi: ' + order);
   // 3. Surish bilan kamera
   const c0 = await page.evaluate(() => ({ ...TB.UI.cam }));
   await drag(tx, ty + 60, tx - 120, ty + 140);
@@ -68,12 +68,12 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   // 5. Bino qurish: elektr stansiyasi tugmasini bosish
   await page.tap('.bbtn[data-kind=power]');
   const q = await page.evaluate(() => TB.UI.state.players[0].queues.building.list.slice());
-  if (q[0] !== 'power') fail(orient + ': qurilish navbatga qo\'shilmadi');
+  if (q[0] !== 'power') fail(orient + ': quriliş navbatga qöşilmadi');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: resolve(OUTDIR, `touch-${orient}.png`) });
   if (errors.length) fail(orient + ': sahifa xatolari:\n' + errors.join('\n'));
-  console.log(orient, 'tanlash/yurish/kamera/hammasi/qurilish tekshirildi');
+  console.log(orient, 'tanlaş/yuriş/kamera/hammasi/quriliş tekşirildi');
   await ctx.close();
 }
 await browser.close();
-console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SENSOR SINOVI O\'TDI');
+console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SENSOR SINOVI ÖTDI');

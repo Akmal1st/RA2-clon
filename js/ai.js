@@ -295,7 +295,7 @@ TB.AI = (function () {
         ai.waves++;
         ai.waveSize = Math.min(D.waveMax, ai.waveSize + D.waveGrow);
         ai.nextWave = S.time + (ai.waveEvery || 60);
-        S.events.push({ type: 'alert', text: "Dushman hujumga o'tdi!", x: base.x, y: base.y, silent: true });
+        S.events.push({ type: 'alert', text: "Duşman hujumga ötdi!", x: base.x, y: base.y, silent: true });
       }
     }
     // Hujumdagi birliklarga yangi nishon

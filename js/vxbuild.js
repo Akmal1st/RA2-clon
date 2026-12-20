@@ -1,5 +1,5 @@
 'use strict';
-// Binolarning voksel modellari (Temir Bo'ronning o'z dizayni). 1 voksel = 1 dunyo birligi,
+// Binolarning voksel modellari (Temir Vodiyning o'z dizayni). 1 voksel = 1 dunyo birligi,
 // model markazi — bino maydonining markazi. Holatlar: qurilish (5 bosqich), butun, shikastlangan, og'ir shikastlangan.
 TB.VXB = (function () {
   const VX = TB.VX, M = VX.M, T = TB.TILE;

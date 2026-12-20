@@ -238,13 +238,13 @@ TB.UI = (function () {
     const tx = Math.floor(mwx / T - d.w / 2 + 0.5), ty = Math.floor(mwy / T - d.h / 2 + 0.5);
     const b = E.place(S, 0, tx, ty, E.catOf(ui.placing));
     if (b) { ui.placing = null; }
-    else { TB.Audio.play('error'); notify("Bu yerga qurib bo'lmaydi", 'warn'); }
+    else { TB.Audio.play('error'); notify("Bu yerga qurib bölmaydi", 'warn'); }
   }
 
   function deploySelected() {
     for (const u of ownUnitsSelected()) {
       if (u.kind !== 'mcv') continue;
-      if (E.deploy(S, u)) notify("Shtab joylashtirildi");
+      if (E.deploy(S, u)) notify("Ştab joylaştirildi");
       else { notify("Joy yetarli emas", 'warn'); TB.Audio.play('error'); }
     }
   }
@@ -372,7 +372,7 @@ TB.UI = (function () {
     if (ui.superTarget) {
       const b = S.byId.get(ui.superTarget);
       ui.superTarget = 0;
-      if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uchirildi!', 'alert');
+      if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uçirildi!', 'alert');
       return;
     }
     const h = pick(x, y);
@@ -453,7 +453,7 @@ TB.UI = (function () {
         if (ui.superTarget) {
           const b = S.byId.get(ui.superTarget);
           ui.superTarget = 0; canvas.style.cursor = '';
-          if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uchirildi!', 'alert');
+          if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uçirildi!', 'alert');
           return;
         }
         if (ui.attackMove) { command(wx, wy, true, pick(ui.mouse.x, ui.mouse.y)); ui.attackMove = false; canvas.style.cursor = ''; return; }
@@ -676,7 +676,7 @@ TB.UI = (function () {
     if (!av.ok) { TB.Audio.play('error'); notify(av.reason || 'Mavjud emas', 'warn'); return; }
     if (E.isStruct(cat)) {
       if (q.ready && q.list[0] === kind) { ui.placing = kind; TB.Audio.play('click'); return; }
-      if (q.list.length) { TB.Audio.play('error'); notify(cat === 'defense' ? 'Boshqa mudofaa inshooti qurilmoqda' : 'Boshqa bino qurilmoqda', 'warn'); return; }
+      if (q.list.length) { TB.Audio.play('error'); notify(cat === 'defense' ? 'Boşqa mudofaa inşooti qurilmoqda' : 'Boşqa bino qurilmoqda', 'warn'); return; }
     }
     if (E.enqueue(S, 0, kind, e.shiftKey ? 5 : 1)) TB.Audio.play('click');
     else TB.Audio.play('error');
@@ -703,7 +703,7 @@ TB.UI = (function () {
       sp.classList.toggle('ready', ready);
       sp.dataset.id = b.id;
       sp.innerHTML = `<div class="swname">${TB.U.esc(sw.name)}</div><div class="swbar"><div style="width:${(b.charge / sw.charge) * 100}%"></div></div>` +
-        `<div class="swstate">${ready ? 'TAYYOR — bosing va nishonni tanlang' : TB.U.fmtTime(sw.charge - b.charge) + (p.lowPower ? ' (energiya yetmaydi)' : '')}</div>`;
+        `<div class="swstate">${ready ? 'TAYYOR — bosing va nişonni tanlang' : TB.U.fmtTime(sw.charge - b.charge) + (p.lowPower ? ' (energiya yetmaydi)' : '')}</div>`;
     }
     for (const [kind, b] of Object.entries(buttons)) {
       const cat = E.catOf(kind);
@@ -719,7 +719,7 @@ TB.UI = (function () {
       b.badge.textContent = n > 1 ? n : '';
       const ready = E.isStruct(cat) && head && q.ready;
       b.el.classList.toggle('ready', ready);
-      b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YO'Q" : !av.ok && av.reason.startsWith('Kerak: ') ? '🔒 ' + av.reason.slice(7) : '';
+      b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YÖQ" : !av.ok && av.reason.startsWith('Kerak: ') ? '🔒 ' + av.reason.slice(7) : '';
       b.state.classList.toggle('need', !av.ok);
       b.el.classList.toggle('busy', E.isStruct(cat) && q.list.length > 0 && !head);
     }
@@ -731,26 +731,26 @@ TB.UI = (function () {
     // Birliklar va binolar birga tanlanmaydi: birlik bo'lsa, binolar chiqarib tashlanadi
     if (ownUnitsSelected().length) for (const e of selectedEntities()) if (e.t === 'b') ui.selected.delete(e.id);
     const sel = selectedEntities();
-    if (!sel.length) { box.innerHTML = (isTouch() || document.body.classList.contains('touch') ? '<div class="hint">Birlikni bosing yoki "Ramka"/"Hammasi" bilan tanlang. Keyin yerni bosing: yurish, dushmanni bosing: hujum</div>' : '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'); return; }
+    if (!sel.length) { box.innerHTML = (isTouch() || document.body.classList.contains('touch') ? '<div class="hint">Birlikni bosing yoki "Ramka"/"Hammasi" bilan tanlang. Keyin yerni bosing: yuriş, duşmanni bosing: hujum</div>' : '<div class="hint">Birliklarni tanlang: siçqonça bilan ramka çizing</div>'); return; }
     if (sel.length === 1) {
       const e = sel[0], d = E.def(e);
       let html = `<div class="sname" style="color:${TB.TEAMS[e.owner].light}">${TB.U.esc(d.name)}</div>`;
       html += `<div class="shp">HP: ${Math.ceil(e.hp)} / ${d.hp}</div>`;
-      if (e.t === 'u' && e.kills) html += `<div class="shp">Yo'q qilgan: ${e.kills}</div>`;
+      if (e.t === 'u' && e.kills) html += `<div class="shp">Yöq qilgan: ${e.kills}</div>`;
       if (e.kind === 'harvester') html += `<div class="shp">Yuk: ${Math.floor(e.cargo)} / ${d.capacity}</div>`;
-      if (e.t === 'u' && e.kills >= 3) html += `<div class="shp">${e.kills >= 7 ? 'Elita ★★ (+50% zarar, o\'zini tiklaydi)' : 'Veteran ★ (+25% zarar)'}</div>`;
-      if (e.garrison) html += `<div class="shp">Ichida: ${e.garrison.length} / ${d.garrison} robot</div>`;
+      if (e.t === 'u' && e.kills >= 3) html += `<div class="shp">${e.kills >= 7 ? 'Elita ★★ (+50% zarar, özini tiklaydi)' : 'Veteran ★ (+25% zarar)'}</div>`;
+      if (e.garrison) html += `<div class="shp">Içida: ${e.garrison.length} / ${d.garrison} robot</div>`;
       if (d.superweapon) html += `<div class="shp">Zaryad: ${Math.floor((e.charge / d.superweapon.charge) * 100)}%</div>`;
       if (e.owner === 0) {
         html += '<div class="sbtns">';
         if (e.kind === 'house') {
-          if (e.garrison && e.garrison.length) html += `<button data-act="evac">Chiqarish</button>`;
+          if (e.garrison && e.garrison.length) html += `<button data-act="evac">Çiqariş</button>`;
         } else if (e.t === 'b') {
-          html += `<button data-act="repair">${e.repairing ? "Ta'mirni to'xtatish" : "Ta'mirlash"}</button>`;
-          html += `<button data-act="sell">Sotish</button>`;
+          html += `<button data-act="repair">${e.repairing ? "Ta'mirni töxtatiş" : "Ta'mirlash"}</button>`;
+          html += `<button data-act="sell">Sotiş</button>`;
           if (d.produces) html += `<button data-act="primary">Asosiy</button>`;
-        } else if (e.kind === 'mcv') html += `<button data-act="deploy">Joylashtirish (D)</button>`;
-        else html += `<button data-act="stop">To'xta (S)</button>`;
+        } else if (e.kind === 'mcv') html += `<button data-act="deploy">Joylaştiriş (D)</button>`;
+        else html += `<button data-act="stop">Töxta (S)</button>`;
         html += '</div>';
       }
       box.innerHTML = html;
@@ -759,7 +759,7 @@ TB.UI = (function () {
       for (const e of sel) counts[e.kind] = (counts[e.kind] || 0) + 1;
       box.innerHTML = `<div class="sname">${sel.length} ta tanlangan</div>` +
         '<div class="chips">' + Object.entries(counts).map(([k, n]) => `<span class="chip" data-kind="${k}" title="${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)}"><b>×${n}</b></span>`).join('') + '</div>' +
-        (sel.some((e) => e.owner === 0 && e.t === 'u') ? `<div class="sbtns"><button data-act="stop" title="To'xtash (S)">To'xta</button><button data-act="amove" title="Hujumkor yurish (A yoki Ctrl + o'ng tugma)">Hujum yurishi</button></div>` : '');
+        (sel.some((e) => e.owner === 0 && e.t === 'u') ? `<div class="sbtns"><button data-act="stop" title="Töxtaş (S)">Töxta</button><button data-act="amove" title="Hujumkor yuriş (A yoki Ctrl + öng tugma)">Hujum yurişi</button></div>` : '');
     }
     box.querySelectorAll('.chip[data-kind]').forEach((c) => c.prepend(smallIcon(c.dataset.kind)));
     box.querySelectorAll('button[data-act]').forEach((b) => {
@@ -783,13 +783,13 @@ TB.UI = (function () {
       const d = src[k];
       if (d.req && d.req.includes(kind) && d.buildable !== false && (d.faction === undefined || d.faction === fac) && (!d.colony || d.colony === S.players[0].colony)) names.push(d.name);
     }
-    return (unlockCache[ck] = names.length ? '\nOchadi: ' + names.join(', ') : '');
+    return (unlockCache[ck] = names.length ? '\nOçadi: ' + names.join(', ') : '');
   }
 
   function sellSelected() {
     for (const e of selectedEntities()) if (e.t === 'b' && e.owner === 0) {
       const r = E.sell(S, e);
-      if (r === null) notify(`${TB.BUILDINGS[e.kind].name}ni sotib bo'lmaydi`);
+      if (r === null) notify(`${TB.BUILDINGS[e.kind].name}ni sotib bölmaydi`);
       else notify(`${TB.BUILDINGS[e.kind].name} sotildi: +$${r}`);
     }
     ui.selected.clear(); refreshSelInfo();
@@ -835,7 +835,7 @@ TB.UI = (function () {
       const [mx, my] = TB.Iso.toScreen(mid.x, mid.y);
       TB.R.draw(c.getContext('2d'), D, { x: mx - 800, y: my - 450 }, { selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1 } }, 1, 1);
       backdrop = c.toDataURL('image/jpeg', 0.82);
-    } catch (e) { console.warn('menyu foni chizilmadi', e); }
+    } catch (e) { console.warn('menyu foni çizilmadi', e); }
     return backdrop;
   }
 
@@ -861,23 +861,23 @@ TB.UI = (function () {
     overlay(`
       <div class="mm-brand">
         <div class="mm-emblem"><span></span></div>
-        <h1 class="title">TEMIR BO'RON</h1>
+        <h1 class="title">TEMIR VODIY</h1>
         <div class="subtitle">Real vaqt strategiyasi</div>
-        <div class="mm-tag">Temir vodiysi uchun urush: Shimoliy Ittifoq va Qizil Qum Legioni</div>
-        ${p.games ? `<div class="mm-record"><b>${p.wins}</b> g'alaba · <b>${p.losses}</b> mag'lubiyat · eng yaxshi ball <b>${p.bestScore}</b></div>` : ''}
+        <div class="mm-tag">Temir vodiysi uçun uruş: Şimoliy Ittifoq va Qizil Qum Legioni</div>
+        ${p.games ? `<div class="mm-record"><b>${p.wins}</b> ğalaba · <b>${p.losses}</b> mağlubiyat · eng yaxşi ball <b>${p.bestScore}</b></div>` : ''}
       </div>
       <div class="mm-column">
-        <div class="mm-head">Bosh menyu</div>
+        <div class="mm-head">Boş menyu</div>
         <div class="menu">
-          ${S && !S.over ? '<button data-go="resume" class="primary">Davom etish</button>' : ''}
-          ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi o\'yinni davom ettirish</button>' : ''}
+          ${S && !S.over ? '<button data-go="resume" class="primary">Davom etiş</button>' : ''}
+          ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi öyinni davom ettiriş</button>' : ''}
           <button data-go="campaign" ${S && !S.over ? '' : 'class="primary"'}>Kampaniya</button>
           <button data-go="newGame">Tezkor jang</button>
-          <button data-go="load">Yuklash</button>
+          <button data-go="load">Yuklaş</button>
           <button data-go="stats">Statistika</button>
           <button data-go="settings">Sozlamalar</button>
-          <button data-go="help">Qo'llanma</button>
-          <button data-go="install">O'rnatish</button>
+          <button data-go="help">Qöllanma</button>
+          <button data-go="install">Örnatiş</button>
         </div>
         <div class="foot">v${TB.VERSION} · natijalar brauzer xotirasida saqlanadi</div>
       </div>`, 'mainmenu');
@@ -893,10 +893,10 @@ TB.UI = (function () {
         <div class="radios" id="ng-diff">
           ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="diff" value="${k}" ${k === 'normal' ? 'checked' : ''}> ${d.name}</label>`).join('')}
         </div>
-        <label>Xarita o'lchami</label>
+        <label>Xarita ölçami</label>
         <div class="radios">
-          <label><input type="radio" name="size" value="small"> Kichik</label>
-          <label><input type="radio" name="size" value="medium" checked> O'rta</label>
+          <label><input type="radio" name="size" value="small"> Kiçik</label>
+          <label><input type="radio" name="size" value="medium" checked> Örta</label>
           <label><input type="radio" name="size" value="large"> Katta</label>
         </div>
         <label>Xarita raqami (seed)</label>
@@ -911,7 +911,7 @@ TB.UI = (function () {
       </div>
       <div class="menu row">
         <button data-go="back">Orqaga</button>
-        <button data-go="start" class="primary">Boshlash</button>
+        <button data-go="start" class="primary">Boşlaş</button>
       </div>`);
     // Koloniyalar tanlangan fraksiyaga qarab chiqadi
     const renderColonies = () => {
@@ -929,7 +929,7 @@ TB.UI = (function () {
   function showCampaign() {
     const C = TB.Campaign, p = C.progress();
     const tut = C.CHAPTERS.filter((ch) => ch.tutorial).map((ch) => C.chapterMissions(ch.id).map((m) =>
-      `<button class="mission tutorial" data-go="briefing" data-arg="${m.id}"><span class="mnum">?</span><span class="mname">${ch.name}: ${m.title}<small>Yangi boshlovchilar uchun: baza, iqtisod, qo'shin va hujum</small></span>${starsHtml(p.stars[m.id] || 0)}</button>`).join('')).join('');
+      `<button class="mission tutorial" data-go="briefing" data-arg="${m.id}"><span class="mnum">?</span><span class="mname">${ch.name}: ${m.title}<small>Yangi boşlovçilar uçun: baza, iqtisod, qöşin va hujum</small></span>${starsHtml(p.stars[m.id] || 0)}</button>`).join('')).join('');
     const cols = C.CHAPTERS.filter((ch) => !ch.tutorial).map((ch) => {
       const f = TB.FACTIONS[ch.faction];
       const rows = C.chapterMissions(ch.id).map((m, i) => {
@@ -941,7 +941,7 @@ TB.UI = (function () {
     }).join('');
     overlay(`
       <h2>Kampaniya</h2>
-      <div class="muted">Temir vodiysi uchun urush. Har bir tomonning o'z hikoyasi bor. Yulduzlar: Oson 1, O'rta 2, Qiyin 3.</div>
+      <div class="muted">Temir vodiysi uçun uruş. Har bir tomonning öz hikoyasi bor. Yulduzlar: Oson 1, Örta 2, Qiyin 3.</div>
       <div class="radios" id="camp-diff">
         ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="cdiff" value="${k}" ${k === campDiff ? 'checked' : ''}> ${d.name}</label>`).join('')}
       </div>
@@ -958,9 +958,9 @@ TB.UI = (function () {
       <div class="brief-head" style="border-color:${f.color}"><div class="muted">${f.name} · ${m.place}</div><h2>${m.title}</h2></div>
       <div class="briefing">${m.briefing.map((t) => `<p>${t}</p>`).join('')}</div>
       <h3>Vazifalar</h3>
-      <ul class="objlist">${(m.seq ? m.objectives.slice(0, 1) : m.objectives).map((o) => `<li>${o.text}</li>`).join('')}${m.seq ? '<li class="muted">Keyingi vazifalar birin-ketin ochiladi</li>' : ''}</ul>
+      <ul class="objlist">${(m.seq ? m.objectives.slice(0, 1) : m.objectives).map((o) => `<li>${o.text}</li>`).join('')}${m.seq ? '<li class="muted">Keyingi vazifalar birin-ketin oçiladi</li>' : ''}</ul>
       <div class="muted">Qiyinlik: ${TB.DIFFICULTY[campDiff].name}</div>
-      <div class="menu row"><button data-go="campaign">Orqaga</button><button data-go="startMission" data-arg="${m.id}" class="primary">Boshlash</button></div>`);
+      <div class="menu row"><button data-go="campaign">Orqaga</button><button data-go="startMission" data-arg="${m.id}" class="primary">Boşlaş</button></div>`);
     ui.back = showCampaign;
   }
   function updateObjectives() {
@@ -975,24 +975,24 @@ TB.UI = (function () {
   function showLoad() {
     const rows = TB.Storage.SLOTS.map((slot) => {
       const m = TB.Storage.meta(slot);
-      const name = slot === 'auto' ? 'Avtosaqlash' : `Slot ${slot}`;
-      if (!m) return `<tr><td>${name}</td><td colspan="3" class="muted">Bo'sh</td><td></td></tr>`;
+      const name = slot === 'auto' ? 'Avtosaqlaş' : `Slot ${slot}`;
+      if (!m) return `<tr><td>${name}</td><td colspan="3" class="muted">Böş</td><td></td></tr>`;
       return `<tr><td>${name}</td><td>${TB.U.fmtDate(m.time)}</td><td>${TB.DIFFICULTY[m.difficulty].name}</td><td>${TB.U.fmtTime(m.gameTime)}</td>
-        <td><button data-go="loadSlot" data-arg="${slot}">Yuklash</button> <button data-go="delSlot" data-arg="${slot}" class="danger">✕</button></td></tr>`;
+        <td><button data-go="loadSlot" data-arg="${slot}">Yuklaş</button> <button data-go="delSlot" data-arg="${slot}" class="danger">✕</button></td></tr>`;
     }).join('');
-    overlay(`<h2>Saqlangan o'yinlar</h2>
-      <table class="tbl"><tr><th>Slot</th><th>Sana</th><th>Qiyinlik</th><th>O'yin vaqti</th><th></th></tr>${rows}</table>
-      <div class="muted">Brauzer xotirasida band: ${(TB.Storage.usage() / 1024).toFixed(0)} KB (odatda 5 MB gacha ruxsat). Xotira to'lsa, eng eski saqlashlar avtomatik o'chiriladi.</div>
+    overlay(`<h2>Saqlangan öyinlar</h2>
+      <table class="tbl"><tr><th>Slot</th><th>Sana</th><th>Qiyinlik</th><th>Öyin vaqti</th><th></th></tr>${rows}</table>
+      <div class="muted">Brauzer xotirasida band: ${(TB.Storage.usage() / 1024).toFixed(0)} KB (odatda 5 MB gaça ruxsat). Xotira tölsa, eng eski saqlaşlar avtomatik öçiriladi.</div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
   }
 
   function showSave() {
     const rows = ['1', '2', '3'].map((slot) => {
       const m = TB.Storage.meta(slot);
-      return `<tr><td>Slot ${slot}</td><td>${m ? TB.U.fmtDate(m.time) + ' · ' + TB.U.fmtTime(m.gameTime) : '<span class="muted">Bo\'sh</span>'}</td>
-        <td><button data-go="saveSlot" data-arg="${slot}">Saqlash</button></td></tr>`;
+      return `<tr><td>Slot ${slot}</td><td>${m ? TB.U.fmtDate(m.time) + ' · ' + TB.U.fmtTime(m.gameTime) : '<span class="muted">Böş</span>'}</td>
+        <td><button data-go="saveSlot" data-arg="${slot}">Saqlaş</button></td></tr>`;
     }).join('');
-    overlay(`<h2>O'yinni saqlash</h2><table class="tbl">${rows}</table>
+    overlay(`<h2>Öyinni saqlaş</h2><table class="tbl">${rows}</table>
       <div class="menu row"><button data-go="pause">Orqaga</button></div>`);
   }
 
@@ -1001,20 +1001,20 @@ TB.UI = (function () {
     const h = TB.Storage.history();
     const wr = p.games ? Math.round((p.wins / p.games) * 100) : 0;
     const stat = (l, v) => `<div class="stat"><div class="sv">${v}</div><div class="sl">${l}</div></div>`;
-    const hist = h.slice(0, 15).map((r) => `<tr class="${r.result}"><td>${TB.U.fmtDate(r.date)}</td><td>${r.result === 'win' ? "G'alaba" : "Mag'lubiyat"}</td>
+    const hist = h.slice(0, 15).map((r) => `<tr class="${r.result}"><td>${TB.U.fmtDate(r.date)}</td><td>${r.result === 'win' ? "Ğalaba" : "Mağlubiyat"}</td>
       <td>${TB.DIFFICULTY[r.difficulty] ? TB.DIFFICULTY[r.difficulty].name : r.difficulty}</td><td>${TB.U.fmtTime(r.duration)}</td>
       <td>${r.stats.unitsKilled}/${r.stats.unitsLost}</td><td>${r.score}</td></tr>`).join('');
     overlay(`<h2>Statistika</h2>
       <div class="stats">
-        ${stat("O'yinlar", p.games)}${stat("G'alabalar", p.wins)}${stat("Mag'lubiyatlar", p.losses)}${stat("G'alaba %", wr + '%')}
-        ${stat("Eng yaxshi ball", p.bestScore)}${stat("Eng tez g'alaba", p.fastestWin ? TB.U.fmtTime(p.fastestWin) : '—')}
-        ${stat("Jami o'yin vaqti", TB.U.fmtTime(p.playTime))}${stat("Yig'ilgan ruda", '$' + p.harvested)}
-        ${stat("Yo'q qilingan birlik", p.unitsKilled)}${stat("Yo'qotilgan birlik", p.unitsLost)}
+        ${stat("Öyinlar", p.games)}${stat("Ğalabalar", p.wins)}${stat("Mağlubiyatlar", p.losses)}${stat("Ğalaba %", wr + '%')}
+        ${stat("Eng yaxşi ball", p.bestScore)}${stat("Eng tez ğalaba", p.fastestWin ? TB.U.fmtTime(p.fastestWin) : '—')}
+        ${stat("Jami öyin vaqti", TB.U.fmtTime(p.playTime))}${stat("Yiğilgan ruda", '$' + p.harvested)}
+        ${stat("Yöq qilingan birlik", p.unitsKilled)}${stat("Yöqotilgan birlik", p.unitsLost)}
         ${stat("Vayron qilingan bino", p.buildingsDestroyed)}${stat("Qurilgan bino", p.buildingsBuilt)}
       </div>
-      <h3>Oxirgi o'yinlar</h3>
-      ${h.length ? `<table class="tbl small"><tr><th>Sana</th><th>Natija</th><th>Qiyinlik</th><th>Vaqt</th><th>O'ldirdi/Yo'qotdi</th><th>Ball</th></tr>${hist}</table>` : '<div class="muted">Hali o\'yin o\'ynalmagan</div>'}
-      <div class="menu row"><button data-go="back">Orqaga</button><button data-go="clearStats" class="danger">Statistikani tozalash</button><button data-go="clearCampaign" class="danger">Kampaniyani qaytadan boshlash</button></div>`);
+      <h3>Oxirgi öyinlar</h3>
+      ${h.length ? `<table class="tbl small"><tr><th>Sana</th><th>Natija</th><th>Qiyinlik</th><th>Vaqt</th><th>Öldirdi/Yöqotdi</th><th>Ball</th></tr>${hist}</table>` : '<div class="muted">Hali öyin öynalmagan</div>'}
+      <div class="menu row"><button data-go="back">Orqaga</button><button data-go="clearStats" class="danger">Statistikani tozalaş</button><button data-go="clearCampaign" class="danger">Kampaniyani qaytadan boşlaş</button></div>`);
   }
 
   function showSettings() {
@@ -1039,69 +1039,69 @@ TB.UI = (function () {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const sw = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
     let status, action = '';
-    if (standalone || I.installed) status = "✓ O'yin ilova sifatida o'rnatilgan. Uni bosh ekrandagi (yoki Boshlash menyusidagi) Temir Bo'ron belgisidan oching.";
-    else if (!web) status = "O'yin hozir fayldan (file://) ochilgan. Ilova sifatida o'rnatish uchun uni veb-manzildan yoki pastdagi lokal server orqali oching.";
-    else if (I.prompt) { status = "Brauzeringiz o'yinni ilova sifatida o'rnatishga tayyor."; action = `<button data-go="doInstall" class="primary">Ilova sifatida o'rnatish</button>`; }
-    else if (ios) status = "iPhone/iPad: Safari'da pastdagi «Ulashish» tugmasini bosing va «Bosh ekranga qo'shish»ni tanlang.";
-    else status = "Brauzer menyusidan (⋮) «Ilovani o'rnatish» yoki «Bosh ekranga qo'shish»ni tanlang. Tugma ko'rinmasa, sahifani bir marta yangilang.";
+    if (standalone || I.installed) status = "✓ Öyin ilova sifatida örnatilgan. Uni boş ekrandagi (yoki Boşlaş menyusidagi) Temir Vodiy belgisidan oçing.";
+    else if (!web) status = "Öyin hozir fayldan (file://) oçilgan. Ilova sifatida örnatiş uçun uni veb-manzildan yoki pastdagi lokal server orqali oçing.";
+    else if (I.prompt) { status = "Brauzeringiz öyinni ilova sifatida örnatişga tayyor."; action = `<button data-go="doInstall" class="primary">Ilova sifatida örnatiş</button>`; }
+    else if (ios) status = "iPhone/iPad: Safari'da pastdagi «Ulaşiş» tugmasini bosing va «Boş ekranga qöşiş»ni tanlang.";
+    else status = "Brauzer menyusidan (⋮) «Ilovani örnatiş» yoki «Boş ekranga qöşiş»ni tanlang. Tugma körinmasa, sahifani bir marta yangilang.";
     overlay(`
-      <h2>O'rnatish</h2>
+      <h2>Örnatiş</h2>
       <p class="inst-status">${status}</p>
       ${action ? `<div class="menu">${action}</div>` : ''}
-      <p class="inst-net">${web ? (sw ? "✓ Oflayn rejim yoqilgan: o'yin internetsiz ham ochiladi." : "Oflayn rejim birinchi ochilishdan keyin yoqiladi: sahifani bir marta yangilang.") : ''}</p>
+      <p class="inst-net">${web ? (sw ? "✓ Oflayn rejim yoqilgan: öyin internetsiz ham oçiladi." : "Oflayn rejim birinçi oçilişdan keyin yoqiladi: sahifani bir marta yangilang.") : ''}</p>
       <div class="inst-grid">
         <div><h3>📱 Telefon (Android)</h3><ol>
-          <li>O'yinni Chrome'da veb-manzildan oching.</li>
-          <li>Shu oynadagi «Ilova sifatida o'rnatish» tugmasini bosing yoki Chrome menyusi (⋮) → «Ilovani o'rnatish».</li>
-          <li>Bosh ekranda Temir Bo'ron belgisi paydo bo'ladi. O'yin to'liq ekranda, internetsiz ham ochiladi.</li></ol></div>
+          <li>Öyinni Chrome'da veb-manzildan oçing.</li>
+          <li>Şu oynadagi «Ilova sifatida örnatiş» tugmasini bosing yoki Chrome menyusi (⋮) → «Ilovani örnatiş».</li>
+          <li>Boş ekranda Temir Vodiy belgisi paydo böladi. Öyin töliq ekranda, internetsiz ham oçiladi.</li></ol></div>
         <div><h3>📱 iPhone / iPad</h3><ol>
-          <li>O'yinni Safari'da oching.</li>
-          <li>«Ulashish» (kvadrat va strelka) → «Bosh ekranga qo'shish».</li></ol></div>
+          <li>Öyinni Safari'da oçing.</li>
+          <li>«Ulaşiş» (kvadrat va strelka) → «Boş ekranga qöşiş».</li></ol></div>
         <div><h3>💻 Kompyuter (Chrome / Edge)</h3><ol>
-          <li>Manzil satrining o'ng tomonidagi «O'rnatish» belgisini yoki shu oynadagi tugmani bosing.</li>
-          <li>O'yin alohida oynada ochiladi va Boshlash menyusiga qo'shiladi.</li></ol></div>
+          <li>Manzil satrining öng tomonidagi «Örnatiş» belgisini yoki şu oynadagi tugmani bosing.</li>
+          <li>Öyin alohida oynada oçiladi va Boşlaş menyusiga qöşiladi.</li></ol></div>
         <div><h3>📦 Fayllardan (internetsiz)</h3><ol>
-          <li>Loyiha arxivini (ZIP) yuklab oling va oching.</li>
-          <li>Windows: <b>start.bat</b>, Linux/Mac: <b>start.sh</b> ni ishga tushiring (Node.js yoki Python kerak). O'yin <b>http://localhost:8080</b> da ochiladi va u yerdan o'rnatish mumkin.</li>
-          <li>Yoki shunchaki <b>index.html</b> ni brauzerda oching: o'yin ishlaydi, faqat ilova sifatida o'rnatilmaydi.</li></ol></div>
+          <li>Loyiha arxivini (ZIP) yuklab oling va oçing.</li>
+          <li>Windows: <b>start.bat</b>, Linux/Mac: <b>start.ş</b> ni işga tuşiring (Node.js yoki Python kerak). Öyin <b>http://localhost:8080</b> da oçiladi va u yerdan örnatiş mumkin.</li>
+          <li>Yoki şunçaki <b>index.html</b> ni brauzerda oçing: öyin işlaydi, faqat ilova sifatida örnatilmaydi.</li></ol></div>
       </div>
-      <p class="inst-net">Natijalar va saqlangan o'yinlar shu brauzer xotirasida qoladi: o'rnatilgan ilova ham ularni ko'radi.</p>
+      <p class="inst-net">Natijalar va saqlangan öyinlar şu brauzer xotirasida qoladi: örnatilgan ilova ham ularni köradi.</p>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`, 'wide');
   }
 
   function showHelp() {
-    overlay(`<h2>Qo'llanma</h2>
+    overlay(`<h2>Qöllanma</h2>
       <div class="help">
-        <p><b>Maqsad:</b> dushmanning barcha binolarini (va ko'chma shtabini) yo'q qiling.</p>
-        <p><b>Iqtisod:</b> Elektr stansiyasi → Ruda zavodi quring. Yig'uvchi oltin rangli rudani yig'ib pulga aylantiradi. Energiya yetmasa, qurilish sekinlashadi va minoralar sust otadi.</p>
+        <p><b>Maqsad:</b> duşmanning barça binolarini (va köçma ştabini) yöq qiling.</p>
+        <p><b>Iqtisod:</b> Elektr stansiyasi → Ruda zavodi quring. Yiğuvçi oltin rangli rudani yiğib pulga aylantiradi. Energiya yetmasa, quriliş sekinlaşadi va minoralar sust otadi.</p>
         <table class="tbl small">
-          <tr><td>Chap tugma / ramka</td><td>Tanlash (Shift — qo'shish, ikki marta bosish — bir turdagilar)</td></tr>
-          <tr><td>O'ng tugma</td><td>Yurish / hujum / ruda yig'ish / yig'ilish nuqtasi</td></tr>
-          <tr><td>Ctrl + o'ng tugma, yoki A</td><td>Hujumkor yurish (yo'lda dushmanga hujum qiladi)</td></tr>
-          <tr><td>S</td><td>To'xtash</td></tr>
-          <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
-          <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
-          <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish (chetda tursa tezlashadi)</td></tr>
-          <tr><td>O'ng tugmani bosib surish</td><td>Tezkor kamera: qancha uzoq sursangiz, shuncha tez</td></tr>
-          <tr><td>O'rta tugma (g'ildirak) bilan sudrash</td><td>Xaritani ushlab siljitish</td></tr>
-          <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 2 bosqich (1x, 2x)</td></tr>
-          <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
-          <tr><td>Shar-muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
-          <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
-          <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
-          <tr><td>Q / T / W / E / R</td><td>Binolar / Mudofaa / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
+          <tr><td>Çap tugma / ramka</td><td>Tanlaş (Shift — qöşiş, ikki marta bosiş — bir turdagilar)</td></tr>
+          <tr><td>Öng tugma</td><td>Yuriş / hujum / ruda yiğiş / yiğiliş nuqtasi</td></tr>
+          <tr><td>Ctrl + öng tugma, yoki A</td><td>Hujumkor yuriş (yölda duşmanga hujum qiladi)</td></tr>
+          <tr><td>S</td><td>Töxtaş</td></tr>
+          <tr><td>D</td><td>Köçma ştabni joylaştiriş</td></tr>
+          <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlaş / tanlaş (ikki marta — kamera)</td></tr>
+          <tr><td>Strelkalar, ekran çeti</td><td>Kamerani suriş (çetda tursa tezlaşadi)</td></tr>
+          <tr><td>Öng tugmani bosib suriş</td><td>Tezkor kamera: qança uzoq sursangiz, şunça tez</td></tr>
+          <tr><td>Örta tugma (ğildirak) bilan sudraş</td><td>Xaritani uşlab siljitiş</td></tr>
+          <tr><td>Siçqonça ğildiragi</td><td>Zoom: 2 bosqiç (1x, 2x)</td></tr>
+          <tr><td>Piyoda + öng tugma fuqaro binosiga</td><td>Binoga kiriş (garnizon), "Çiqariş" tugmasi bilan çiqariş</td></tr>
+          <tr><td>Şar-muhandis + öng tugma binoga</td><td>Duşman binosini egallaş / öz binosini ta'mirlaş</td></tr>
+          <tr><td>Superqurol paneli</td><td>Tayyor bölganda bosing, keyin nişonni tanlang</td></tr>
+          <tr><td>H / Probel</td><td>Ştabga / tanlanganga ötiş</td></tr>
+          <tr><td>Q / T / W / E / R</td><td>Binolar / Mudofaa / Piyoda / Texnika / Havo va dengiz bölimi</td></tr>
           <tr><td>M yoki ⤢ tugmasi</td><td>Katta radar (telefonda mini-xaritani bosing)</td></tr>
-          <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
+          <tr><td>Delete</td><td>Tanlangan binoni sotiş</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
-        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — Shtativ-snayper, Soya-android (ko'rinmas), Qalqon tanki, Relsli to'p minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qo'chqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Shimoliy Ittifoqda Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Legionda Qum suvosti kemasi (ko'rinmas, torpedasi kemalar va qirg'oqdagi binolarga). Samolyotlar (Burgut qiruvchisi va Qarchig'ay bombardimonchisi) faqat buyruq bilan hujum qiladi, o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uchadi. Laboratoriya birliklari Tadqiqot markazidan keyin ochiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
-        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi va Tadqiqot markazidan keyin o'z obyektini ochadi (Kriyo tank, Dron to'dasi, Amfibiya tanki, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk mashinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
-        <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
-        <p><b>Havo hujumi:</b> vertolyotga faqat Kentavr-raketa, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
-        <p><b>Ta'mir va davolash:</b> Ta'mirlash ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Robot ustaxonasi yonidagi piyoda robotlar bepul ta'mirlanadi. Binolarni "Ta'mirlash" tugmasi yoki Shar-muhandis bilan tiklang.</p>
-        <p><b>Sotish:</b> bino narxining yarmi (shikastiga qarab) qaytadi. Katta binodan bitta avtomatchi chiqadi, uning narxi qaytimdan ushlanadi. Fuqaro binolarini sotib bo'lmaydi.</p>
-        <p><b>Veteranlik:</b> 3 ta yo'q qilish — veteran ★ (+25% zarar, 10% kam zarar oladi), 7 ta — elita ★★ (+50% zarar, 20% kam zarar oladi, o'zini tiklaydi).</p>
-        <p>Qurish panelida: chap tugma — navbatga qo'shish (Shift — 5 ta), o'ng tugma — bekor qilish. Bino tayyor bo'lgach, uni bosib xaritaga joylang.</p>
+        <p><b>Fraksiyalar:</b> Şimoliy Ittifoq — Ştativ-snayper, Soya-android (körinmas), Qalqon tanki, Relsli töp minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qöçqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Şimoliy Ittifoqda Radar kreyseri (havoga qarşi, suvosti kemalarini foş qiladi), Legionda Qum suvosti kemasi (körinmas, torpedasi kemalar va qirğoqdagi binolarga). Samolyotlar (Burgut qiruvçisi va Qarçiğay bombardimonçisi) faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uçadi. Laboratoriya birliklari Tadqiqot markazidan keyin oçiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun öyin davomida bonus beradi va Tadqiqot markazidan keyin öz obyektini oçadi (Kriyo tank, Dron tödasi, Amfibiya tanki, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk maşinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
+        <p><b>Telefonda:</b> bosiş — tanlaş yoki buyruq (yerga — yuriş, duşmanga — hujum). Bir barmoq bilan suriş — kamera, ikki barmoq — zoom, uzoq bosib suriş — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qiliş). Quriş panelida uzoq bosiş — bekor qiliş.</p>
+        <p><b>Havo hujumi:</b> vertolyotga faqat Kentavr-raketa, razvedka maşinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
+        <p><b>Ta'mir va davolaş:</b> Ta'mirlaş ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Robot ustaxonasi yonidagi piyoda robotlar bepul ta'mirlanadi. Binolarni "Ta'mirlaş" tugmasi yoki Şar-muhandis bilan tiklang.</p>
+        <p><b>Sotiş:</b> bino narxining yarmi (şikastiga qarab) qaytadi. Katta binodan bitta avtomatçi çiqadi, uning narxi qaytimdan uşlanadi. Fuqaro binolarini sotib bölmaydi.</p>
+        <p><b>Veteranlik:</b> 3 ta yöq qiliş — veteran ★ (+25% zarar, 10% kam zarar oladi), 7 ta — elita ★★ (+50% zarar, 20% kam zarar oladi, özini tiklaydi).</p>
+        <p>Quriş panelida: çap tugma — navbatga qöşiş (Shift — 5 ta), öng tugma — bekor qiliş. Bino tayyor bölgaç, uni bosib xaritaga joylang.</p>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
   }
@@ -1110,12 +1110,12 @@ TB.UI = (function () {
     paused = true;
     overlay(`<h2>Pauza</h2>
       <div class="menu">
-        <button data-go="resume" class="primary">Davom etish</button>
-        <button data-go="save">Saqlash</button>
-        <button data-go="load">Yuklash</button>
+        <button data-go="resume" class="primary">Davom etiş</button>
+        <button data-go="save">Saqlaş</button>
+        <button data-go="load">Yuklaş</button>
         <button data-go="settings">Sozlamalar</button>
-        <button data-go="help">Qo'llanma</button>
-        <button data-go="surrender" class="danger">Taslim bo'lish</button>
+        <button data-go="help">Qöllanma</button>
+        <button data-go="surrender" class="danger">Taslim böliş</button>
         <button data-go="quit">Asosiy menyu</button>
       </div>`);
     ui.back = showPause;
@@ -1124,7 +1124,7 @@ TB.UI = (function () {
   function showEnd(result, rec) {
     paused = true;
     const s = rec.stats;
-    overlay(`<h1 class="title ${result}">${result === 'win' ? "G'ALABA!" : "MAG'LUBIYAT"}</h1>
+    overlay(`<h1 class="title ${result}">${result === 'win' ? "ĞALABA!" : "MAĞLUBIYAT"}</h1>
       <div class="subtitle">${rec.mission ? `${TB.Campaign.get(rec.mission).title}: ${result === 'win' ? 'missiya bajarildi.' : rec.reason + '.'}`
         : result === 'win' ? TB.TEAMS[1].name + " tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
       ${rec.mission && result === 'win' ? `<div class="center">${starsHtml({ easy: 1, normal: 2, hard: 3 }[rec.difficulty])}</div>` : ''}
@@ -1132,10 +1132,10 @@ TB.UI = (function () {
         <div class="stat"><div class="sv">${rec.score}</div><div class="sl">Ball</div></div>
         <div class="stat"><div class="sv">${TB.U.fmtTime(rec.duration)}</div><div class="sl">Vaqt</div></div>
         <div class="stat"><div class="sv">${s.unitsBuilt}</div><div class="sl">Tayyorlangan birlik</div></div>
-        <div class="stat"><div class="sv">${s.unitsKilled}</div><div class="sl">Yo'q qilingan dushman</div></div>
-        <div class="stat"><div class="sv">${s.unitsLost}</div><div class="sl">Yo'qotishlar</div></div>
+        <div class="stat"><div class="sv">${s.unitsKilled}</div><div class="sl">Yöq qilingan duşman</div></div>
+        <div class="stat"><div class="sv">${s.unitsLost}</div><div class="sl">Yöqotişlar</div></div>
         <div class="stat"><div class="sv">${s.buildingsDestroyed}</div><div class="sl">Vayron qilingan bino</div></div>
-        <div class="stat"><div class="sv">$${Math.round(s.harvested)}</div><div class="sl">Yig'ilgan ruda</div></div>
+        <div class="stat"><div class="sv">$${Math.round(s.harvested)}</div><div class="sl">Yiğilgan ruda</div></div>
         <div class="stat"><div class="sv">${s.buildingsBuilt}</div><div class="sl">Qurilgan bino</div></div>
       </div>
       <div class="muted">Natija brauzer xotirasida saqlandi.</div>
@@ -1147,7 +1147,7 @@ TB.UI = (function () {
     if (!rec.mission) return `<div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Tezkor jang</button><button data-go="quit">Asosiy menyu</button></div>`;
     const nx = result === 'win' ? TB.Campaign.next(rec.mission) : null;
     return `<div class="menu row"><button data-go="campaign">Kampaniya</button>
-      <button data-go="retryMission" data-arg="${rec.mission}" ${nx ? '' : 'class="primary"'}>Qayta o'ynash</button>
+      <button data-go="retryMission" data-arg="${rec.mission}" ${nx ? '' : 'class="primary"'}>Qayta öynaş</button>
       ${nx ? `<button data-go="briefing" data-arg="${nx.id}" class="primary">Keyingi missiya</button>` : ''}
       <button data-go="quit">Asosiy menyu</button></div>`;
   }
@@ -1191,28 +1191,28 @@ TB.UI = (function () {
       const faction = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
       const colEl = document.querySelector('input[name=colony]:checked');
       startGame(TB.Game.newState({ seed, size, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
-      notify(`O'yin boshlandi · ${TB.DIFFICULTY[diff].name}`);
+      notify(`Öyin boşlandi · ${TB.DIFFICULTY[diff].name}`);
       notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
     },
     loadSlot: (slot) => {
       const s = TB.Storage.load(slot);
-      if (!s) { notify('Saqlash topilmadi', 'warn'); return; }
+      if (!s) { notify('Saqlaş topilmadi', 'warn'); return; }
       try {
         const st = TB.Game.deserialize(s.data);
         startGame(st, s.data.cam);
-        notify("O'yin yuklandi");
-      } catch (e) { console.error(e); notify("Saqlashni o'qib bo'lmadi", 'warn'); }
+        notify("Öyin yuklandi");
+      } catch (e) { console.error(e); notify("Saqlaşni öqib bölmadi", 'warn'); }
     },
-    delSlot: (slot) => { if (confirm("Ushbu saqlashni o'chirasizmi?")) { TB.Storage.remove(slot); showLoad(); } },
+    delSlot: (slot) => { if (confirm("Uşbu saqlaşni öçirasizmi?")) { TB.Storage.remove(slot); showLoad(); } },
     saveSlot: (slot) => {
       const ok = TB.Storage.save(slot, TB.Game.serialize(S, cam));
-      notify(ok ? `Slot ${slot} ga saqlandi` : "Saqlab bo'lmadi: brauzer xotirasi to'lgan", ok ? '' : 'warn');
-      if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
+      notify(ok ? `Slot ${slot} ga saqlandi` : "Saqlab bölmadi: brauzer xotirasi tölgan", ok ? '' : 'warn');
+      if (ok && TB.Storage.freed.length) notify("Joy böşatildi: " + TB.Storage.freed.join(', '), 'warn');
       showPause();
     },
-    clearCampaign: () => { if (confirm("Kampaniyadagi barcha yulduzlar va ochilgan missiyalar o'chiriladi. Davom etasizmi?")) { TB.Campaign.reset(); notify("Kampaniya progressi tozalandi"); } },
-    clearStats: () => { if (confirm("Barcha statistika va tarix o'chiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
-    surrender: () => { if (confirm("Rostdan ham taslim bo'lasizmi?")) { S.over = 'loss'; resume(); paused = false; } },
+    clearCampaign: () => { if (confirm("Kampaniyadagi barça yulduzlar va oçilgan missiyalar öçiriladi. Davom etasizmi?")) { TB.Campaign.reset(); notify("Kampaniya progressi tozalandi"); } },
+    clearStats: () => { if (confirm("Barça statistika va tarix öçiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
+    surrender: () => { if (confirm("Rostdan ham taslim bölasizmi?")) { S.over = 'loss'; resume(); paused = false; } },
   };
 
   function startGame(state, camPos) {
@@ -1240,8 +1240,8 @@ TB.UI = (function () {
   function autosave() {
     if (!S || S.over) return;
     const ok = TB.Storage.save('auto', TB.Game.serialize(S, cam));
-    if (!ok && !autosave.warned) { autosave.warned = true; notify("Avtosaqlash ishlamadi: brauzer xotirasi to'lgan", 'warn'); }
-    if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
+    if (!ok && !autosave.warned) { autosave.warned = true; notify("Avtosaqlaş işlamadi: brauzer xotirasi tölgan", 'warn'); }
+    if (ok && TB.Storage.freed.length) notify("Joy böşatildi: " + TB.Storage.freed.join(', '), 'warn');
   }
 
   function endGame() {
@@ -1387,7 +1387,7 @@ TB.UI = (function () {
       const sw = TB.BUILDINGS[b.kind].superweapon;
       if (b.charge < sw.charge) { TB.Audio.play('error'); notify(sw.name + ' hali tayyor emas', 'warn'); return; }
       ui.superTarget = b.id; ui.placing = null; ui.attackMove = false;
-      notify('Nishonni tanlang (o\'ng tugma — bekor qilish)', 'warn');
+      notify('Nişonni tanlang (öng tugma — bekor qiliş)', 'warn');
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
     window.addEventListener('beforeunload', autosave);

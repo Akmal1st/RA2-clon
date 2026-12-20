@@ -19,11 +19,11 @@ TB.Storage = (function () {
   function freeSpace(exceptKey) {
     const steps = [];
     const h = get(KEYS.history, []);
-    if (h.length > 10) steps.push(() => { localStorage.setItem(KEYS.history, JSON.stringify(h.slice(0, 10))); return "o'yinlar tarixi qisqartirildi"; });
+    if (h.length > 10) steps.push(() => { localStorage.setItem(KEYS.history, JSON.stringify(h.slice(0, 10))); return "öyinlar tarixi qisqartirildi"; });
     const saves = SLOTS.map((s) => ({ s, key: KEYS.save + s, m: (get(KEYS.save + s, null) || {}).meta }))
       .filter((x) => x.m && x.key !== exceptKey)
       .sort((a, b) => (a.s === 'auto' ? -1 : b.s === 'auto' ? 1 : a.m.time - b.m.time));
-    for (const x of saves) steps.push(() => { localStorage.removeItem(x.key); return (x.s === 'auto' ? 'avtosaqlash' : 'slot ' + x.s) + " o'chirildi"; });
+    for (const x of saves) steps.push(() => { localStorage.removeItem(x.key); return (x.s === 'auto' ? 'avtosaqlash' : 'slot ' + x.s) + " öçirildi"; });
     return steps;
   }
   function set(key, val) {
@@ -34,7 +34,7 @@ TB.Storage = (function () {
       try { lastFreed.push(step()); } catch (e) { /* e'tiborsiz */ }
       try { localStorage.setItem(key, str); return true; } catch (e) { /* yana urinamiz */ }
     }
-    console.warn("Saqlab bo'lmadi: brauzer xotirasi to'lgan");
+    console.warn("Saqlab bölmadi: brauzer xotirasi tölgan");
     return false;
   }
   // Brauzer xotirasidan qancha joy band (taxminiy, baytlarda)
