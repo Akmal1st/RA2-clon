@@ -194,6 +194,7 @@ TB.UI = (function () {
     let t = null; // joriy imo-ishora
     let lastTap = { t: 0, id: 0 };
     let longT = 0;
+    const LONG_PRESS = 450;
     const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
     if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
     const markTouch = () => { touchUntil = performance.now() + 1500; if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } };
@@ -212,10 +213,12 @@ TB.UI = (function () {
         return;
       }
       const [x, y] = pos(e.touches[0]);
-      t = { mode: ui.boxMode ? 'box' : 'tap', x0: x, y0: y, x, y, cx: cam.x, cy: cam.y };
+      t = { mode: ui.boxMode ? 'box' : 'tap', x0: x, y0: y, x, y, cx: cam.x, cy: cam.y, ts: e.timeStamp };
       ui.mouse.x = x; ui.mouse.y = y;
       if (t.mode === 'box') ui.drag = { x0: x, y0: y, x1: x, y1: y, active: true };
-      else longT = setTimeout(() => { if (t && t.mode === 'tap') { t.mode = 'box'; ui.drag = { x0: t.x0, y0: t.y0, x1: t.x, y1: t.y, active: true }; if (navigator.vibrate) navigator.vibrate(20); } }, 450);
+      // Uzoq bosish = ramka. Taymer faqat belgi beradi; qaror birinchi surishda hodisa vaqti bo'yicha
+      // qabul qilinadi, chunki sekin qurilmada surish hodisalari kechikib kelishi mumkin.
+      else longT = setTimeout(() => { if (t && t.mode === 'tap') { t.long = true; ui.drag = { x0: t.x0, y0: t.y0, x1: t.x, y1: t.y, active: true }; if (navigator.vibrate) navigator.vibrate(20); } }, LONG_PRESS);
     }, { passive: false });
 
     canvas.addEventListener('touchmove', (e) => {
@@ -234,7 +237,11 @@ TB.UI = (function () {
       }
       const [x, y] = pos(e.touches[0]);
       t.x = x; t.y = y; ui.mouse.x = x; ui.mouse.y = y;
-      if (t.mode === 'tap' && Math.hypot(x - t.x0, y - t.y0) > 12) { t.mode = 'pan'; clearTimeout(longT); }
+      if (t.mode === 'tap' && Math.hypot(x - t.x0, y - t.y0) > 12) {
+        clearTimeout(longT);
+        if (e.timeStamp - t.ts >= LONG_PRESS) { t.mode = 'box'; ui.drag = { x0: t.x0, y0: t.y0, x1: x, y1: y, active: true }; }
+        else { t.mode = 'pan'; t.long = false; ui.drag = null; }
+      }
       if (t.mode === 'pan') { cam.x = t.cx - (x - t.x0) / zoom; cam.y = t.cy - (y - t.y0) / zoom; clampCam(); }
       else if (t.mode === 'box' && ui.drag) { ui.drag.x1 = x; ui.drag.y1 = y; }
     }, { passive: false });
@@ -246,6 +253,7 @@ TB.UI = (function () {
       if (e.touches.length) { if (t.mode === 'pinch') t = { mode: 'none' }; return; }
       const g = t; t = null;
       if (g.mode === 'box') { boxSelect(ui.drag || { x0: g.x0, y0: g.y0, x1: g.x, y1: g.y }, false); ui.drag = null; ui.boxMode = false; updateTouchBar(); return; }
+      if (g.mode === 'tap' && g.long) { ui.drag = null; return; }
       if (g.mode !== 'tap' || paused) return;
       tapAt(g.x0, g.y0, lastTap);
     };
