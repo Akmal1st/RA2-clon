@@ -31,8 +31,31 @@ TB.UI = (function () {
     vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame'],
     airsea: ['gunboat', 'destroyer', 'heli'],
   };
-  // Tablar nom o'rniga ikonka bilan: [ikonka uchun birlik/bino, tezkor tugma]
-  const TAB_ICONS = { building: ['refinery', 'Q'], defense: ['turret', 'T'], infantry: ['rifle', 'W'], vehicle: ['ltank', 'E'], airsea: ['heli', 'R'] };
+  // Umumiy belgilar (piksel piktogrammalar): '#' asosiy rang, '+' soya
+  const PICTO = {
+    building: '................/..........##..../..........##..../......#...##..../.....###..##..../....#####.##..../...#######.#..../..#########...../.###########..../..#########...../..##++#++##...../..##++#++##...../..#########...../..###++####...../..###++####...../................',
+    defense: '................/..############../..#++++++++++#../..#+########+#../..#+########+#../..#+########+#../..#+########+#../..#+########+#../...#+######+#.../...#+######+#.../....#+####+#..../.....#+##+#...../......#++#....../.......##......./................/................',
+    infantry: '................/......####....../.....######...../....########..../......####....../......####.....#/.....######...#./....########.#../....#.####.##.../....#.####.#..../......####....../......#..#....../......#..#....../.....##..##...../................/................',
+    vehicle: '................/................/................/......#####...../.....#######..../.....##########./....#######...../..#############./.###############/.#+#+#+#+#+#+#+#/..#############./...###########../................/................/................/................',
+    airsea: '.......#......../.......#......../......###......./......###......./...#########..../.#############../......###......./......###......./.....#####....../................/................/..##....##....##/.#..#..#..#..#../#....##....##.../................/................',
+    stop: '................/................/....########..../...##########.../..############../..############../..############../..############../..############../..############../..############../..############../...##########.../....########..../................/................',
+    amove: '................/.......##......./.......##......./....########..../...##..##..##.../..##...##...##../..#....##....#../#####.####.#####/#####.####.#####/..#....##....#../..##...##...##../...##..##..##.../....########..../.......##......./.......##......./................',
+    repair: '................/...........###../..........##..../.........##..#../.........##.##../........######../.......#####..../......###......./.....###......../....###........./...###........../..###.........../.###............/.##............./................/................',
+    sell: '................/.......##......./.....######...../....##.##.##..../....##.##......./....##.##......./.....######...../.......##.##..../.......##.##..../....##.##.##..../.....######...../.......##......./................/................/................/................',
+    primary: '................/.......##......./.......##......./......####....../......####....../##############../.############.../...########...../....######....../....######....../...###..###...../...##....##...../..##......##..../................/................/................',
+    deploy: '................/.......##......./.......##......./.......##......./.....######...../......####....../.......##......./................/..############../..#..........#../..#.########.#../..#.########.#../..#..........#../..############../................/................',
+    evac: '................/..#########...../..#.......#...../..#.......#...../..#.......#..#../..#.......#..##./..#...########../..#...#########./..#...########../..#.......#..##./..#.......#..#../..#.......#...../..#########...../................/................/................',
+  };
+  // Belgini 16x16 piksel kanvasga chizadi (CSS uni qirrali kattalashtiradi)
+  function picto(name, col = '#e6e2c8', shade = '#8c9678') {
+    const rows = PICTO[name].split('/');
+    const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.className = 'picto';
+    const g = c.getContext('2d');
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const ch = row[x]; if (ch === '.') continue; g.fillStyle = ch === '+' ? shade : col; g.fillRect(x, y, 1, 1); } });
+    return c;
+  }
+  // Tablar nom o'rniga umumiy belgi bilan: tezkor tugma harfi
+  const TAB_KEYS = { building: 'Q', defense: 'T', infantry: 'W', vehicle: 'E', airsea: 'R' };
   const smallIcons = {};
   function smallIcon(kind) {
     if (!smallIcons[kind]) smallIcons[kind] = TB.R.icon(kind, 0);
@@ -580,12 +603,12 @@ TB.UI = (function () {
     }
     document.querySelectorAll('#tabs button').forEach((b) => {
       b.onclick = () => setTab(b.dataset.tab);
-      const ti = TAB_ICONS[b.dataset.tab];
-      if (ti && !b.querySelector('canvas')) {
+      const key = TAB_KEYS[b.dataset.tab];
+      if (key && !b.querySelector('canvas')) {
         if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());
         b.textContent = '';
-        b.appendChild(smallIcon(ti[0]));
-        b.insertAdjacentHTML('beforeend', `<span class="key">${ti[1]}</span>`);
+        b.appendChild(picto(b.dataset.tab));
+        b.insertAdjacentHTML('beforeend', `<span class="key">${key}</span>`);
       }
     });
     setTab(ui.tab);
@@ -690,7 +713,14 @@ TB.UI = (function () {
         (sel.some((e) => e.owner === 0 && e.t === 'u') ? `<div class="sbtns"><button data-act="stop" title="To'xtash (S)">To'xta</button><button data-act="amove" title="Hujumkor yurish (A yoki Ctrl + o'ng tugma)">Hujum yurishi</button></div>` : '');
     }
     box.querySelectorAll('.chip[data-kind]').forEach((c) => c.prepend(smallIcon(c.dataset.kind)));
-    box.querySelectorAll('button').forEach((b) => { b.onclick = () => selAction(b.dataset.act); });
+    box.querySelectorAll('button[data-act]').forEach((b) => {
+      if (PICTO[b.dataset.act]) {
+        b.title = b.title || b.textContent.trim(); b.setAttribute('aria-label', b.title);
+        b.textContent = ''; b.classList.add('ico');
+        b.appendChild(picto(b.dataset.act, b.dataset.act === 'sell' ? '#ffd860' : b.dataset.act === 'amove' ? '#ff8a6a' : '#e6e2c8'));
+      }
+      b.onclick = () => selAction(b.dataset.act);
+    });
   }
 
   // Bino nimalarni ochishini config'dagi req ro'yxatidan hisoblaydi (qo'lda yozilgan ro'yxat eskirmasligi uchun)
