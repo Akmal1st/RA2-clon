@@ -26,9 +26,11 @@ TB.UI = (function () {
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
   let zoom = 1;
-  // Grafika: faqat eng tez uslub qoldi. Sahna PIXEL marta kichik chizilib, keyin qirrali kattalashtiriladi
-  // (o'lchovda eng yuqori FPS). 1 qilinsa to'liq o'lchamdagi chizilgan 2D bo'ladi.
-  const PIXEL = 3;
+  // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (0.5) masshtabida kichik canvasga
+  // tayyor sprite'lar bilan chiziladi va butun songa (1x, 2x, 3x) qirrali kattalashtiriladi.
+  // Shuning uchun zoom faqat 0.5, 1 va 1.5 qiymatlarini oladi: har bir piksel teng kattalikda.
+  const ZOOMS = [0.5, 1, 1.5];
+  const snapZoom = (z) => ZOOMS.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
     const [sx, sy] = TB.Iso.toScreen(x, y);
@@ -228,7 +230,8 @@ TB.UI = (function () {
         const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
         const mx = (ax + bx) / 2, my = (ay + by) / 2;
         const [wx, wy] = toWorld(t.mx, t.my);
-        zoom = TB.U.clamp(t.z0 * Math.hypot(ax - bx, ay - by) / t.d0, 0.45, 1.6);
+        t.raw = TB.U.clamp((t.raw || zoom) * Math.hypot(ax - bx, ay - by) / t.d0, 0.45, 1.6);
+        zoom = snapZoom(t.raw);
         const [sx, sy] = TB.Iso.toScreen(wx, wy);
         cam.x = sx - mx / zoom; cam.y = sy - my / zoom;
         t.mx = mx; t.my = my; t.z0 = zoom; t.d0 = Math.hypot(ax - bx, ay - by) || 1;
@@ -363,7 +366,7 @@ TB.UI = (function () {
       e.preventDefault();
       if (!S) return;
       const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
-      zoom = TB.U.clamp(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.45, 1.6);
+      zoom = ZOOMS[TB.U.clamp(ZOOMS.indexOf(zoom) + (e.deltaY < 0 ? 1 : -1), 0, ZOOMS.length - 1)];
       // Sichqoncha ostidagi nuqta joyida qolsin
       const [sx, sy] = TB.Iso.toScreen(wx, wy);
       cam.x = sx - ui.mouse.x / zoom; cam.y = sy - ui.mouse.y / zoom;
@@ -1042,18 +1045,17 @@ TB.UI = (function () {
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = 'crosshair';
-      if (PIXEL > 1) {
-        const PX = PIXEL;
-        const pw = Math.ceil(canvas.width / PX), ph = Math.ceil(canvas.height / PX);
-        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d', { willReadFrequently: true }); }
+      {
+        const U = Math.round(zoom / TB.R.PSC);
+        const pw = Math.ceil(canvas.width / U), ph = Math.ceil(canvas.height / U);
+        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d'); }
         if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
-        TB.R.draw(pixCtx, S, dcam, ui, realTime, zoom / PX, PX);
-        TB.R.pixelate(pixCtx);
+        TB.R.draw(pixCtx, S, dcam, ui, realTime, TB.R.PSC, U);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.imageSmoothingEnabled = false;
-        g.drawImage(pixCanvas, 0, 0, pw * PX, ph * PX);
+        g.drawImage(pixCanvas, 0, 0, pw * U, ph * U);
         TB.R.drawDragBox(g, ui);
-      } else TB.R.draw(g, S, dcam, ui, realTime, zoom);
+      }
       uiT -= dt;
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;

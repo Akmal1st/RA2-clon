@@ -1,10 +1,10 @@
 import { chromium } from 'playwright';
 const b = await chromium.launch({ args: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] });
-const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
+const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto('file:///home/user/RA2-clon/index.html');
 await p.waitForFunction(() => TB.UI && TB.UI.cam);
-await p.tap('text=Tezkor jang'); await p.fill('#ng-seed', '4242'); await p.tap('text=Boshlash');
+await p.click('text=Tezkor jang'); await p.fill('#ng-seed', '4242'); await p.click('text=Boshlash', { noWaitAfter: true });
 await p.waitForTimeout(1500);
 await p.evaluate(() => { const S = TB.UI.state; for (let i = 0; i < 30 * 60; i++) TB.Game.step(S, TB.TICK); });
 await p.waitForTimeout(1000);

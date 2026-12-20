@@ -53,7 +53,8 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis. `ai.mode`: `'off'` (faqat turgan joyida himoyalanadi), `'defend'` (quradi, hujum qilmaydi), boshqa qiymat yoki yo'q bo'lsa odatiy |
 | `js/campaign.js` | `TB.Campaign`: missiyalar (`MISSIONS`), joylashtirish (`setup`), vazifalarni tekshirish (`check`, har soniyada `game.js` dan), HUD matni, progress (`temirboron.campaign`) |
 | `js/assetsfx.js` | Kenney Smoke Particles atlasi (`TB.FX_ATLAS`), `tools/build-fx.py` yaratadi |
-| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish, HP, tanlash, tuman, effektlar, mini-xarita. `ui.js` sahnani `PIXEL` (3) marta kichik canvasga chizib, qirrali kattalashtiradi (`TB.R.pixelate`) |
+| `js/pixel.js` | `TB.PX`: piksel-art palitrasi (`PAL`), `quantize` (palitraga keltirish, qora kontur, bir xil shaffof soyalar), sprite keshi `cached`, qo'lda chizilgan askarlar `soldier`, piksel chiziq/ellips/belgilar |
+| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish, HP, tanlash, tuman, effektlar, mini-xarita. Binolar, texnika, daraxtlar va ruda bir marta vektor bilan `PSC` (0.5) masshtabida chizilib `TB.PX` keshiga olinadi (`buildingSprite`, `unitSprite`, `treeSprite`, `oreSprite`), har kadrda faqat ko'chiriladi |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
 | `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, sensorli boshqaruv (`setupTouch`, `tapAt`, `#touchbar`), yon panel, menyular, asosiy tsikl, avtomatik saqlash. Telefonda (`body.touch`) chekka bo'ylab kamera siljishi o'chiriladi |
 
@@ -61,7 +62,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 
 - **Koordinatalar:** dunyo piksellarda, x sharqqa, y janubga, z yuqoriga. Bitta katak `TB.TILE = 32`. Izometrik proyeksiya: `TB.Iso.toScreen(x, y, z) = [x - y, (x + y) / 2 - z]`.
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
-- **Grafika:** bitta uslub, `ui.js` dagi `PIXEL` konstantasi (3 = piksel-art, eng tez; 1 = to'liq o'lchamdagi 2D). Grafika sozlamalari va `G` tugmasi yo'q.
+- **Grafika:** faqat piksel-art. `ui.js` dunyoni `TB.R.PSC` masshtabidagi kichik canvasga chizadi va butun songa (1x/2x/3x) qirrali kattalashtiradi, shuning uchun `zoom` faqat 0.5, 1, 1.5 (`ZOOMS`). Yangi rang kerak bo'lsa `TB.PX.PAL` ga qo'shing. Sprite kaliti animatsiya kadri, yo'nalish (16), qurilish darajasi va h.k. ni o'z ichiga oladi; yangi holat qo'shsangiz kalitga ham qo'shing. Grafika sozlamalari va `G` tugmasi yo'q.
 - **Yangi bino yoki birlik qo'shish:**
   1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham).
   2. 2D ko'rinish uchun `render.js` dagi `drawBuilding` / `UNIT_LAYERS` ga qo'shing.

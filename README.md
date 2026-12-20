@@ -45,7 +45,7 @@ Hech qanday build kerak emas:
 - Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
-- **Grafika:** faqat bitta, eng tez uslub qoldi: izometrik 2D, sahna 3 marta kichik o'lchamda chizilib qirrali piksellar bilan kattalashtiriladi (retro piksel-art). O'lchovda barcha 3D uslublardan 20-60 marta tez: telefon ekranida 500 ga yaqin, kompyuterda 170 ga yaqin kadr/soniya (dasturiy renderda). WebGL va 3D kutubxonalar kerak emas, o'yin hajmi ~5 MB dan ~0.8 MB ga tushdi
+- **Piksel-art grafika:** yagona palitra, har bir bino, texnika, daraxt va ruda aniq piksellarda, qora konturli; askarlar piksellab qo'lda chizilgan (yurish kadrlari bilan). Hammasi bir marta chizilib keshga olinadi, shuning uchun juda tez: telefon ekranida ~970, kompyuterda ~380 kadr/soniya (dasturiy renderda, 3D uslublardan 50-100 marta tez). Zoom uch pog'onali (1x, 2x, 3x), piksellar doim teng. O'yin hajmi ~0.8 MB
 - Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
@@ -106,6 +106,7 @@ Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'c
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
 | `js/campaign.js` | Kampaniya missiyalari, vazifalar, progress |
+| `js/pixel.js` | Piksel-art: palitra, sprite keshi, kontur, qo'lda chizilgan askarlar |
 | `js/render.js` | Izometrik canvas grafikasi: yer, binolar, birliklar, HP, tuman, effektlar, mini-xarita |
 | `js/assetsfx.js` | Kenney portlash/tutun sprite atlasi (base64) |
 | `lib/` | Kenney litsenziyasi (CC0) |
