@@ -3,10 +3,10 @@
 TB.Game = (function () {
   const T = TB.TILE;
 
-  function mkPlayer(owner, difficulty, faction) {
+  function mkPlayer(owner, difficulty, faction, colony = null) {
     const D = TB.DIFFICULTY[difficulty];
     return {
-      owner, faction,
+      owner, faction, colony,
       credits: owner === 0 ? 5000 : D.credits,
       power: 0, powerUsed: 0, lowPower: false,
       queues: {
@@ -28,13 +28,13 @@ TB.Game = (function () {
     };
   }
 
-  function baseState(seed, size, difficulty, faction = 0, shape = 'rect') {
+  function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null]) {
     const m = TB.Map.generate(seed, size, shape);
     return {
       seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
-      time: 0, players: [mkPlayer(0, difficulty, faction), mkPlayer(1, difficulty, 1 - faction), mkPlayer(2, difficulty, 2)],
+      time: 0, players: [mkPlayer(0, difficulty, faction, colonies[0]), mkPlayer(1, difficulty, 1 - faction, colonies[1]), mkPlayer(2, difficulty, 2)],
       ai: TB.AI.create(difficulty), strikes: [],
       cache: [{ counts: {} }, { counts: {} }, { counts: {} }], over: false, wellT: 0, visT: 0, winT: 0, lastAlert: -99,
     };
@@ -43,7 +43,11 @@ TB.Game = (function () {
   function newState(opts) {
     const faction = opts.faction || 0;
     TB.setFactions(faction);
-    const S = baseState(opts.seed, opts.size, opts.difficulty, faction);
+    // Koloniya: o'yinchi tanlagani (yoki fraksiyaning birinchisi); AI uchun xarita raqamidan tasodifiy
+    const mine = TB.coloniesOf(faction), theirs = TB.coloniesOf(1 - faction);
+    const col0 = (TB.colony(opts.colony) && TB.colony(opts.colony).faction === faction) ? opts.colony : mine[0].id;
+    const col1 = opts.aiColony && TB.colony(opts.aiColony) ? opts.aiColony : theirs[Math.abs(opts.seed * 7 + 3) % theirs.length].id;
+    const S = baseState(opts.seed, opts.size, opts.difficulty, faction, 'rect', [col0, col1]);
     S.starts.forEach((s, owner) => {
       TB.E.createBuilding(S, owner, 'hq', s.x - 1, s.y - 1, true);
       const dx = owner === 0 ? 1 : -1, dy = owner === 0 ? -1 : 1;
@@ -62,7 +66,8 @@ TB.Game = (function () {
   // Kampaniya missiyasi
   function newMission(m, difficulty) {
     TB.setFactions(m.faction);
-    const S = baseState(m.seed, m.size, difficulty, m.faction);
+    // Kampaniyada koloniya bobga bog'langan: hikoya o'zgarmaydi
+    const S = baseState(m.seed, m.size, difficulty, m.faction, 'rect', [m.colony || TB.coloniesOf(m.faction)[0].id, m.aiColony || TB.coloniesOf(1 - m.faction)[0].id]);
     TB.Campaign.setup(S, m);
     placeHouses(S);
     return S;
@@ -136,7 +141,7 @@ TB.Game = (function () {
     const W = S.W, H = S.H;
     for (const e of S.entities) {
       if (e.dead || e.owner !== 0) continue;
-      const r = TB.E.def(e).sight;
+      const r = TB.E.sightOf(S, e);
       const cx = Math.floor(e.x / T), cy = Math.floor(e.y / T);
       const r2 = r * r;
       for (let y = Math.max(0, cy - r); y <= Math.min(H - 1, cy + r); y++) {

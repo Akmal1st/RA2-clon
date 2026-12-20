@@ -19,6 +19,27 @@ TB.FACTIONS = [
   { id: 1, name: "Qizil Qum Legioni", color: '#d9473b', dark: '#7a1f18', light: '#ffa197', mini: '#ff5a4a',
     desc: "Qo'pol kuch: granatachilar, olovli tanklar va ballistik raketa." },
 ];
+// Koloniyalar: har fraksiyada 3 ta, har biri doimiy bonus beradi (laboratoriya obyektlari keyingi bosqichlarda)
+// Bonus kalitlari: bldHp — binolar mustahkamligi, repair — bino ta'miri tezligi, airCost — Aerodrom va samolyotlar narxi,
+// airSlots — Aerodromdagi o'rinlar, radarCost / radarSight — Radar narxi va ko'rish masofasi (+katak), navalSpeed / navalBuild —
+// kemalar tezligi va qurilish vaqti, harvSpeed / harvHp — ruda yig'uvchilar, ore — rudadan daromad, defHp / defCost — himoya inshootlari,
+// vehSpeed — texnika tezligi
+TB.COLONIES = [
+  { id: 'arctic', faction: 0, name: 'Muzli Shimol', desc: "Barcha binolar +15% mustahkam, ta'mirlash 2 baravar tez",
+    perks: { bldHp: 1.15, repair: 2 } },
+  { id: 'sky', faction: 0, name: 'Osmon porti', desc: "Aerodrom va samolyotlar 20% arzon, Radar 25% arzon va 3 katak uzoqroq ko'radi",
+    perks: { airCost: 0.8, airSlots: 5, radarCost: 0.75, radarSight: 3 } },
+  { id: 'port', faction: 0, name: 'Port bandargohi', desc: "Kemalar 20% tez va 15% tez quriladi, ruda yig'uvchilar 15% tez",
+    perks: { navalSpeed: 1.2, navalBuild: 0.85, harvSpeed: 1.15 } },
+  { id: 'oasis', faction: 1, name: 'Vohalar', desc: "Ruda 15% ko'proq pul beradi",
+    perks: { ore: 1.15 } },
+  { id: 'fort', faction: 1, name: "Tog'li qal'a", desc: "Himoya inshootlari 20% mustahkam va 10% arzon",
+    perks: { defHp: 1.2, defCost: 0.9 } },
+  { id: 'caravan', faction: 1, name: "Cho'l karvoni", desc: "Texnika 10% tez, ruda yig'uvchilar 25% mustahkam",
+    perks: { vehSpeed: 1.1, harvHp: 1.25 } },
+];
+TB.colony = function (id) { return TB.COLONIES.find((c) => c.id === id) || null; };
+TB.coloniesOf = function (faction) { return TB.COLONIES.filter((c) => c.faction === faction); };
 TB.NEUTRAL = { id: 2, name: 'Neytral', color: '#a08f74', dark: '#5e5342', light: '#d8c8a8', mini: '#c8c0b0' };
 TB.TEAMS = [TB.FACTIONS[0], TB.FACTIONS[1], TB.NEUTRAL];
 TB.setFactions = function (playerFaction) {
