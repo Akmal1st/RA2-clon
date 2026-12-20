@@ -15,6 +15,9 @@ TB.UI = (function () {
   let settings = TB.Storage.settings();
   let pixCanvas = null, pixCtx = null;
   let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
+  // Piksel kursorlar (hujum nishoni va tanlash qo'li)
+  const CUR_ATK = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAAAsklEQVR4nN2WMQ7DIAxFP1WGKL1OxxygY46aMQfI2Ou0yuZOX6q+5JigCNS8FQw8WxgSAoa+t2gOAHy2Le2N33IWOQP3FDR5Px9ZC92XFwDfrJ2RmqR53c09sWk0wDerb5RrwpNH42pWzagrrYkH43/MDKhpdDSg1LidEXNL1IA11XuicUo7o6gGXi/TODWsZnR4I5tGi+pxykaldMw5b3DUyyKa97oLv0fKdf4Myt/9677rnG+sSx5jpwAAAABJRU5ErkJggg==) 13 13, crosshair';
+  const CUR_SEL = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAuUlEQVR4nM3Wuw3CMBSF4T8olROJMhI7sETESIzBTBmBhikokSCtqY4CpsgDX9uncmQrvp8fknGt8651HqPsrH78M4GVxFxQq/G6DwA0Xe8BxudYxZggnUCJLUkveNzOQDxJeoESS5JPoPwryS9QtkrKEShrJeUJlKWScgT74wWApuuDnvD7O/kEh9MVmNZYa64Uc5MrvSQ+TgMwVRj2SyJhOTc5rDxW0u3BXOVb98JesHTg3Ls1m+ANqXB5skHt+0MAAAAASUVORK5CYII=) 0 0, pointer';
   const keys = {};
   const buttons = {};
   const TABS = {
@@ -478,7 +481,7 @@ TB.UI = (function () {
         return;
       }
       if (k === 's') { for (const u of ownUnitsSelected()) E.orderStop(S, u); }
-      else if (k === 'a') { if (ownUnitsSelected().length) { ui.attackMove = true; canvas.style.cursor = 'crosshair'; } }
+      else if (k === 'a') { if (ownUnitsSelected().length) { ui.attackMove = true; canvas.style.cursor = CUR_ATK; } }
       else if (k === 'd') deploySelected();
       else if (k === 'h') {
         const hq = S.entities.find((x) => x.owner === 0 && x.kind === 'hq');
@@ -651,7 +654,7 @@ TB.UI = (function () {
     else if (act === 'deploy') deploySelected();
     else if (act === 'evac') { for (const e of sel) if (e.garrison && e.owner === 0) E.evacuate(S, e); }
     else if (act === 'stop') { for (const u of ownUnitsSelected()) E.orderStop(S, u); }
-    else if (act === 'amove') { ui.attackMove = true; canvas.style.cursor = 'crosshair'; }
+    else if (act === 'amove') { ui.attackMove = true; canvas.style.cursor = CUR_ATK; }
     refreshSelInfo();
   }
 
@@ -1047,12 +1050,12 @@ TB.UI = (function () {
       ui.hoverId = h ? h.id : 0;
       if (!ui.placing && !ui.attackMove && !ui.superTarget) {
         const own = ownUnitsSelected().length > 0;
-        canvas.style.cursor = h && h.owner !== 0 && own ? 'crosshair' : h ? 'pointer' : '';
+        canvas.style.cursor = h && h.owner !== 0 && own ? CUR_ATK : h ? CUR_SEL : '';
       }
       // Kamera titrashi (superqurol portlashi)
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
-      if (ui.superTarget) canvas.style.cursor = 'crosshair';
+      if (ui.superTarget) canvas.style.cursor = CUR_ATK;
       {
         const U = Math.round(zoom / TB.R.PSC);
         const pw = Math.ceil(canvas.width / U), ph = Math.ceil(canvas.height / U);

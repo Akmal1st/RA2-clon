@@ -823,8 +823,9 @@ TB.R = (function () {
     full.imageSmoothingEnabled = false;
     full.drawImage(small, 0, 0, 64, 48);
     if (TB.UNITS[kind] && TB.UNITS[kind].infantry) {
-      const sp = TB.PX.soldier(kind, tm, 1, false);
-      full.drawImage(sp.c, 32 - sp.ox * 3, 46 - sp.oy * 3, sp.c.width * 3, sp.c.height * 3);
+      // voksel askar ikonkada 2 baravar kattaroq, ozgina burilgan holda
+      const sp = TB.VX.render(TB.VXM.inf(kind, 4), Math.PI * 0.85, teamOf(owner), 1, { scale: 2.1, noShadow: true });
+      full.drawImage(sp.c, 32 - sp.ox, 45 - sp.oy);
     }
     return c;
   }
