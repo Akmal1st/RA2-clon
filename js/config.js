@@ -57,7 +57,7 @@ TB.BUILDINGS = {
   },
   factory: {
     name: 'Texnika zavodi', desc: "Tank va mashinalarni ishlab chiqaradi.",
-    w: 3, h: 3, hp: 1100, cost: 1800, power: -40, armor: 'building', sight: 5, req: ['refinery'],
+    w: 3, h: 3, hp: 1100, cost: 1800, power: -40, armor: 'building', sight: 5, req: ['refinery', 'barracks'],
     produces: 'vehicle',
   },
   radar: {
@@ -66,12 +66,12 @@ TB.BUILDINGS = {
   },
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa. Vertolyotlarga ham otadi.",
-    w: 1, h: 1, hp: 450, cost: 500, power: -10, armor: 'building', sight: 6, req: ['barracks'],
+    w: 1, h: 1, hp: 450, cost: 500, power: -10, defense: true, armor: 'building', sight: 6, req: ['barracks'],
     weapon: { dmg: 16, range: 5.5, rate: 0.35, warhead: 'bullet', proj: 'bullet', canAir: true }, turret: true,
   },
   cannon: {
     name: "To'p minorasi", desc: "Texnikaga qarshi kuchli mudofaa.",
-    w: 1, h: 1, hp: 650, cost: 900, power: -25, armor: 'building', sight: 7, req: ['factory'],
+    w: 1, h: 1, hp: 650, cost: 900, power: -25, defense: true, armor: 'building', sight: 7, req: ['factory'],
     weapon: { dmg: 55, range: 6.5, rate: 1.7, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
   },
   tech: {
@@ -88,12 +88,12 @@ TB.BUILDINGS = {
   },
   orbital: {
     name: 'Orbital zarba stansiyasi', desc: "Superqurol: har 5 daqiqada xaritaning istalgan nuqtasiga lazer zarbasi.",
-    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 0,
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 0,
     superweapon: { name: 'Orbital zarba', charge: 300, dmg: 950, radius: 3.2, delay: 2.2 },
   },
   missile: {
     name: 'Raketa shaxtasi', desc: "Superqurol: har 5 daqiqada ulkan ballistik raketa.",
-    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 1,
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 1,
     superweapon: { name: 'Ballistik raketa', charge: 300, dmg: 1100, radius: 3.6, delay: 3.5 },
   },
   house: {
@@ -101,7 +101,9 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 900, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, garrison: 5,
   },
 };
-TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'cannon', 'airfield', 'shipyard', 'tech', 'orbital', 'missile'];
+// Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
+TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'shipyard', 'radar', 'airfield', 'tech'];
+TB.DEFENSE_ORDER = ['turret', 'cannon', 'orbital', 'missile'];
 
 TB.UNITS = {
   rifle: {
@@ -187,8 +189,10 @@ TB.UNITS = {
   },
 };
 
-TB.PRODUCER = { building: 'hq', infantry: 'barracks', vehicle: 'factory', air: 'airfield', naval: 'shipyard' };
-TB.CATS = ['building', 'infantry', 'vehicle', 'air', 'naval'];
+TB.PRODUCER = { building: 'hq', defense: 'hq', infantry: 'barracks', vehicle: 'factory', air: 'airfield', naval: 'shipyard' };
+TB.CATS = ['building', 'defense', 'infantry', 'vehicle', 'air', 'naval'];
+// Bino turkumlari: har biri o'z navbatiga ega, binolar va mudofaa parallel quriladi
+TB.STRUCT_CATS = ['building', 'defense'];
 // Veteranlik: 3 va 7 ta yo'q qilishda daraja oshadi
 TB.rank = (kills) => (kills >= 7 ? 2 : kills >= 3 ? 1 : 0);
 

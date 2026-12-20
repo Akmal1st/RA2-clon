@@ -119,31 +119,37 @@ TB.AI = (function () {
     if (!base) return;
     const hq = myHQ(S);
 
-    // 1. Qurilish
-    const bq = p.queues.building;
-    if (bq.ready) {
-      const kind = bq.list[0];
-      const isDef = kind === 'turret' || kind === 'cannon';
-      const center = isDef ? {
-        x: base.x + (playerBase.x - base.x) * 0.18, y: base.y + (playerBase.y - base.y) * 0.18,
-      } : base;
-      const spot = findSpot(S, kind, center, isDef ? playerBase : null);
-      if (spot) E().place(S, 1, spot[0], spot[1]);
-      else { E().cancel(S, 1, kind); ai.skip = ai.skip || {}; ai.skip[kind] = S.time + 240; }
-    } else if (!bq.list.length && hq) {
-      let next = null;
-      if (p.powerUsed + 40 > p.power && (counts.power || 0) < 10) next = 'power';
-      else {
-        const sup = p.faction === 0 ? 'orbital' : 'missile';
-        for (let [k, n] of PLAN) {
-          if (k === 'SUPER') k = sup;
-          if (ai.skip[k] && S.time < ai.skip[k]) continue;
-          if (k === 'shipyard' && !ai.water) continue;
-          if ((counts[k] || 0) < n && E().available(S, 1, k).ok) { next = k; break; }
+    // 1. Qurilish: binolar va mudofaa alohida navbatda, parallel quriladi
+    const sup = p.faction === 0 ? 'orbital' : 'missile';
+    for (const cat of TB.STRUCT_CATS) {
+      const bq = p.queues[cat];
+      if (bq.ready) {
+        const kind = bq.list[0];
+        const isDef = cat === 'defense' && !TB.BUILDINGS[kind].superweapon;
+        const center = isDef ? {
+          x: base.x + (playerBase.x - base.x) * 0.18, y: base.y + (playerBase.y - base.y) * 0.18,
+        } : base;
+        const spot = findSpot(S, kind, center, isDef ? playerBase : null);
+        if (spot) E().place(S, 1, spot[0], spot[1], cat);
+        else { E().cancel(S, 1, kind); ai.skip = ai.skip || {}; ai.skip[kind] = S.time + 240; }
+      } else if (!bq.list.length && hq) {
+        let next = null;
+        if (cat === 'building' && p.powerUsed + 40 > p.power && (counts.power || 0) < 10) next = 'power';
+        else {
+          for (let [k, n] of PLAN) {
+            if (k === 'SUPER') k = sup;
+            if (E().catOf(k) !== cat) continue;
+            if (ai.skip[k] && S.time < ai.skip[k]) continue;
+            if (k === 'shipyard' && !ai.water) continue;
+            if ((counts[k] || 0) < n && E().available(S, 1, k).ok) { next = k; break; }
+          }
+          if (!next && p.credits > 2500) {
+            if (cat === 'defense' && (counts.turret || 0) + (counts.cannon || 0) < 12) next = Math.random() < 0.5 ? 'turret' : 'cannon';
+            else if (cat === 'building' && (counts.power || 0) < 10) next = 'power';
+          }
         }
-        if (!next && p.credits > 2500) next = ['turret', 'cannon', 'power'][Math.floor(Math.random() * 3)];
+        if (next && E().available(S, 1, next).ok) E().enqueue(S, 1, next);
       }
-      if (next && E().available(S, 1, next).ok) E().enqueue(S, 1, next);
     }
 
     // 2. Yig'uvchilar
@@ -161,7 +167,7 @@ TB.AI = (function () {
     // 3. Qo'shin
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     // Qurilish navbatda bo'lsa, pulni binolar uchun saqlash
-    const reserve = bq.list.length && !bq.ready ? 1200 : 0;
+    const reserve = TB.STRUCT_CATS.some((c) => p.queues[c].list.length && !p.queues[c].ready) ? 1200 : 0;
     if (counts.barracks && iq.list.length < 2 && p.credits > 300 + reserve) {
       const inf = ['rifle', 'rifle', 'rocket'];
       if (p.faction === 1) inf.push('grenad', 'grenad');

@@ -754,13 +754,14 @@ TB.E = (function () {
     return c;
   };
 
-  E.catOf = (kind) => (TB.BUILDINGS[kind] ? 'building' : TB.UNITS[kind].cat);
+  E.catOf = (kind) => (TB.BUILDINGS[kind] ? (TB.BUILDINGS[kind].defense ? 'defense' : 'building') : TB.UNITS[kind].cat);
+  E.isStruct = (cat) => cat === 'building' || cat === 'defense';
 
   E.available = function (S, owner, kind) {
     const counts = S.cache[owner].counts;
     const cat = E.catOf(kind);
     const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
-    if (cat === 'building' && def.buildable === false) return { ok: false, reason: '' };
+    if (E.isStruct(cat) && def.buildable === false) return { ok: false, reason: '' };
     if (def.faction !== undefined && def.faction !== S.players[owner].faction) return { ok: false, reason: 'Boshqa fraksiyaniki' };
     if (def.superweapon && counts[kind]) return { ok: false, reason: 'Faqat bitta superqurol' };
     const prod = TB.PRODUCER[cat];
@@ -787,7 +788,7 @@ TB.E = (function () {
     if (!E.available(S, owner, kind).ok) return false;
     let added = 0;
     for (let k = 0; k < count; k++) {
-      if (cat === 'building') { if (q.list.length) break; }
+      if (E.isStruct(cat)) { if (q.list.length) break; }
       else if (q.list.length >= 10) break;
       q.list.push(kind); added++;
     }
@@ -800,7 +801,7 @@ TB.E = (function () {
     const idx = q.list.lastIndexOf(kind);
     if (idx < 0) return false;
     if (idx === 0) {
-      if (q.list.filter((k) => k === kind).length > 1 && cat !== 'building') {
+      if (q.list.filter((k) => k === kind).length > 1 && !E.isStruct(cat)) {
         q.list.splice(q.list.lastIndexOf(kind), 1);
         return true;
       }
@@ -820,7 +821,7 @@ TB.E = (function () {
       // Navbat boshidagi birlikning talab binosi yo'qolgan bo'lsa (masalan Tadqiqot markazi portlatilgan),
       // butun navbat to'xtab qolmasligi uchun boshlanmagan bo'lsa keyingi mavjudini oldinga o'tkazamiz
       if (!E.available(S, owner, q.list[0]).ok) {
-        if (cat === 'building' || q.progress > 0) continue;
+        if (E.isStruct(cat) || q.progress > 0) continue;
         const i = q.list.findIndex((k) => E.available(S, owner, k).ok);
         if (i < 0) continue;
         q.list.unshift(q.list.splice(i, 1)[0]);
@@ -832,7 +833,7 @@ TB.E = (function () {
       if (spend <= 0) continue;
       p.credits -= spend; q.progress += spend;
       if (q.progress >= def.cost - 0.01) {
-        if (cat === 'building') {
+        if (E.isStruct(cat)) {
           q.ready = true;
           if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilishga tayyor' });
         } else {
@@ -891,9 +892,12 @@ TB.E = (function () {
     return false;
   };
 
-  E.place = function (S, owner, tx, ty) {
-    const q = S.players[owner].queues.building;
-    if (!q.ready || !q.list.length) return null;
+  // cat: 'building' yoki 'defense'; berilmasa tayyor turgan birinchi navbat olinadi
+  E.place = function (S, owner, tx, ty, cat) {
+    const qs = S.players[owner].queues;
+    if (!cat) cat = TB.STRUCT_CATS.find((c) => qs[c] && qs[c].ready) || 'building';
+    const q = qs[cat];
+    if (!q || !q.ready || !q.list.length) return null;
     const kind = q.list[0];
     if (!E.canPlace(S, owner, kind, tx, ty)) return null;
     const b = E.createBuilding(S, owner, kind, tx, ty, false);

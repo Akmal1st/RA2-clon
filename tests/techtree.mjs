@@ -38,7 +38,7 @@ const st = await p.evaluate(() => {
 });
 if (st.bad.length) fail(st.bad.join('; '));
 const D = st.depth;
-for (const [a, bb] of [['power', 'refinery'], ['refinery', 'factory'], ['factory', 'radar'], ['radar', 'tech'], ['tech', 'orbital'], ['tech', 'missile'], ['radar', 'arty'], ['tech', 'htank']]) {
+for (const [a, bb] of [['power', 'refinery'], ['refinery', 'factory'], ['barracks', 'factory'], ['factory', 'radar'], ['radar', 'tech'], ['tech', 'orbital'], ['tech', 'missile'], ['radar', 'arty'], ['tech', 'htank']]) {
   if (!(D[a] < D[bb])) fail(`${a} (${D[a]}) ${bb} (${D[bb]}) dan oldin ochilishi kerak`);
 }
 
@@ -73,6 +73,36 @@ const r = await p.evaluate(() => {
   out.htankWaiting = S.players[0].queues.vehicle.list.includes('htank');
   return out;
 });
+// 3. Menyu: har bir tab ichida tugmalar texnologiya bosqichi bo'yicha (kamaymaydigan tartibda)
+const order = await p.evaluate(() => [...document.querySelectorAll('.bbtn')].map((e) => [e.dataset.tab, e.dataset.kind]));
+const last = {};
+for (const [tab, kind] of order) {
+  if (last[tab] && D[kind] < D[last[tab]]) fail(`${tab} tabida ${kind} (${D[kind]}) ${last[tab]} (${D[last[tab]]}) dan keyin turibdi`);
+  last[tab] = kind;
+}
+const tabsOf = (k) => [...new Set(order.filter(([, kk]) => kk === k).map(([t]) => t))].join();
+if (tabsOf('turret') !== 'defense' || tabsOf('cannon') !== 'defense') fail('Minoralar Mudofaa tabida emas');
+if (tabsOf('power') !== 'building') fail('Elektr stansiyasi Binolar tabida emas');
+
+// 4. Binolar va mudofaa parallel quriladi
+const par = await p.evaluate(() => {
+  const S = TB.UI.state, E = TB.E, P = S.players[0];
+  const step = (n) => { for (let i = 0; i < n; i++) TB.Game.step(S, TB.TICK); };
+  for (const c of ['building', 'defense']) { P.queues[c].list = []; P.queues[c].progress = 0; P.queues[c].ready = false; }
+  const a = E.enqueue(S, 0, 'power'), b2 = E.enqueue(S, 0, 'turret');
+  step(30);
+  const out = { a, b2, bp: P.queues.building.progress > 0, dp: P.queues.defense.progress > 0 };
+  for (let i = 0; i < 6000 && !(P.queues.building.ready && P.queues.defense.ready); i++) TB.Game.step(S, TB.TICK);
+  const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+  const put = (cat) => { for (let rr = 2; rr < 20; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === rr) { const bb = E.place(S, 0, hq.tx + dx, hq.ty + dy, cat); if (bb) return bb.kind; } return null; };
+  out.placedDef = put('defense'); out.placedBld = put('building');
+  return out;
+});
+if (!par.a || !par.b2) fail('Elektr stansiyasi va minora bir vaqtda navbatga qo\'shilmadi');
+if (!par.bp || !par.dp) fail('Binolar va mudofaa parallel qurilmadi: ' + JSON.stringify(par));
+if (par.placedDef !== 'turret' || par.placedBld !== 'power') fail('Joylashtirish noto\'g\'ri navbatdan oldi: ' + JSON.stringify(par));
+
 if (r.radarEarly) fail("Radar Texnika zavodisiz ochilib qoldi");
 if (r.errs.length) fail(r.errs.join('; '));
 if (!r.queued) fail("Og'ir va Yengil tank navbatga qo'shilmadi");

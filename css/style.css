@@ -231,3 +231,7 @@ body.touch .bbtn { -webkit-touch-callout: none; }
 }
 /* Uzun oynalarda (Qo'llanma, Statistika) pastki tugmalar doim ko'rinib turadi */
 .panel > .menu.row:last-child { position: sticky; bottom: -24px; margin: 16px -30px -24px; padding: 10px 30px 12px; background: #141b13; border-top: 1px solid #2c3628; }
+/* 5 ta tab (Binolar, Mudofaa, Piyoda, Texnika, Havo/suv) yon panelga bir qatorda sig'ishi uchun */
+#tabs { gap: 2px; }
+#tabs button { font-size: 9px; letter-spacing: -0.3px; padding: 5px 0; border-width: 1px; }
+@media (max-width: 760px) and (orientation: portrait) { #tabs button { font-size: 10px; letter-spacing: -0.3px; padding: 8px 0; } }
