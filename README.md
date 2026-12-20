@@ -4,11 +4,17 @@ Brauzerda o'ynaladigan original real vaqt strategiya (RTS) o'yini. Klassik "baza
 
 ## Ishga tushirish
 
-Hech qanday o'rnatish yoki build kerak emas:
+Hech qanday build kerak emas:
 
-- `index.html` faylini brauzerda oching (ikki marta bosish kifoya), yoki
-- lokal server: `python3 -m http.server` va `http://localhost:8000` ni oching, yoki
-- GitHub Pages: repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
+- **Eng oddiy yo'l:** `index.html` faylini brauzerda oching (ikki marta bosish kifoya).
+- **Lokal server:** Windows'da `start.bat`, Linux/macOS'da `./start.sh` ni ishga tushiring, yoki `npm start` buyrug'ini bering. Brauzer `http://localhost:8080/` manzilida ochiladi. Node.js bo'lmasa skript Python'ning `http.server` idan foydalanadi.
+- **GitHub Pages:** repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
+
+### Ishlab chiquvchilar uchun
+
+- `npm install && npx playwright install chromium && npm test` buyrug'i tutun sinovini ishga tushiradi: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, saqlash/yuklash va 3D renderer tekshiriladi.
+- `npm run fetch-assets`, `npm run build-models` va `npm run build-fx` Kenney assetlarini qayta yig'adi.
+- AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
 
 ## O'yin
 
@@ -30,9 +36,11 @@ Hech qanday o'rnatish yoki build kerak emas:
 - Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
-- Izometrik **3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
+- **Realistik 3D uslub** (standart): metall bo'yoqli (clearcoat) PBR materiallar, osmondan atrof-muhit aksi, ACES ton xaritalash, o't/qum detal teksturasi, ho'l qum, to'lqinli suv (normal xarita, quyosh aksi) va qirg'oq ko'piklari
+- **Qo'lda chizilgan (eskiz) uslub**: o'zimizning protsedural harbiy modellarimiz (sovutish minoralari, radar, angarlar, gusenitsali tanklar, vertolyot, kemalar, askarlar), qora siyoh konturlar, qalam shtrixlari, qog'oz teksturasi va panel detallari
+- Izometrik **Kenney 3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
 - Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
-- Uch grafika uslubi: **3D modellar** (standart), **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
+- Besh grafika uslubi: **Realistik 3D** (standart), **Qo'lda chizilgan**, **Kenney 3D**, **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
@@ -52,7 +60,7 @@ Hech qanday o'rnatish yoki build kerak emas:
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
 | Sichqoncha g'ildiragi | Zoom |
-| G | Grafika: 3D / chizilgan 2D / pikselli |
+| G | Grafika: realistik 3D / qo'lda chizilgan / Kenney 3D / chizilgan 2D / pikselli |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E | Binolar / Piyoda / Texnika bo'limi |
 | Delete | Binoni sotish |
@@ -77,7 +85,8 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
 | `js/render.js` | Izometrik canvas grafikasi (2D uslublar, 3D ustidagi HP, tuman, effektlar) |
-| `js/render3d.js` | 3D renderer: Kenney modellari, yer, suv, soyalar |
+| `js/render3d.js` | 3D renderer: yer, suv, soyalar, Kenney modellari, eskiz post-effekti |
+| `js/models-mil.js` | O'zimizning protsedural harbiy modellar (eskiz uslubi uchun) |
 | `js/assets3d.js` | Kenney GLB modellari (base64, internetsiz ishlashi uchun) |
 | `js/assetsfx.js` | Kenney portlash/tutun sprite atlasi (base64) |
 | `lib/` | three.js r147 va GLTFLoader (MIT), Kenney litsenziyasi (CC0) |

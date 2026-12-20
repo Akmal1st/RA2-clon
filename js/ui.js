@@ -26,8 +26,9 @@ TB.UI = (function () {
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
   let zoom = 1;
-  const GFX_NEXT = { '3d': 'real', real: 'pixel', pixel: '3d' };
-  const GFX_NAME = { '3d': '3D modellar', real: 'chizilgan 2D', pixel: 'pikselli' };
+  const GFX_NEXT = { realistic: 'sketch', sketch: '3d', '3d': 'real', real: 'pixel', pixel: 'realistic' };
+  const GFX_NAME = { realistic: 'realistik 3D', sketch: "qo'lda chizilgan", '3d': 'Kenney 3D', real: 'chizilgan 2D', pixel: 'pikselli' };
+  const GFX_3D = { realistic: 'realistic', sketch: 'sketch', '3d': 'kenney' };
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
     const [sx, sy] = TB.Iso.toScreen(x, y);
@@ -598,10 +599,13 @@ TB.UI = (function () {
     const o = overlay(`<h2>Sozlamalar</h2>
       <div class="form">
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
+        <label>Yorqinlik (3D)</label><input type="range" id="set-bright" min="0.4" max="1.6" step="0.05" value="${settings.bright || 1}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
         <label>Grafika uslubi</label>
         <div class="radios">
+          <label><input type="radio" name="gfx" value="realistic" ${settings.gfx === 'realistic' ? 'checked' : ''}> Realistik 3D</label>
+          <label><input type="radio" name="gfx" value="sketch" ${settings.gfx === 'sketch' ? 'checked' : ''}> Qo'lda chizilgan (eskiz)</label>
           <label><input type="radio" name="gfx" value="3d" ${settings.gfx === '3d' ? 'checked' : ''}> 3D modellar (Kenney)</label>
           <label><input type="radio" name="gfx" value="real" ${settings.gfx === 'real' ? 'checked' : ''}> Chizilgan 2D</label>
           <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
@@ -609,6 +613,7 @@ TB.UI = (function () {
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
+    o.querySelector('#set-bright').oninput = (e) => { settings.bright = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelectorAll('input[name=gfx]').forEach((r) => { r.onchange = () => { settings.gfx = r.value; TB.Storage.saveSettings(settings); }; });
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
@@ -628,7 +633,7 @@ TB.UI = (function () {
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
-          <tr><td>G</td><td>Grafika: 3D / chizilgan 2D / pikselli</td></tr>
+          <tr><td>G</td><td>Grafika: realistik 3D / qo'lda chizilgan / Kenney 3D / chizilgan 2D / pikselli</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
@@ -808,10 +813,10 @@ TB.UI = (function () {
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = 'crosshair';
-      const use3d = settings.gfx === '3d' && TB.R3.ready;
+      const use3d = !!GFX_3D[settings.gfx] && TB.R3.ready;
       if (!use3d) TB.R3.hide();
       if (use3d) {
-        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height);
+        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height, GFX_3D[settings.gfx], settings.bright || 1);
         TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
       } else if (settings.gfx === 'pixel') {
         // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
