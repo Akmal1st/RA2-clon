@@ -187,6 +187,65 @@ TB.VXM = (function () {
       m.box(9.5, 10.5, -0.6, 0.6, 1.4, 2.6, M.fire);
       return m;
     },
+    // Kriyo tank: oq-ko'k korpus, muz kristalli emitter, sovutish quvurlari
+    cryo(f) {
+      const m = VX.model(30, 20, 10);
+      tracks(m, -13, 13, 5, 9, 5, f);
+      m.slope(-12, 12, -7, 7, 3, 7, 7, M.team);
+      m.slope(6, 14, -7, 7, 3, 7, 3.5, M.team);
+      m.sbox(-12, 13, 5, 9.6, 4.6, 5.4, M.white);
+      m.cylX(-12, 0, 4, 8, 1.4, M.white); m.cylX(-12, 0, -4, 8, 1.4, M.white);
+      m.box(-13, -10, -5, 5, 3, 6.5, M.dark);
+      return { hull: m, turret: this.cryoT(), pivot: [0, 0, 7] };
+    },
+    cryoT() {
+      const m = VX.model(26, 12, 8);
+      m.fill(-5, 5, -5, 5, 0, 4, M.team, (x, y) => x * x + y * y <= 25);
+      m.cylX(3, 10, 0, 2.4, 1.1, M.steel);
+      m.fill(9, 13, -2.4, 2.4, 0, 5, M.lightB, (x, y, z) => Math.abs(x - 11) + Math.abs(y) + Math.abs(z - 2.4) <= 2.6);
+      m.box(-4, -1, -1, 1, 4, 5.5, M.white);
+      return m;
+    },
+    // Raketa yuk mashinasi: g'ildirakli kabina va orqada aylanuvchi raketa bloki
+    rtruck(f) {
+      const m = VX.model(32, 18, 10);
+      m.box(-13, 13, -5.5, 5.5, 2.5, 4.5, M.dark);
+      m.slope(6, 13, -5.5, 5.5, 4.5, 9, 7, M.team);
+      m.paint(11.5, 12.5, -4.5, 4.5, 6, 8, M.glass);
+      m.box(-13, 6, -5.5, 5.5, 4.5, 5.5, M.team);
+      for (const x of [-9, -3, 9]) { wheel(m, x, 5.6, 2.6, 2); wheel(m, x, -5.6, 2.6, 2); }
+      m.sbox(-12, 5, 5.2, 5.8, 5, 5.6, M.teamB);
+      return { hull: m, turret: this.rtruckT(), pivot: [-4, 0, 5.5] };
+    },
+    rtruckT() {
+      const m = VX.model(20, 12, 9);
+      m.box(-4, 3, -3, 3, 0, 1.5, M.steel);
+      m.slope(-6, 7, -4.5, 4.5, 1.5, 4, 7.5, M.olive);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) m.box(6.4, 7.2, -3.6 + i * 2.2, -2.4 + i * 2.2, 3 + j * 2.4, 4.6 + j * 2.4, M.dark);
+      return m;
+    },
+    // Amfibiya tanki: qayiqsimon germetik korpus, yon tomonda gusenitsalar, orqada eshkak-vintlar
+    amphib(f) {
+      const m = VX.model(32, 20, 10);
+      tracks(m, -11, 11, 5.5, 9, 4, f);
+      m.prism([[15, 0], [9, 6.5], [-12, 6.5], [-14, 4], [-14, -4], [-12, -6.5], [9, -6.5]], 2.5, 6.5, M.team);
+      m.prism([[14, 0], [9, 5.5], [-11, 5.5], [-13, 3.5], [-13, -3.5], [-11, -5.5], [9, -5.5]], 6.5, 7.2, M.olive);
+      m.sbox(-15, -13, 2, 4, 2, 4.5, M.dark);
+      m.prism([[15, 0], [9, 6.5], [-12, 6.5], [-14, 4], [-14, -4], [-12, -6.5], [9, -6.5]], 2.5, 3.4, M.teamB);
+      return { hull: m, turret: this.scoutT(), pivot: [0, 0, 7] };
+    },
+    // Dron to'dasi: uchta kichik to'rt parrakli dron
+    drone() {
+      const m = VX.model(28, 28, 5);
+      for (const [cx, cy] of [[6, 0], [-5, 7], [-5, -7]]) {
+        m.box(cx - 2, cx + 2, cy - 2, cy + 2, 1.5, 3.2, M.team);
+        m.rod(cx - 3.5, cy - 3.5, 2.6, cx + 3.5, cy + 3.5, 2.6, 0.5, M.dark);
+        m.rod(cx - 3.5, cy + 3.5, 2.6, cx + 3.5, cy - 3.5, 2.6, 0.5, M.dark);
+        for (const [dx, dy] of [[-3.5, -3.5], [3.5, 3.5], [-3.5, 3.5], [3.5, -3.5]]) m.cylZ(cx + dx, cy + dy, 1.5, 3, 3.6, M.steel);
+        m.box(cx + 1.6, cx + 2.4, cy - 0.5, cy + 0.5, 1, 1.8, M.lightG);
+      }
+      return { hull: m, turret: null };
+    },
     // Ruda yig'uvchi: katta zirhli kombayn, ochiq bunker (yuk darajasi bilan oltin ko'rinadi)
     harvester(f, cargo) {
       const m = VX.model(34, 24, 13);
@@ -365,10 +424,10 @@ TB.VXM = (function () {
     // tana (jamoa rangida), kamar, yelkalar
     m.fill(-1.5, 1.5, -2.4, 2.4, 6, 12, M.teamB, (x, y, z) => Math.abs(y) <= 1.9 + (z - 6) * 0.08);
     m.box(-1.6, 1.6, -2.1, 2.1, 6, 7, M.dark);
-    const helm = kind === 'engineer' ? M.lightY : kind === 'sniper' || kind === 'shadow' ? M.dark : kind === 'guard' ? M.steel : M.olive;
+    const helm = kind === 'engineer' ? M.lightY : kind === 'sniper' || kind === 'shadow' ? M.dark : kind === 'guard' ? M.steel : kind === 'medic' ? M.white : M.olive;
     m.sphere(0.3, 0, 13.6, 2, M.skin);
     m.fill(-2, 2.6, -2.4, 2.4, 13.6, 16.2, helm, (x, y, z) => (x - 0.2) ** 2 + y * y + (z - 13.6) ** 2 <= 5.6);
-    if (!(kind === 'grenad' || kind === 'engineer' || kind === 'rocket')) { /* qo'llar quroldan chiziladi */ }
+    if (!(kind === 'grenad' || kind === 'engineer' || kind === 'rocket' || kind === 'medic')) { /* qo'llar quroldan chiziladi */ }
     else { m.rod(0, 2.6, 11.5, walk * 1.5, 2.8, 7.5, 0.7, M.team); m.rod(0, -2.6, 11.5, -walk * 1.5, -2.8, 7.5, 0.7, M.team); }
     if (kind === 'sniper') m.box(-2, -0.6, -1.6, 1.6, 10, 15, M.olive);  // kapyushon
     if (kind === 'shadow') {
@@ -401,6 +460,12 @@ TB.VXM = (function () {
       if (aim) { m.rod(0, 2.2, 11, -1.5, 2.6, 15, 0.6, M.team); m.sphere(-1.6, 2.6, 15.6, 0.9, M.olive); }
       else { m.rod(0, 2.3, 10.5, 1, 2.6, 6.5, 0.55, M.team); m.sphere(1.2, 2.8, 6.4, 0.8, M.olive); }
       m.rod(0, -2.3, 10.5, 1.5, -2.2, 8, 0.55, M.team);
+    } else if (kind === 'medic') {
+      // tibbiy sumka, yengda qizil xoch, oq dubulg'ada xoch
+      m.box(-2.6, -1.3, -1.5, 1.5, 7, 11, M.white);
+      m.box(-2.8, -2.4, -0.4, 0.4, 8, 10, M.lightR); m.box(-2.8, -2.4, -1, 1, 8.7, 9.3, M.lightR);
+      m.box(-0.5, 0.5, 2.3, 2.9, 10, 11.4, M.lightR);
+      m.box(1.6, 2.4, -0.3, 0.3, 15, 16.4, M.lightR);
     } else if (kind === 'guard') {
       // minigun: aylanuvchi stvollar to'plami, qo'llar ostida
       const zz = 8.6;

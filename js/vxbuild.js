@@ -235,6 +235,26 @@ TB.VXB = (function () {
       m.box(-10, -7, -4, 4, 1, 6, M.dark);
       return m;
     },
+    // Gaubitsa bunkeri: qum qoplari bilan o'ralgan beton chuqurlik, ichida uzun stvolli to'p
+    howitzer() {
+      const m = VX.model(64, 64, 16);
+      base(m, 30, 30, 3);
+      m.fill(-22, 22, -22, 22, 3, 10, M.concrete, (x, y) => Math.max(Math.abs(x), Math.abs(y)) >= 14);
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; m.sphere(Math.cos(a) * 24, Math.sin(a) * 24, 4, 3.2, M.khaki, 3); }
+      m.box(-13, 13, -13, 13, 3, 4, M.dark);
+      for (const [x, y] of [[-18, -18], [18, -18], [-18, 18]]) m.box(x - 3, x + 3, y - 2, y + 2, 10, 13, M.olive);   // snaryad qutilari
+      return { body: m, h: 30, turret: 'howitzerT', pivot: [0, 0, 6] };
+    },
+    howitzerT() {
+      const m = VX.model(56, 20, 18);
+      m.box(-8, 6, -7, 7, 0, 7, M.team);
+      m.sbox(-6, 6, 6, 8, 2, 11, M.steel);
+      m.rod(2, 0, 7, 26, 0, 15, 2.2, M.steel);
+      m.rod(22, 0, 13.6, 27, 0, 15.4, 2.8, M.dark);
+      m.box(-11, -7, -3, 3, 1, 6, M.dark);
+      emblem(m, -2, 0, 8, 2);
+      return m;
+    },
     // Relsli to'p minorasi: sakkiz qirrali zirhli poydevor, ustida uzun qo'sh relsli to'p
     railgun() {
       const m = VX.model(32, 32, 14);

@@ -8,7 +8,7 @@ TB.E = (function () {
   E.def = (e) => (e.t === 'b' ? TB.BUILDINGS[e.kind] : TB.UNITS[e.kind]);
   // 2-egasi — neytral; u hech kimga dushman emas
   E.isEnemy = (a, b) => a !== b && a !== 2 && b !== 2;
-  E.moveMode = (kind) => { const d = TB.UNITS[kind]; return d.air ? 'air' : d.naval ? 'water' : 'land'; };
+  E.moveMode = (kind) => { const d = TB.UNITS[kind]; return d.air ? 'air' : d.amphib ? 'amphib' : d.naval ? 'water' : 'land'; };
   E.isAir = (e) => e.t === 'u' && !!TB.UNITS[e.kind].air;
   E.canHit = (w, e) => {
     if (E.isAir(e)) return !!w.canAir;
@@ -78,6 +78,7 @@ TB.E = (function () {
       if (w && !E.canHit(w, e)) continue;
       const d = E.distTo(src, e);
       if (d > r) continue;
+      if (w && w.minRange && src.t === 'b' && d < w.minRange * T) continue;   // Gaubitsa: yaqinga ura olmaydi
       let score = d;
       if (e.t === 'b') score += unitsFirst ? 2000 : 120;
       else if (e.kind === 'harvester') score += 40;
@@ -243,6 +244,8 @@ TB.E = (function () {
     if (aligned && u.cool <= 0) {
       u.cool = w.rate * (0.9 + Math.random() * 0.2);
       E.fire(S, u, tgt, w);
+      // Zalp: ketma-ket salvo ta o'q, so'ng uzoq qayta o'qlash
+      if (w.salvo) { u.shots = (u.shots || 0) + 1; if (u.shots >= w.salvo) { u.shots = 0; u.cool = w.reload; } }
     }
   }
 
@@ -303,6 +306,20 @@ TB.E = (function () {
       TB.Audio.play('laser', src.x, src.y);
       return;
     }
+    if (w.proj === 'cryo') {
+      // Muzlatuvchi nur: sekinlashtiradi, uzluksiz urilsa muzlatib qo'yadi
+      S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: tgt.x, y2: tgt.y, z2: tz, t: 0, dur: 0.25, col: '#bfefff' });
+      if (tgt.t === 'u' && !E.isAir(tgt)) {
+        const was = tgt.slowT > S.time ? tgt.slowK || 0 : 0;
+        tgt.slowT = Math.max(tgt.slowT || 0, S.time + 1); tgt.slowK = Math.max(w.slow, was);
+        tgt.cryoAcc = S.time - (tgt.cryoLast ?? -99) < w.rate * 2 ? (tgt.cryoAcc || 0) + (S.time - tgt.cryoLast) : 0;
+        tgt.cryoLast = S.time;
+        if (tgt.cryoAcc >= w.freeze.after) { tgt.cryoAcc = 0; tgt.frozenT = S.time + w.freeze.dur; S.effects.push({ type: 'bubble', x: tgt.x, y: tgt.y, r: TB.UNITS[tgt.kind].radius + 4, t: 0, dur: w.freeze.dur, team: 0, ice: 1 }); }
+      }
+      E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      TB.Audio.play('laser', src.x, src.y);
+      return;
+    }
     if (w.proj === 'beam') {
       S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: tgt.x, y2: tgt.y, z2: tz, t: 0, dur: 0.35, team: src.owner });
       S.effects.push({ type: 'spark', x: tgt.x, y: tgt.y, t: 0, dur: 0.3 });
@@ -324,11 +341,13 @@ TB.E = (function () {
       return;
     }
     if (w.proj === 'bullet') {
-      const jx = (Math.random() - 0.5) * 8, jy = (Math.random() - 0.5) * 8;
-      S.effects.push({ type: 'tracer', x: mx, y: my, z: mz, x2: tgt.x + jx, y2: tgt.y + jy, z2: tz, t: 0, dur: 0.07 });
-      S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, z: tz, t: 0, dur: 0.15 });
-      if (w.mark && !tgt.dead) tgt.markT = S.time + w.mark;
-      E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      for (let k = 0; k < (w.burst || 1) && !tgt.dead; k++) {
+        const jx = (Math.random() - 0.5) * 8, jy = (Math.random() - 0.5) * 8, ox = k ? (Math.random() - 0.5) * 12 : 0;
+        S.effects.push({ type: 'tracer', x: mx + ox, y: my + ox, z: mz, x2: tgt.x + jx, y2: tgt.y + jy, z2: tz, t: 0, dur: 0.07 });
+        S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, z: tz, t: 0, dur: 0.15 });
+        if (w.mark && !tgt.dead) tgt.markT = S.time + w.mark;
+        E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
+      }
       TB.Audio.play('mg', src.x, src.y);
       return;
     }
@@ -405,7 +424,8 @@ TB.E = (function () {
     if (u.owner > 1) return 1;
     const d = TB.UNITS[u.kind];
     if (d.naval) return E.perk(S, u.owner, 'navalSpeed');
-    const slow = u.slowT > S.time ? 1 - (u.slowK || 0) : 1;   // Qum girdobi sekinlashtirishi
+    if (u.frozenT > S.time) return 0;                          // Kriyo tank muzlatgan
+    const slow = u.slowT > S.time ? 1 - (u.slowK || 0) : 1;   // Qum girdobi / Kriyo sekinlashtirishi
     if (d.air || d.infantry) return slow;
     return slow * E.perk(S, u.owner, 'vehSpeed') * (u.kind === 'harvester' ? E.perk(S, u.owner, 'harvSpeed') : 1);
   };
@@ -810,6 +830,18 @@ TB.E = (function () {
     }
   }
 
+  // Dala shifokori: atrofdagi o'z piyodalarini davolaydi
+  function healAround(S, u, d, dt) {
+    const r = d.healer.radius * T;
+    for (const e of S.entities) {
+      if (e.dead || e.t !== 'u' || e.owner !== u.owner || !TB.UNITS[e.kind].infantry) continue;
+      const ed = TB.UNITS[e.kind];
+      if (e.hp >= ed.hp || Math.hypot(e.x - u.x, e.y - u.y) > r) continue;
+      e.hp = Math.min(ed.hp, e.hp + d.healer.rate * dt);
+      if (Math.random() < dt * 2) S.effects.push({ type: 'heal', x: e.x, y: e.y, t: 0, dur: 0.8 });
+    }
+  }
+
   // ---------- Samolyotlar ----------
   // Uy aerodromi: avvalgisi bo'lmasa eng yaqin va eng bo'sh aerodrom
   function homeOf(S, u) {
@@ -910,8 +942,10 @@ TB.E = (function () {
   }
 
   E.updateUnit = function (S, u, dt) {
-    if (u.cool > 0) u.cool -= dt;
     const d = TB.UNITS[u.kind];
+    if (u.frozenT > S.time) return;                            // muzlagan: yurmaydi va otmaydi
+    if (u.cool > 0) u.cool -= dt;
+    if (d.healer) healAround(S, u, d, dt);
     // Elita birliklar o'zini tiklaydi
     if (u.kills >= 7 && u.hp < d.hp) u.hp = Math.min(d.hp, u.hp + d.hp * 0.02 * dt);
     if (d.shield && S.time - (u.hitT ?? -99) >= d.shield.delay) u.shield = Math.min(d.shield.max, (u.shield || 0) + d.shield.regen * dt);
@@ -983,7 +1017,7 @@ TB.E = (function () {
     if (d.weapon) {
       if (b.cool > 0) b.cool -= dt * (p.lowPower ? 0.35 : 1);
       let t = b.target ? S.byId.get(b.target) : null;
-      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > d.weapon.range * T || !E.seenBy(S, b.owner, t))) { t = null; b.target = 0; }
+      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > d.weapon.range * T || (d.weapon.minRange && E.distTo(b, t) < d.weapon.minRange * T) || !E.seenBy(S, b.owner, t))) { t = null; b.target = 0; }
       b.scanT -= dt;
       if (!t && b.scanT <= 0) {
         b.scanT = 0.4;
@@ -1011,6 +1045,7 @@ TB.E = (function () {
     if (E.isStruct(cat) && def.buildable === false) return { ok: false, reason: '' };
     if (def.faction !== undefined && def.faction !== S.players[owner].faction) return { ok: false, reason: 'Boshqa fraksiyaniki' };
     if (def.superweapon && counts[kind]) return { ok: false, reason: 'Faqat bitta superqurol' };
+    if (def.colony && def.colony !== S.players[owner].colony) return { ok: false, reason: 'Boshqa koloniyaniki' };
     const prod = TB.PRODUCER[cat];
     if (!counts[prod]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[prod].name };
     for (const r of def.req) if (!counts[r]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[r].name };

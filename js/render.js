@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { howitzer: 30, railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -1394,7 +1394,7 @@ TB.R = (function () {
         }
         case 'beam': {
           const [x, y] = P(f.x, f.y, f.z || 12), [x2, y2] = P(f.x2, f.y2, f.z2 || 6);
-          const col = TB.TEAMS[f.team] ? TB.TEAMS[f.team].light : '#9cf';
+          const col = f.col || (TB.TEAMS[f.team] ? TB.TEAMS[f.team].light : '#9cf');
           g.save(); g.globalAlpha = 1 - k; g.lineCap = 'round';
           const wd = f.wide ? 1.8 : 1;
           g.strokeStyle = col; g.lineWidth = 6 * wd; g.globalAlpha = (1 - k) * 0.35; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
