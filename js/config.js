@@ -212,15 +212,15 @@ TB.UNITS = {
   },
   // Ichki nomlar (laser, flame) eski saqlashlar bilan moslik uchun saqlangan
   laser: {
-    name: 'Qalqon tanki', desc: "Lazer nuri va 250 birlik energiya qalqoni: zarar avval qalqonga tushadi, 4 soniya tinchlikdan keyin qalqon tiklanadi.",
-    cat: 'vehicle', cost: 1500, hp: 450, speed: 56, armor: 'heavy', sight: 7, radius: 12, turret: true, faction: 0,
-    shield: { max: 250, regen: 25, delay: 4 },
-    weapon: { dmg: 72, range: 6, rate: 2.2, warhead: 'laser', proj: 'beam' }, req: ['tech'],
+    name: 'Qalqon tanki', desc: "Lazer nuri va 300 birlik energiya qalqoni: zarar avval qalqonga tushadi, 4 soniya tinchlikdan keyin qalqon tiklanadi.",
+    cat: 'vehicle', cost: 1400, hp: 450, speed: 56, armor: 'heavy', sight: 7, radius: 12, turret: true, faction: 0,
+    shield: { max: 300, regen: 25, delay: 4 },
+    weapon: { dmg: 100, range: 6, rate: 2, warhead: 'laser', proj: 'beam' }, req: ['tech'],
   },
   flame: {
-    name: "Qo'chqor taran tanki", desc: "Olov purkagich va oldidagi taran: dushman texnikasiga urilib 200 zarar beradi (har 6 soniyada). Old tomoni 30% kam zarar oladi.",
-    cat: 'vehicle', cost: 1400, hp: 900, speed: 50, armor: 'heavy', sight: 6, radius: 13, turret: true, faction: 1,
-    ram: { dmg: 200, cd: 6 }, frontArmor: 0.7,
+    name: "Qo'chqor taran tanki", desc: "Olov purkagich va oldidagi taran: dushman texnikasiga urilib 150 zarar beradi (har 6 soniyada). Old tomoni 20% kam zarar oladi.",
+    cat: 'vehicle', cost: 1400, hp: 700, speed: 50, armor: 'heavy', sight: 6, radius: 13, turret: true, faction: 1,
+    ram: { dmg: 150, cd: 6 }, frontArmor: 0.8,
     weapon: { dmg: 20, range: 3.5, rate: 0.3, warhead: 'fire', proj: 'flame', splash: 0.8 }, req: ['tech'],
   },
   shadow: {
@@ -230,8 +230,8 @@ TB.UNITS = {
   },
   guard: {
     name: 'Temir gvardiyachi', desc: "Og'ir zirhli piyoda minigun bilan: o'qlardan yarim zarar oladi. Snayper, olov va artilleriya unga to'liq ta'sir qiladi.",
-    cat: 'infantry', cost: 700, hp: 260, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, faction: 1,
-    weapon: { dmg: 9, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet' }, req: ['tech'],
+    cat: 'infantry', cost: 550, hp: 280, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, faction: 1,
+    weapon: { dmg: 10, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet', splash: 0 }, req: ['tech'],
   },
   // --- Umumiy maxsus birliklar ---
   engineer: {
@@ -263,9 +263,9 @@ TB.UNITS = {
   },
   // --- Koloniya obyektlari (Tadqiqot markazidan keyin, faqat o'z koloniyasida) ---
   cryo: {
-    name: 'Kriyo tank', desc: "Muzli Shimol obyekti. Muzlatuvchi nur: sekundiga 25 zarar va 50% sekinlashtirish; 3 soniya uzluksiz urilgan nishon 2 soniya muzlab qoladi (yurolmaydi, otolmaydi).",
-    cat: 'vehicle', cost: 1200, hp: 480, speed: 54, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 0, colony: 'arctic',
-    weapon: { dmg: 10, range: 5, rate: 0.4, warhead: 'cryo', proj: 'cryo', slow: 0.5, freeze: { after: 3, dur: 2 } }, req: ['tech'],
+    name: 'Kriyo tank', desc: "Muzli Shimol obyekti. Muzlatuvchi nur: sekundiga 45 zarar va 50% sekinlashtirish; 3 soniya uzluksiz urilgan nishon 2 soniya muzlab qoladi (yurolmaydi, otolmaydi).",
+    cat: 'vehicle', cost: 1100, hp: 650, speed: 54, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 0, colony: 'arctic',
+    weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'cryo', proj: 'cryo', slow: 0.5, freeze: { after: 3, dur: 2 } }, req: ['tech'],
   },
   drone: {
     name: "Dron to'dasi", desc: "Osmon porti obyekti. 3 ta kichik tez dron: har zarbada uchtasi 10 dan uradi. 4 zarbadan keyin Aerodromga qaytib qayta qurollanadi.",
@@ -275,7 +275,7 @@ TB.UNITS = {
   },
   amphib: {
     name: 'Amfibiya tanki', desc: "Port bandargohi obyekti (Kema zavodida). Suvda ham, quruqlikda ham yuradi: daryo yoki ko'l orqali kutilmagan tomondan hujum qiladi. To'pi 35 zarar.",
-    cat: 'naval', cost: 1000, hp: 400, speed: 60, armor: 'light', sight: 6, radius: 12, turret: true, amphib: true, faction: 0, colony: 'port',
+    cat: 'naval', cost: 800, hp: 480, speed: 60, armor: 'light', sight: 6, radius: 12, turret: true, amphib: true, faction: 0, colony: 'port',
     weapon: { dmg: 35, range: 5, rate: 1.5, warhead: 'shell', proj: 'shell', speed: 400 }, req: ['tech'],
   },
   medic: {
@@ -284,9 +284,9 @@ TB.UNITS = {
     healer: { rate: 12, radius: 3 }, req: ['tech'],
   },
   rtruck: {
-    name: 'Raketa yuk mashinasi', desc: "Cho'l karvoni obyekti. 8 ta raketa zalpi (35 dan, masofa 9), so'ng 10 soniya qayta o'qlaydi. Vertolyotlarga ham otadi.",
-    cat: 'vehicle', cost: 1300, hp: 300, speed: 64, armor: 'light', sight: 7, radius: 12, turret: true, faction: 1, colony: 'caravan',
-    weapon: { dmg: 35, range: 9, rate: 0.18, warhead: 'rocket', proj: 'rocket', speed: 300, salvo: 8, reload: 10, canAir: true }, req: ['tech'],
+    name: 'Raketa yuk mashinasi', desc: "Cho'l karvoni obyekti. 8 ta raketa zalpi (45 dan, masofa 10), so'ng 8 soniya qayta o'qlaydi. Vertolyotlarga ham otadi.",
+    cat: 'vehicle', cost: 1200, hp: 420, speed: 64, armor: 'light', sight: 7, radius: 12, turret: true, faction: 1, colony: 'caravan',
+    weapon: { dmg: 45, range: 10, rate: 0.18, warhead: 'rocket', proj: 'rocket', speed: 300, salvo: 8, reload: 8, canAir: true }, req: ['tech'],
   },
   // --- Laboratoriya kemalari ---
   cruiser: {
