@@ -50,11 +50,13 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/map.js` | Protsedural, 180° simmetrik xarita. Pastki yarmi yuqori yarmidan ko'chiriladi, shuning uchun yangi xususiyatni yuqori yarmiga (`starts[1]` yoniga) qo'ying |
 | `js/path.js` | A* (binary heap, 8 yo'nalish, `land`/`water`/`air` rejimlari) |
 | `js/entities.js` | `TB.E`: birlik/bino yaratish, harakat, jang, snaryadlar, ruda, ishlab chiqarish navbatlari, garnizon, muhandis, superqurollar, veteranlik |
-| `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis |
+| `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis. `ai.mode`: `'off'` (faqat turgan joyida himoyalanadi), `'defend'` (quradi, hujum qilmaydi), boshqa qiymat yoki yo'q bo'lsa odatiy |
+| `js/campaign.js` | `TB.Campaign`: missiyalar (`MISSIONS`), joylashtirish (`setup`), vazifalarni tekshirish (`check`, har soniyada `game.js` dan), HUD matni, progress (`temirboron.campaign`) |
 | `js/assetsfx.js` | Kenney Smoke Particles atlasi (`TB.FX_ATLAS`), `tools/build-fx.py` yaratadi |
 | `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish (`real`, `pixel` uslublari), 3D ustidagi qatlam (HP, tanlash, tuman, effektlar), mini-xarita |
 | `lib/three.min.js`, `lib/GLTFLoader.js` | three.js r147 (klassik global `THREE`) |
 | `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi |
+| `js/assetsq.js` | Quaternius CC0 GLB modellari (`TB.QMODELS`: tanklar, shahar binolari), `tools/build-quaternius.mjs` yaratadi. `render3d.js` dagi `QSPEC`/`QHOUSES` faqat `realistic` uslubda ishlatadi, qolganlari `TB.MIL` modellari |
 | `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
 | `js/render3d.js` | `TB.R3`: WebGL renderer, yer, suv, soyalar; `'kenney'` va `'sketch'` uslublari; eskiz post-effekti (`renderSketch`) |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
@@ -73,6 +75,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
   3. Eskiz uslubi uchun `models-mil.js` dagi `building()` / `vehicle()` / `soldier()` ga model yozing (o'lchamlar pikselda, birlik +X ga qaraydi, minora `turret` guruhida). Kenney uslubi uchun `render3d.js` dagi `BSPEC` / `USPEC` ga qo'shing; model `tools/build-models.cjs` ro'yxatida bo'lishi kerak.
   4. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
 - **Jamoa rangi:** Kenney Space modellaridagi `metalRed` materiali jamoa rangi bilan almashtiriladi.
+- **Yangi missiya qo'shish:** `campaign.js` dagi `MISSIONS` ga yozing. Bino koordinatalari start nuqtasiga nisbatan, musbat yo'nalish xarita markaziga (dushmanga) qarab; joy band bo'lsa eng yaqin bo'sh joy olinadi. Vazifa turlari: `build`, `destroyAll`, `destroyKind`, `destroyTag`, `survive`, `protect`, `capture`, `harvest`. `tag` bino ob'ektiga yoziladi va saqlashda saqlanadi. `lose`: `'base'` yoki `'units'`. Keyin `node tests/campaign.mjs` ni ishga tushiring: u har bir missiyada barcha bino va birliklar joylashganini tekshiradi.
 - **Effektlar** `S.effects` ga `{type, x, y, z, t, dur, r}` ko'rinishida qo'shiladi (`exp`, `smoke`, `fire`, `dust`, `flash`, `scorch`, `tracer`, `beam`, `flame`, `shock`, `spark`). `render.js` dagi `drawFx` sprite bilan chizadi.
 
 ## Assetlarni qayta yig'ish
@@ -81,6 +84,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 npm run fetch-assets   # Kenney kutubxonasini .kenney/ ga yuklaydi (git sparse checkout)
 npm run build-models   # -> js/assets3d.js
 npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
+npm run build-quaternius  # -> js/assetsq.js (avval: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions)
 ```
 
 ## Git
@@ -91,6 +95,6 @@ npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 ## Keyingi g'oyalar
 
 - Eskiz modellariga ko'proq detal (quvurlar, narvonlar, yozuvlar), binolarning shikastlangan holati
-- Kampaniya yoki missiyalar, ko'p o'yinchi rejimi (WebRTC)
+- Ko'proq kampaniya missiyalari, missiya ichidagi skript voqealar (qo'shimcha kuchlar, dialoglar), ko'p o'yinchi rejimi (WebRTC)
 - Xarita muharriri, ko'proq xarita turlari (qishki, cho'l)
 - Mobil qurilmalar uchun sensorli boshqaruv

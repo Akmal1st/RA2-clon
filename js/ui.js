@@ -402,6 +402,7 @@ TB.UI = (function () {
     $('#powertext').textContent = `⚡ ${p.powerUsed}/${p.power}`;
     $('#powertext').classList.toggle('low', p.lowPower);
     $('#gametime').textContent = TB.U.fmtTime(S.time);
+    updateObjectives();
     // Superqurol paneli
     const sp = $('#superpanel');
     const sws = S.entities.filter((e) => !e.dead && e.owner === 0 && e.t === 'b' && TB.BUILDINGS[e.kind].superweapon && e.built >= 1);
@@ -512,7 +513,8 @@ TB.UI = (function () {
       <div class="menu">
         ${S && !S.over ? '<button data-go="resume">Davom etish</button>' : ''}
         ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi o\'yinni davom ettirish</button>' : ''}
-        <button data-go="newGame">Yangi o'yin</button>
+        <button data-go="campaign" class="primary">Kampaniya</button>
+        <button data-go="newGame">Tezkor jang</button>
         <button data-go="load">Yuklash</button>
         <button data-go="stats">Statistika</button>
         <button data-go="settings">Sozlamalar</button>
@@ -525,7 +527,7 @@ TB.UI = (function () {
   function showNewGame() {
     const seed = Math.floor(Math.random() * 999999);
     overlay(`
-      <h2>Yangi o'yin</h2>
+      <h2>Tezkor jang</h2>
       <div class="form">
         <label>Qiyinlik</label>
         <div class="radios" id="ng-diff">
@@ -549,6 +551,52 @@ TB.UI = (function () {
         <button data-go="back">Orqaga</button>
         <button data-go="start" class="primary">Boshlash</button>
       </div>`);
+  }
+
+  // ---------- Kampaniya ----------
+  let campDiff = 'normal';
+  function starsHtml(n) { return '<span class="stars">' + [1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('') + '</span>'; }
+  function showCampaign() {
+    const C = TB.Campaign, p = C.progress();
+    const cols = C.CHAPTERS.map((ch) => {
+      const f = TB.FACTIONS[ch.faction];
+      const rows = C.chapterMissions(ch.id).map((m, i) => {
+        const open = C.unlocked(m.id, p);
+        return `<button class="mission ${open ? '' : 'locked'}" ${open ? `data-go="briefing" data-arg="${m.id}"` : 'disabled'}>
+          <span class="mnum">${i + 1}</span><span class="mname">${open ? m.title : 'Yopiq'}<small>${open ? m.place : "Oldingi missiyani bajaring"}</small></span>${starsHtml(p.stars[m.id] || 0)}</button>`;
+      }).join('');
+      return `<div class="chapter"><h3><span class="dot" style="background:${f.color}"></span> ${ch.name}</h3><div class="fdesc">${f.name}</div>${rows}</div>`;
+    }).join('');
+    overlay(`
+      <h2>Kampaniya</h2>
+      <div class="muted">Temir vodiysi uchun urush. Har bir tomonning o'z hikoyasi bor. Yulduzlar: Oson 1, O'rta 2, Qiyin 3.</div>
+      <div class="radios" id="camp-diff">
+        ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="cdiff" value="${k}" ${k === campDiff ? 'checked' : ''}> ${d.name}</label>`).join('')}
+      </div>
+      <div class="chapters">${cols}</div>
+      <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+    document.querySelectorAll('input[name=cdiff]').forEach((r) => { r.onchange = () => { campDiff = r.value; }; });
+    ui.back = showMain;
+  }
+  function showBriefing(id) {
+    const m = TB.Campaign.get(id);
+    const f = TB.FACTIONS[m.faction];
+    overlay(`
+      <div class="brief-head" style="border-color:${f.color}"><div class="muted">${f.name} · ${m.place}</div><h2>${m.title}</h2></div>
+      <div class="briefing">${m.briefing.map((t) => `<p>${t}</p>`).join('')}</div>
+      <h3>Vazifalar</h3>
+      <ul class="objlist">${m.objectives.map((o) => `<li>${o.text}</li>`).join('')}</ul>
+      <div class="muted">Qiyinlik: ${TB.DIFFICULTY[campDiff].name}</div>
+      <div class="menu row"><button data-go="campaign">Orqaga</button><button data-go="startMission" data-arg="${m.id}" class="primary">Boshlash</button></div>`);
+    ui.back = showCampaign;
+  }
+  function updateObjectives() {
+    const el = $('#objectives');
+    if (!S || !S.mission) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    const m = TB.Campaign.get(S.mission.id);
+    el.innerHTML = `<div class="ot">${m.title}</div>` + TB.Campaign.hud(S).map((o) =>
+      `<div class="oi ${o.state}">${o.state === 'done' ? '✓' : o.state === 'fail' ? '✕' : '○'} ${o.text}</div>`).join('');
   }
 
   function showLoad() {
@@ -668,7 +716,9 @@ TB.UI = (function () {
     paused = true;
     const s = rec.stats;
     overlay(`<h1 class="title ${result}">${result === 'win' ? "G'ALABA!" : "MAG'LUBIYAT"}</h1>
-      <div class="subtitle">${result === 'win' ? TB.TEAMS[1].name + " tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
+      <div class="subtitle">${rec.mission ? `${TB.Campaign.get(rec.mission).title}: ${result === 'win' ? 'missiya bajarildi.' : rec.reason + '.'}`
+        : result === 'win' ? TB.TEAMS[1].name + " tor-mor etildi." : "Bazangiz vayron qilindi."}</div>
+      ${rec.mission && result === 'win' ? `<div class="center">${starsHtml({ easy: 1, normal: 2, hard: 3 }[rec.difficulty])}</div>` : ''}
       <div class="stats">
         <div class="stat"><div class="sv">${rec.score}</div><div class="sl">Ball</div></div>
         <div class="stat"><div class="sv">${TB.U.fmtTime(rec.duration)}</div><div class="sl">Vaqt</div></div>
@@ -680,8 +730,17 @@ TB.UI = (function () {
         <div class="stat"><div class="sv">${s.buildingsBuilt}</div><div class="sl">Qurilgan bino</div></div>
       </div>
       <div class="muted">Natija brauzer xotirasida saqlandi.</div>
-      <div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Yangi o'yin</button><button data-go="quit">Asosiy menyu</button></div>`);
+      ${endButtons(result, rec)}`);
     ui.back = () => showEnd(result, rec);
+  }
+
+  function endButtons(result, rec) {
+    if (!rec.mission) return `<div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Yangi o'yin</button><button data-go="quit">Asosiy menyu</button></div>`;
+    const nx = result === 'win' ? TB.Campaign.next(rec.mission) : null;
+    return `<div class="menu row"><button data-go="campaign">Kampaniya</button>
+      <button data-go="retryMission" data-arg="${rec.mission}" ${nx ? '' : 'class="primary"'}>Qayta o'ynash</button>
+      ${nx ? `<button data-go="briefing" data-arg="${nx.id}" class="primary">Keyingi missiya</button>` : ''}
+      <button data-go="quit">Asosiy menyu</button></div>`;
   }
 
   function resume() {
@@ -692,6 +751,15 @@ TB.UI = (function () {
   const ACTIONS = {
     resume,
     newGame: showNewGame,
+    campaign: showCampaign,
+    briefing: showBriefing,
+    startMission: (id) => {
+      const m = TB.Campaign.get(id);
+      startGame(TB.Game.newMission(m, campDiff));
+      notify(`Missiya: ${m.title}`);
+      m.objectives.forEach((o) => notify('Vazifa: ' + o.text));
+    },
+    retryMission: (id) => ACTIONS.startMission(id),
     load: showLoad,
     stats: showStats,
     settings: showSettings,
@@ -699,7 +767,7 @@ TB.UI = (function () {
     save: showSave,
     pause: showPause,
     back: () => (ui.back || showMain)(),
-    quit: () => { autosave(); S = null; showMain(); },
+    quit: () => { autosave(); S = null; updateObjectives(); showMain(); },
     start: () => {
       const diff = document.querySelector('input[name=diff]:checked').value;
       const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
@@ -735,7 +803,10 @@ TB.UI = (function () {
     TB.Game.computeVisibility(S);
     resize();
     if (camPos) { cam.x = camPos.x; cam.y = camPos.y; clampCam(); }
-    else { const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq'); if (hq) centerOn(hq.x, hq.y); }
+    else {
+      const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq') || S.entities.find((e) => e.owner === 0 && e.kind === 'mcv') || S.entities.find((e) => e.owner === 0);
+      if (hq) centerOn(hq.x, hq.y);
+    }
     for (let o = 0; o < 2; o++) S.cache[o].counts = E.ownedCounts(S, o);
     buildSidebar(); refreshSelInfo();
     $('#difftag').textContent = TB.DIFFICULTY[S.difficulty].name;
@@ -754,6 +825,11 @@ TB.UI = (function () {
       date: Date.now(), result, difficulty: S.difficulty, duration: Math.round(S.time), size: S.size, seed: S.seed,
       stats: Object.assign({}, S.players[0].stats), score: TB.Game.score(S, result),
     };
+    if (S.mission) {
+      rec.mission = S.mission.id; rec.reason = S.mission.failed || '';
+      TB.Campaign.record(S.mission.id, S.difficulty, result, S.time);
+      updateObjectives();
+    }
     rec.stats.harvested = Math.round(rec.stats.harvested);
     TB.Storage.recordResult(rec);
     TB.Storage.remove('auto');

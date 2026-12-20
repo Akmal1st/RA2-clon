@@ -58,6 +58,7 @@ TB.AI = (function () {
     ai.t -= dt;
     if (ai.t > 0) return;
     ai.t = 1;
+    if (ai.mode === 'off') return;
     const p = S.players[1];
     const D = TB.DIFFICULTY[S.difficulty];
     const counts = S.cache[1].counts;
@@ -191,13 +192,13 @@ TB.AI = (function () {
         E().orderMove(S, u, gx + (Math.random() - 0.5) * T * 4, gy + (Math.random() - 0.5) * T * 4, true);
       }
     }
-    if (S.time >= ai.nextWave && idle.length >= ai.waveSize) {
+    if (ai.mode !== 'defend' && S.time >= ai.nextWave && idle.length >= ai.waveSize) {
       const tgt = enemyTarget(S, base);
       if (tgt) {
         for (const u of idle) { u.wave = true; E().orderMove(S, u, tgt.x, tgt.y, true); }
         ai.waves++;
         ai.waveSize = Math.min(D.waveMax, ai.waveSize + D.waveGrow);
-        ai.nextWave = S.time + 60;
+        ai.nextWave = S.time + (ai.waveEvery || 60);
         S.events.push({ type: 'alert', text: "Dushman hujumga o'tdi!", x: base.x, y: base.y, silent: true });
       }
     }

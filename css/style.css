@@ -106,3 +106,30 @@ button.danger { background: #4a1f1a !important; border-color: #a0443a !important
 .factions { display: flex; gap: 8px; }
 .faction { flex: 1; border: 1px solid #3d4a36; padding: 8px; cursor: pointer; background: #0d110d; }
 .faction .fdesc { font-size: 11px; color: #8fa184; margin-top: 4px; }
+
+/* Kampaniya */
+#objectives { position: absolute; right: 12px; top: 10px; z-index: 2; display: none; max-width: 340px; background: rgba(10, 14, 10, 0.78); border: 1px solid #4a5f36; padding: 8px 12px; pointer-events: none; font-size: 13px; }
+#objectives .ot { color: #f0c860; font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; text-transform: uppercase; font-size: 12px; }
+#objectives .oi { color: #dfe8d8; margin: 2px 0; }
+#objectives .oi.done { color: #7fd36a; text-decoration: line-through; text-decoration-color: rgba(127, 211, 106, 0.5); }
+#objectives .oi.fail { color: #ff6a5a; }
+.chapters { display: flex; gap: 16px; margin: 12px 0; }
+.chapter { flex: 1; min-width: 260px; }
+.chapter h3 { margin: 4px 0 0; }
+.chapter .fdesc { font-size: 11px; color: #8fa184; margin-bottom: 8px; }
+.mission { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 6px 0; padding: 8px 10px; }
+.mission .mnum { font-size: 20px; font-weight: bold; color: #f0c860; width: 22px; text-align: center; }
+.mission .mname { flex: 1; display: flex; flex-direction: column; }
+.mission .mname small { font-size: 11px; color: #8fa184; font-weight: normal; }
+.mission.locked { opacity: 0.45; cursor: not-allowed; }
+.stars i { font-style: normal; color: #3d4a36; font-size: 15px; }
+.stars i.on { color: #f0c860; text-shadow: 0 0 6px rgba(240, 200, 96, 0.6); }
+.center { text-align: center; margin: 6px 0; }
+.center .stars i { font-size: 30px; }
+.brief-head { border-left: 4px solid; padding-left: 12px; margin-bottom: 10px; }
+.brief-head h2 { margin: 2px 0; }
+.briefing p { line-height: 1.55; color: #dfe8d8; margin: 8px 0; }
+.objlist { margin: 4px 0 12px 18px; padding: 0; color: #f0e6c0; }
+.objlist li { margin: 4px 0; }
+.mission { background: #1c2618; color: #e6efe0; border: 1px solid #4a5f36; cursor: pointer; font-size: 15px; }
+.mission:hover:not(.locked) { background: #2f3b27; border-color: #7a9a58; }
