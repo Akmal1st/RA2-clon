@@ -10,7 +10,13 @@ TB.E = (function () {
   E.isEnemy = (a, b) => a !== b && a !== 2 && b !== 2;
   E.moveMode = (kind) => { const d = TB.UNITS[kind]; return d.air ? 'air' : d.naval ? 'water' : 'land'; };
   E.isAir = (e) => e.t === 'u' && !!TB.UNITS[e.kind].air;
-  E.canHit = (w, e) => !E.isAir(e) || !!w.canAir;
+  E.canHit = (w, e) => {
+    if (E.isAir(e)) return !!w.canAir;
+    if (w.airOnly) return false;
+    // Torpeda: faqat kemalar va qirg'oqdagi binolar
+    if (w.torpedo) return e.t === 'u' ? !!TB.UNITS[e.kind].naval : !!e.coast;
+    return true;
+  };
   E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
 
   function markBld(S, b, val) {
@@ -28,6 +34,10 @@ TB.E = (function () {
       repairing: false, seen: owner === 0, scanT: 0, rally: null,
     };
     if (d.garrison) b.garrison = [];
+    // Qirg'oq binosi: yonida suv bor (torpeda ura oladi)
+    for (let y = ty - 1; y <= ty + d.h && !b.coast; y++) for (let x = tx - 1; x <= tx + d.w; x++) {
+      if (x >= 0 && y >= 0 && x < S.W && y < S.H && S.terrain[y * S.W + x] === TB.T.WATER) { b.coast = true; break; }
+    }
     if (d.superweapon) b.charge = 0;
     S.entities.push(b); S.byId.set(b.id, b);
     markBld(S, b, b.id);
@@ -44,6 +54,7 @@ TB.E = (function () {
       cargo: 0, hs: kind === 'harvester' ? 'seek' : null, htimer: 0, prefTile: -1, oreTile: -1, refId: 0, tries: 0,
     };
     if (d.shield) u.shield = d.shield.max;
+    if (d.ammo) u.ammo = d.ammo;
     S.entities.push(u); S.byId.set(u.id, u);
     return u;
   };
@@ -275,6 +286,7 @@ TB.E = (function () {
     const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
     const mz = E.isAir(src) ? 38 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? 40 : 6;
     src.firedT = S.time;
+    if (src.t === 'u' && d.ammo) src.ammo = Math.max(0, (src.ammo ?? d.ammo) - 1);
     S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
     if (w.proj === 'rail') {
       // Relsli to'p: o'q to'liq masofagacha chiziq bo'ylab uchadi va yo'lidagi hamma dushmanni teshadi
@@ -341,7 +353,7 @@ TB.E = (function () {
       p.t += dt;
       const tgt = S.byId.get(p.tid);
       if (p.kind === 'rocket' && tgt && !tgt.dead) { p.tx = tgt.x; p.ty = tgt.y; }
-      const k = Math.min(1, p.t / p.dur);
+      const k = Math.max(0, Math.min(1, p.t / p.dur));
       const px = p.x, py = p.y;
       p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k;
       if (p.kind === 'rocket' && Math.random() < 0.6) S.effects.push({ type: 'smoke', x: px, y: py, t: 0, dur: 0.5, r: 3 });
@@ -360,7 +372,7 @@ TB.E = (function () {
             if (d < r) E.damage(S, e, p.dmg * (1 - (d / r) * 0.6), p.warhead, src);
           }
         }
-        const big = p.kind === 'arty' || p.kind === 'grenade';
+        const big = p.kind === 'arty' || p.kind === 'grenade' || p.kind === 'bomb';
         S.effects.push({ type: 'exp', x: p.x, y: p.y, z: p.z1 > 20 ? p.z1 : 0, t: 0, dur: big ? 0.6 : 0.35, r: p.kind === 'arty' ? 22 : big ? 15 : 11 });
         if (big) TB.Audio.play('boom', p.x, p.y);
       }
@@ -764,16 +776,21 @@ TB.E = (function () {
     }
   }
 
-  // Ko'rinmaslik: 2 soniya qimirlamay va otmay tursa; 3 katak ichidagi dushman payqaydi
-  function updateCloak(S, u) {
-    if (u.lx === undefined || Math.abs(u.x - u.lx) + Math.abs(u.y - u.ly) > 0.3) u.stillT = S.time;
-    u.lx = u.x; u.ly = u.y;
-    u.cloaked = S.time - (u.stillT ?? S.time) >= 2 && S.time - (u.firedT ?? -99) >= 2;
+  // Ko'rinmaslik. Razvedkachi: 2 soniya qimirlamay va otmay tursa (3 katak ichidagi dushman payqaydi).
+  // Suvosti kemasi: doim ko'rinmas, otgandan keyin 3 soniya ko'rinadi (2 katak ichidagi dushman payqaydi).
+  // Radar kreyseri (detect) o'z radiusida ikkalasini ham fosh qiladi.
+  function updateCloak(S, u, d) {
+    if (d.sub) u.cloaked = S.time - (u.firedT ?? -99) >= 3;
+    else {
+      if (u.lx === undefined || Math.abs(u.x - u.lx) + Math.abs(u.y - u.ly) > 0.3) u.stillT = S.time;
+      u.lx = u.x; u.ly = u.y;
+      u.cloaked = S.time - (u.stillT ?? S.time) >= 2 && S.time - (u.firedT ?? -99) >= 2;
+    }
     if (!u.cloaked) { u.rev = null; return; }
-    const rev = [false, false];
+    const rev = [false, false], base = d.sub ? 2 : 3;
     for (const e of S.entities) {
       if (e.dead || e.owner > 1 || e.owner === u.owner) continue;
-      if (E.distTo(u, e) < 3 * T) rev[e.owner] = true;
+      if (E.distTo(u, e) < Math.max(base, E.def(e).detect || 0) * T) rev[e.owner] = true;
     }
     u.rev = rev;
   }
@@ -793,15 +810,115 @@ TB.E = (function () {
     }
   }
 
+  // ---------- Samolyotlar ----------
+  // Uy aerodromi: avvalgisi bo'lmasa eng yaqin va eng bo'sh aerodrom
+  function homeOf(S, u) {
+    const h = u.home ? S.byId.get(u.home) : null;
+    if (h && !h.dead && h.owner === u.owner && h.kind === 'airfield') return h;
+    let best = null, bd = 1e18;
+    for (const b of S.entities) {
+      if (b.dead || b.t !== 'b' || b.kind !== 'airfield' || b.owner !== u.owner || b.built < 1) continue;
+      const n = S.entities.filter((e) => !e.dead && e !== u && e.home === b.id).length;
+      const dd = Math.hypot(b.x - u.x, b.y - u.y) + n * T * 30;
+      if (dd < bd) { bd = dd; best = b; }
+    }
+    u.home = best ? best.id : 0;
+    return best;
+  }
+  const SLOTS = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45], [0, 0]];
+  function slotPos(S, h, u) {
+    const mates = S.entities.filter((e) => !e.dead && e.t === 'u' && e.home === h.id).sort((a, b) => a.id - b.id);
+    const s = SLOTS[Math.max(0, mates.indexOf(u)) % SLOTS.length];
+    return { x: h.x + s[0] * T * 1.6, y: h.y + s[1] * T * 1.6 };
+  }
+  // Bo'sh joylar (koloniya bonusi airSlots); producing — navbatdagilarni hisoblamasdan
+  E.planeRoom = function (S, owner, producing) {
+    const slots = (S.cache[owner].counts.airfield || 0) * E.perk(S, owner, 'airSlots', 4);
+    let have = 0;
+    for (const e of S.entities) if (!e.dead && e.owner === owner && e.t === 'u' && TB.UNITS[e.kind].plane) have++;
+    if (!producing) have += S.players[owner].queues.air.list.filter((k) => TB.UNITS[k].plane).length;
+    return slots - have;
+  };
+  function updatePlane(S, u, dt, d) {
+    if (u.ammo === undefined) u.ammo = d.ammo;
+    const o = u.order;
+    if (o.type === 'move' || ((o.type === 'attack' || o.type === 'amove') && u.ammo > 0)) {
+      u.landed = false; u.rearmT = 0; u.goingHome = false;
+      if (o.type === 'move') { if (moveAlong(S, u, dt)) u.order = { type: 'idle' }; return; }
+      if (d.bomb) { bomberRun(S, u, dt, d); return; }
+      updateCombat(S, u, dt);
+      if (u.ammo <= 0) { u.order = { type: 'idle' }; u.target = 0; u.path = null; }
+      return;
+    }
+    // O'q-dori tugagan yoki bo'sh: Aerodromga qaytish va qayta qurollanish
+    if (o.type !== 'idle') { u.order = { type: 'idle' }; u.target = 0; }
+    const h = homeOf(S, u);
+    if (!h) { u.path = null; u.landed = false; return; }
+    const sp = slotPos(S, h, u), dd = Math.hypot(sp.x - u.x, sp.y - u.y);
+    if (dd > 6 && dd < T * 2) {
+      // Qo'nishga yaqinlashish: burilish radiusiga qaramay to'g'ri sekin tushadi (aylanib qolmaslik uchun)
+      const st = Math.min(dd, d.speed * 0.4 * dt);
+      u.x += (sp.x - u.x) / dd * st; u.y += (sp.y - u.y) / dd * st;
+      u.landed = false; u.path = null; u.goingHome = false;
+      return;
+    }
+    if (dd > 6) {
+      u.landed = false;
+      if (!u.goingHome || !u.path) { setPath(S, u, sp.x, sp.y); u.goingHome = true; }
+      moveAlong(S, u, dt);
+      return;
+    }
+    u.path = null; u.landed = true; u.goingHome = false; u.x = sp.x; u.y = sp.y; u.gx = u.x; u.gy = u.y;
+    if (u.ammo < d.ammo) {
+      u.rearmT = (u.rearmT || 0) + dt * (S.players[u.owner].lowPower ? 0.5 : 1);
+      if (u.rearmT >= d.rearm) { u.ammo = d.ammo; u.rearmT = 0; }
+    }
+  }
+  // Bombardimonchi: nishon ustiga uchib borib, uchish yo'nalishi bo'ylab bombalar qatorini tashlaydi
+  function bomberRun(S, u, dt, d) {
+    const o = u.order;
+    let tx, ty;
+    if (o.type === 'attack') {
+      const t = S.byId.get(o.target);
+      if (!t || t.dead || E.isAir(t) || !E.seenBy(S, u.owner, t)) { u.order = { type: 'idle' }; u.target = 0; return; }
+      tx = t.x; ty = t.y;
+    } else {
+      const t = E.findEnemy(S, u, d.sight, false, { canAir: false });
+      if (t) { tx = t.x; ty = t.y; }
+      else {
+        if (Math.hypot(o.x - u.x, o.y - u.y) < T) { u.order = { type: 'idle' }; return; }
+        if (!u.path) setPath(S, u, o.x, o.y);
+        moveAlong(S, u, dt);
+        return;
+      }
+    }
+    if (Math.hypot(tx - u.x, ty - u.y) > T * 0.8) {
+      u.repathT -= dt;
+      if (u.repathT <= 0 || !u.path) { u.repathT = 0.3; setPath(S, u, tx, ty); }
+      moveAlong(S, u, dt);
+      return;
+    }
+    const B = d.bomb, a = u.dir, mult = (S.players[u.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(u.kills || 0));
+    for (let i = 0; i < B.count; i++) {
+      const off = (i - (B.count - 1) / 2) * B.spacing * T;
+      const bx = tx + Math.cos(a) * off, by = ty + Math.sin(a) * off;
+      S.projectiles.push({ kind: 'bomb', x: u.x, y: u.y, sx: u.x, sy: u.y, tx: bx, ty: by, tid: 0, t: -i * 0.08, dur: 0.45,
+        dmg: B.dmg * mult, warhead: 'artillery', splash: B.splash, owner: u.owner, src: u.id, z0: 38, z1: 0 });
+    }
+    TB.Audio.play('arty', u.x, u.y);
+    u.ammo = 0; u.firedT = S.time; u.order = { type: 'idle' }; u.target = 0; u.path = null;
+  }
+
   E.updateUnit = function (S, u, dt) {
     if (u.cool > 0) u.cool -= dt;
     const d = TB.UNITS[u.kind];
     // Elita birliklar o'zini tiklaydi
     if (u.kills >= 7 && u.hp < d.hp) u.hp = Math.min(d.hp, u.hp + d.hp * 0.02 * dt);
     if (d.shield && S.time - (u.hitT ?? -99) >= d.shield.delay) u.shield = Math.min(d.shield.max, (u.shield || 0) + d.shield.regen * dt);
-    if (d.cloak) updateCloak(S, u);
+    if (d.cloak || d.sub) updateCloak(S, u, d);
     if (d.ram && S.time >= (u.ramT || 0)) tryRam(S, u, d);
     if (u.order.type === 'enter' || u.order.type === 'capture') return tryEnterOrCapture(S, u, dt);
+    if (d.plane) return updatePlane(S, u, dt, d);
     if (u.kind === 'harvester') return updateHarvester(S, u, dt);
     if (!d.weapon) {
       if (u.path) { if (moveAlong(S, u, dt)) u.order = { type: 'idle' }; }
@@ -887,7 +1004,7 @@ TB.E = (function () {
   E.catOf = (kind) => (TB.BUILDINGS[kind] ? (TB.BUILDINGS[kind].defense ? 'defense' : 'building') : TB.UNITS[kind].cat);
   E.isStruct = (cat) => cat === 'building' || cat === 'defense';
 
-  E.available = function (S, owner, kind) {
+  E.available = function (S, owner, kind, producing) {
     const counts = S.cache[owner].counts;
     const cat = E.catOf(kind);
     const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
@@ -897,6 +1014,7 @@ TB.E = (function () {
     const prod = TB.PRODUCER[cat];
     if (!counts[prod]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[prod].name };
     for (const r of def.req) if (!counts[r]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[r].name };
+    if (def.plane && E.planeRoom(S, owner, producing) <= 0) return { ok: false, reason: "Aerodromda joy yo'q" };
     return { ok: true };
   };
 
@@ -921,6 +1039,7 @@ TB.E = (function () {
     for (let k = 0; k < count; k++) {
       if (E.isStruct(cat)) { if (q.list.length) break; }
       else if (q.list.length >= 10) break;
+      else if (TB.UNITS[kind].plane && E.planeRoom(S, owner) <= 0) break;
       q.list.push(kind); added++;
     }
     return added > 0;
@@ -951,9 +1070,9 @@ TB.E = (function () {
       if (!q.list.length || q.ready) continue;
       // Navbat boshidagi birlikning talab binosi yo'qolgan bo'lsa (masalan Tadqiqot markazi portlatilgan),
       // butun navbat to'xtab qolmasligi uchun boshlanmagan bo'lsa keyingi mavjudini oldinga o'tkazamiz
-      if (!E.available(S, owner, q.list[0]).ok) {
+      if (!E.available(S, owner, q.list[0], true).ok) {
         if (E.isStruct(cat) || q.progress > 0) continue;
-        const i = q.list.findIndex((k) => E.available(S, owner, k).ok);
+        const i = q.list.findIndex((k) => E.available(S, owner, k, true).ok);
         if (i < 0) continue;
         q.list.unshift(q.list.splice(i, 1)[0]);
       }
@@ -987,14 +1106,14 @@ TB.E = (function () {
     if (!b) return null;
     const mode = E.moveMode(kind);
     let u;
-    if (mode === 'air') u = E.createUnit(S, owner, kind, b.x, b.y);
+    if (mode === 'air') { u = E.createUnit(S, owner, kind, b.x, b.y); if (TB.UNITS[kind].plane) u.home = b.id; }
     else {
       const ex = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, mode === 'water' ? 6 : 6, mode);
       if (!ex) return null;
       u = E.createUnit(S, owner, kind, ex[0] * T + T / 2, ex[1] * T + T / 2);
     }
     p.stats.unitsBuilt++;
-    if (b.rally && kind !== 'harvester') E.orderMove(S, u, b.rally.x, b.rally.y);
+    if (b.rally && kind !== 'harvester' && !TB.UNITS[kind].plane) E.orderMove(S, u, b.rally.x, b.rally.y);
     if (owner === 0) S.events.push({ type: 'unit', text: TB.UNITS[kind].name + ' tayyor' });
     return u;
   };

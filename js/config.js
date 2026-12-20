@@ -58,6 +58,7 @@ TB.WARHEAD = {
   fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0 },
   rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0 },
   pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0 },
+  torpedo:   { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.8,  infheavy: 1.0 },
   ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0 },
   super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0 },
 };
@@ -124,7 +125,7 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 800, cost: 1500, power: -100, armor: 'building', sight: 5, req: ['radar', 'factory'],
   },
   airfield: {
-    name: 'Aerodrom', desc: "Vertolyotlarni ishlab chiqaradi.",
+    name: 'Aerodrom', desc: "Vertolyot va samolyotlarni ishlab chiqaradi. Har bir Aerodromda 4 ta samolyot turadi va qayta qurollanadi.",
     w: 2, h: 2, hp: 700, cost: 1000, power: -30, armor: 'building', sight: 6, req: ['radar'], produces: 'air',
   },
   shipyard: {
@@ -235,10 +236,34 @@ TB.UNITS = {
     cat: 'air', cost: 1200, hp: 280, speed: 115, armor: 'light', sight: 7, radius: 12, air: true,
     weapon: { dmg: 36, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
   },
+  // --- Laboratoriya samolyotlari: o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi ---
+  jet: {
+    name: 'Burgut qiruvchisi', desc: "Tez reaktiv samolyot: 2 ta kuchli raketa (120 dan), keyin Aerodromga qaytib 8 soniyada qayta qurollanadi. Faqat buyruq bilan hujum qiladi.",
+    cat: 'air', cost: 1600, hp: 260, speed: 210, armor: 'light', sight: 7, radius: 12, air: true, plane: true, faction: 0,
+    ammo: 2, rearm: 8,
+    weapon: { dmg: 120, range: 6, rate: 0.6, warhead: 'rocket', proj: 'rocket', speed: 440 }, req: ['tech'],
+  },
+  bomber: {
+    name: "Qarchig'ay bombardimonchisi", desc: "Nishon ustidan uchib o'tib, chiziq bo'ylab 6 ta bomba tashlaydi (80 dan, o'zinikilarga zarar bermaydi). Aerodromda 15 soniyada qayta qurollanadi.",
+    cat: 'air', cost: 2000, hp: 500, speed: 140, armor: 'light', sight: 7, radius: 15, air: true, plane: true, faction: 1,
+    ammo: 1, rearm: 15, bomb: { count: 6, dmg: 80, splash: 1, spacing: 0.6 },
+    weapon: { dmg: 80, range: 1, rate: 15, warhead: 'artillery', proj: 'bomb' }, req: ['tech'],
+  },
   gunboat: {
     name: 'Patrul kemasi', desc: "Tez kema. Pulemyoti havo nishonlariga ham otadi.",
     cat: 'naval', cost: 600, hp: 360, speed: 72, armor: 'light', sight: 7, radius: 12, naval: true, turret: true,
     weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
+  },
+  // --- Laboratoriya kemalari ---
+  cruiser: {
+    name: 'Radar kreyseri', desc: "Havo hujumidan himoya kemasi: zenit raketalari faqat havo nishonlariga. Juda uzoqni ko'radi va 8 katak ichidagi suvosti kemalarini fosh qiladi.",
+    cat: 'naval', cost: 1800, hp: 800, speed: 50, armor: 'heavy', sight: 14, radius: 17, naval: true, turret: true, faction: 0, detect: 8,
+    weapon: { dmg: 40, range: 8, rate: 1.2, warhead: 'rocket', proj: 'rocket', speed: 380, canAir: true, airOnly: true }, req: ['tech'],
+  },
+  sub: {
+    name: 'Qum suvosti kemasi', desc: "Suv ostida ko'rinmas. Torpedasi kemalar va qirg'oqdagi binolarga 140 zarar beradi. Otgandan keyin 3 soniya ko'rinib qoladi; yaqin (2 katak) dushman yoki Radar kreyseri fosh qiladi.",
+    cat: 'naval', cost: 1300, hp: 500, speed: 56, armor: 'light', sight: 7, radius: 13, naval: true, faction: 1, sub: true,
+    weapon: { dmg: 140, range: 6, rate: 3.5, warhead: 'torpedo', proj: 'torpedo', speed: 170, torpedo: true }, req: ['tech'],
   },
   destroyer: {
     name: 'Esminets', desc: "Og'ir kema, qirg'oqni uzoqdan o'qqa tutadi.",
