@@ -431,9 +431,8 @@ TB.R3 = (function () {
     if (isMil()) registerMil();
     scene.environment = style === 'realistic' ? envMap() : null;
     renderer.toneMapping = style === 'realistic' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    sun.intensity = style === 'realistic' ? 2.1 : 1.15;
-    hemi.intensity = style === 'realistic' ? 0.32 : 0.9;
+    sun.intensity = style === 'realistic' ? 1.7 : 1.15;
+    hemi.intensity = style === 'realistic' ? 0.24 : 0.9;
     world = new THREE.Group();
     world.scale.y = -1;
     scene.add(world);
@@ -822,8 +821,12 @@ TB.R3 = (function () {
   }
 
   // ---------- Chizish ----------
-  function render(S, cam, zoom, time, ui, vw, vh, st) {
+  function render(S, cam, zoom, time, ui, vw, vh, st, bright = 1) {
     if (!ready) return false;
+    // Yorqinlik: realistik uslubda ekspozitsiya, boshqalarida CSS filtr
+    renderer.toneMappingExposure = 0.78 * bright;
+    const f = st === 'realistic' || Math.abs(bright - 1) < 0.01 ? '' : `brightness(${bright})`;
+    if (glCanvas.style.filter !== f) glCanvas.style.filter = f;
     style = (st === 'sketch' || st === 'realistic') && TB.MIL ? st : 'kenney';
     if (glCanvas.width !== vw || glCanvas.height !== vh) renderer.setSize(vw, vh, false);
     glCanvas.style.display = 'block';

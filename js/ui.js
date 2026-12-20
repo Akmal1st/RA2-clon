@@ -599,6 +599,7 @@ TB.UI = (function () {
     const o = overlay(`<h2>Sozlamalar</h2>
       <div class="form">
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
+        <label>Yorqinlik (3D)</label><input type="range" id="set-bright" min="0.4" max="1.6" step="0.05" value="${settings.bright || 1}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
         <label>Grafika uslubi</label>
@@ -612,6 +613,7 @@ TB.UI = (function () {
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
+    o.querySelector('#set-bright').oninput = (e) => { settings.bright = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelectorAll('input[name=gfx]').forEach((r) => { r.onchange = () => { settings.gfx = r.value; TB.Storage.saveSettings(settings); }; });
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
@@ -814,7 +816,7 @@ TB.UI = (function () {
       const use3d = !!GFX_3D[settings.gfx] && TB.R3.ready;
       if (!use3d) TB.R3.hide();
       if (use3d) {
-        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height, GFX_3D[settings.gfx]);
+        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height, GFX_3D[settings.gfx], settings.bright || 1);
         TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
       } else if (settings.gfx === 'pixel') {
         // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
