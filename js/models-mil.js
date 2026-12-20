@@ -44,13 +44,28 @@ TB.MIL = (function () {
     return panelTex;
   }
   const PANELED = new Set();
-  function M(hex, opts) {
-    const key = hex + (opts ? JSON.stringify(opts) : '');
+  // Material rejimi: 'toon' (eskiz uslubi) yoki 'pbr' (realistik: metall bo'yoq, akslar)
+  let mode = 'toon';
+  function setMode(m) { mode = m === 'pbr' ? 'pbr' : 'toon'; }
+  function pbrParams(hex, team) {
+    if (team) return { metalness: 0.4, roughness: 0.28 };
+    if (hex === C.glass) return { metalness: 0.2, roughness: 0.06 };
+    if (hex === C.steel || hex === C.dark || hex === C.black) return { metalness: 0.65, roughness: 0.42 };
+    if (hex === C.track) return { metalness: 0.4, roughness: 0.7 };
+    if (hex === C.gold) return { metalness: 0.8, roughness: 0.25 };
+    if (hex === C.wall || hex === C.wall2) return { metalness: 0.3, roughness: 0.5 };
+    return { metalness: 0.05, roughness: 0.8 };
+  }
+  function M(hex, opts, team) {
+    const key = mode + hex + (team ? 'T' : '') + (opts ? JSON.stringify(opts) : '');
     let m = matCache.get(key);
     if (!m) {
-      const o = Object.assign({ color: new THREE.Color(hex).convertSRGBToLinear(), gradientMap: toonGradient() }, opts || {});
+      const base = mode === 'pbr' ? (PBR_COLOR[hex] || (team ? shade(hex, 0.85) : hex)) : hex;
+      const o = Object.assign({ color: new THREE.Color(base).convertSRGBToLinear() }, opts || {});
       if (PANELED.has(hex)) o.map = panels();
-      m = new THREE.MeshToonMaterial(o);
+      if (mode === 'pbr' && team) m = new THREE.MeshPhysicalMaterial(Object.assign(o, { metalness: 0.25, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12 }));
+      else if (mode === 'pbr') m = new THREE.MeshStandardMaterial(Object.assign(o, pbrParams(hex, team)));
+      else m = new THREE.MeshToonMaterial(Object.assign(o, { gradientMap: toonGradient() }));
       matCache.set(key, m);
     }
     return m;
@@ -61,6 +76,8 @@ TB.MIL = (function () {
     olive: '#8d8a6a', roof: '#8b5a3c', water: '#5e8fa8', gold: '#f2c43a', light: '#fff3c0',
   };
   for (const k of ['wall', 'wall2', 'steel']) PANELED.add(C[k]);
+  // Realistik rejimda devorlar to'qroq metall-kulrang (rasmdagidek)
+  const PBR_COLOR = { [C.wall]: '#aeb2b6', [C.wall2]: '#8e9398', [C.steel]: '#8f9499' };
   function shade(hex, f) {
     const c = new THREE.Color(hex);
     return '#' + c.multiplyScalar(f).getHexString();
@@ -161,7 +178,7 @@ TB.MIL = (function () {
   // ---------- Binolar ----------
   function building(kind, hex) {
     const g = new THREE.Group();
-    const team = M(hex), teamD = M(shade(hex, 0.7));
+    const team = M(hex, null, true), teamD = M(shade(hex, 0.7), null, true);
     const W = M(C.wall), W2 = M(C.wall2), S = M(C.steel), D = M(C.dark);
     let tnode = null;
     switch (kind) {
@@ -344,7 +361,7 @@ TB.MIL = (function () {
   }
   function vehicle(kind, hex) {
     const g = new THREE.Group();
-    const team = M(hex), teamD = M(shade(hex, 0.72)), S = M(C.steel), W = M(C.wall), D = M(C.dark);
+    const team = M(hex, null, true), teamD = M(shade(hex, 0.72), null, true), S = M(C.steel), W = M(C.wall), D = M(C.dark);
     let turret = null, rotor = null;
     const mkTurret = (z) => { turret = new THREE.Group(); turret.position.z = z; g.add(turret); return turret; };
     switch (kind) {
@@ -477,5 +494,5 @@ TB.MIL = (function () {
     return out;
   }
 
-  return { building, unit, nature, M, C };
+  return { building, unit, nature, M, C, setMode, get mode() { return mode; } };
 })();

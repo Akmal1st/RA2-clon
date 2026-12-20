@@ -65,7 +65,8 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 - **Koordinatalar:** dunyo piksellarda, x sharqqa, y janubga, z yuqoriga. Bitta katak `TB.TILE = 32`. Izometrik proyeksiya: `TB.Iso.toScreen(x, y, z) = [x - y, (x + y) / 2 - z]`.
 - **3D proyeksiya** (`render3d.js`, `setCamera`) xuddi shu formulani affin matritsa sifatida ishlatadi. Shuning uchun 2D ustki qatlam (HP, tuman, tanlash) va sichqoncha bilan tanlash 3D bilan mos tushadi. Dunyo chap qo'lli bo'lgani uchun sahna `world.scale.y = -1` bilan ko'zgulangan. Buni o'zgartirmang, aks holda yuzalar ichidan ko'rinadi.
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
-- **Grafika uslubi** `settings.gfx`: `'sketch'` (standart, qo'lda chizilgan), `'3d'` (Kenney), `'real'`, `'pixel'`. `G` tugmasi almashtiradi. WebGL bo'lmasa avtomatik 2D ga o'tiladi.
+- **Grafika uslubi** `settings.gfx`: `'realistic'` (standart, PBR), `'sketch'` (qo'lda chizilgan), `'3d'` (Kenney), `'real'`, `'pixel'`. `realistic` va `sketch` bir xil `TB.MIL` modellaridan foydalanadi; material rejimi `TB.MIL.setMode('pbr'|'toon')`.
+- **Kamera:** `render3d.js` da haqiqiy `OrthographicCamera` (30° balandlik, z o'qi sqrt(2/3) ga siqilgan ko'rinish matritsasi), shuning uchun PBR akslari to'g'ri. Proyeksiya baribir `TB.Iso` bilan aynan mos. `G` tugmasi almashtiradi. WebGL bo'lmasa avtomatik 2D ga o'tiladi.
 - **Yangi bino yoki birlik qo'shish:**
   1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham).
   2. 2D ko'rinish uchun `render.js` dagi `drawBuilding` / `UNIT_LAYERS` ga qo'shing.

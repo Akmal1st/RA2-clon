@@ -38,9 +38,9 @@ TB.Storage = (function () {
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
     settings() {
-      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: 'sketch' }, get(KEYS.settings, {}));
-      // 3-versiya: qo'lda chizilgan (eskiz) 3D grafika standart bo'ldi
-      if (!s.gfxV || s.gfxV < 3) { s.gfx = 'sketch'; s.gfxV = 3; }
+      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: 'realistic' }, get(KEYS.settings, {}));
+      // 4-versiya: realistik 3D grafika standart bo'ldi
+      if (!s.gfxV || s.gfxV < 4) { s.gfx = 'realistic'; s.gfxV = 4; }
       return s;
     },
     saveSettings(s) { set(KEYS.settings, s); },

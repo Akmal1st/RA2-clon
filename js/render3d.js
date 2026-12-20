@@ -6,7 +6,7 @@ TB.R3 = (function () {
   const T = TB.TILE;
   const H = TB.U.hash;
   const HALF_PI = Math.PI / 2;
-  let renderer = null, scene = null, camera = null, sun = null, glCanvas = null;
+  let renderer = null, scene = null, camera = null, sun = null, hemi = null, glCanvas = null;
   let ready = false, failed = false, loading = false;
   const models = {};
   let world = null, curS = null;
@@ -53,9 +53,15 @@ TB.R3 = (function () {
     kenney: { trees: ['tree_pineRoundA', 'tree_pineRoundC', 'tree_default', 'tree_oak', 'tree_detailed', 'tree_default'], rocks: ['rock_largeA', 'rock_largeB', 'rock_largeC', 'rock_tallA', 'rock_tallB'], bush: 'plant_bush', small: 'rock_smallA', ore: 'rock_crystals', well: [{ m: 'crater', fit: 44 }, { m: 'rock_crystalsLargeA', fit: 22, z: 1 }] },
     sketch: { trees: ['mil_pine', 'mil_oak', 'mil_pine', 'mil_oak', 'mil_pine', 'mil_pine'], rocks: ['mil_rockA', 'mil_rockB', 'mil_rockA'], bush: 'mil_bush', small: 'mil_rockB', ore: 'mil_ore', well: [{ m: 'mil_crater', fit: 46 }] },
   };
+  NAT.realistic = NAT.sketch;
+  const isMil = () => style !== 'kenney';
   const nat = () => NAT[style];
+  let milMode = null;
   function registerMil() {
-    if (!TB.MIL || models.mil_pine) return;
+    if (!TB.MIL) return;
+    TB.MIL.setMode(style === 'realistic' ? 'pbr' : 'toon');
+    if (milMode === TB.MIL.mode) return;
+    milMode = TB.MIL.mode;
     const n = TB.MIL.nature();
     for (const [k, root] of Object.entries(n)) {
       root.updateMatrixWorld(true);
@@ -143,8 +149,24 @@ TB.R3 = (function () {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x05070a);
     scene = new THREE.Scene();
-    camera = new THREE.Camera();
-    const hemi = new THREE.HemisphereLight(0xe8f2ff, 0x6a5a40, 0.9);
+    // Haqiqiy ortografik kamera: izometrik proyeksiya = 30° balandlikdagi ortografik ko'rinish
+    // + z o'qi bo'yicha sqrt(2/3) siqilish. Ko'rinish matritsasi to'g'ri bo'lgani uchun
+    // metall akslari va spekulyar yorug'lik to'g'ri hisoblanadi.
+    camera = new THREE.OrthographicCamera();
+    camera.matrixAutoUpdate = false;
+    {
+      const s = Math.sqrt(2 / 3), q = Math.SQRT1_2;
+      const V = new THREE.Matrix4().set(
+        q, q, 0, 0,
+        -0.5 * q, 0.5 * q, q, 0,
+        1 / (2 * s), -1 / (2 * s), s / 2, 0,
+        0, 0, 0, 1,
+      );
+      camera.matrix.copy(V).invert();
+      camera.matrixWorld.copy(camera.matrix);
+      camera.matrixWorldInverse.copy(V);
+    }
+    hemi = new THREE.HemisphereLight(0xe8f2ff, 0x6a5a40, 0.9);
     hemi.position.set(0, 0, 1);
     sun = new THREE.DirectionalLight(0xfff0d8, 1.15);
     sun.castShadow = true;
@@ -208,7 +230,7 @@ TB.R3 = (function () {
 
   function makeEntity(e) {
     const tm = TB.TEAMS[e.owner] || TB.NEUTRAL;
-    if (style === 'sketch') {
+    if (isMil()) {
       const o = e.t === 'b' ? TB.MIL.building(e.kind, tm.color) : TB.MIL.unit(e.kind, tm.color);
       o.mil = true; o.owner = e.owner;
       if (o.limbs) { o.px = e.x; o.py = e.y; o.swing = 0; }
@@ -249,6 +271,7 @@ TB.R3 = (function () {
       c, -c, c, d,
       0, 0, 0, 1,
     );
+    camera.projectionMatrix.multiply(camera.matrix);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     // Quyosh soyasi ko'rinadigan hududni qoplasin
     const VW = vw / zoom, VH = vh / zoom;
@@ -263,12 +286,121 @@ TB.R3 = (function () {
     sun.position.set(cx - 700, -(cy - 1050), 1500);
   }
 
+  // ---------- Realistik uslub uchun teksturalar ----------
+  let detail = null, wnorm = null, env = null, foamMat = null;
+  function noiseCanvas(N, seed, oct) {
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+    const val = new Float32Array(N * N);
+    const smooth = (x, y, f, sd) => {
+      const fx = x * f / N, fy = y * f / N, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const h = (a, b) => H(((a % f) + f) % f, ((b % f) + f) % f, sd);
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      return (h(ix, iy) * (1 - sx) + h(ix + 1, iy) * sx) * (1 - sy) + (h(ix, iy + 1) * (1 - sx) + h(ix + 1, iy + 1) * sx) * sy;
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let v = 0, a = 1, t = 0;
+      for (const f of oct) { v += smooth(x, y, f, seed + f) * a; t += a; a *= 0.55; }
+      val[y * N + x] = v / t;
+    }
+    return { c, g, img, d, val };
+  }
+  // O't/qum detal teksturasi (rang vertex ranglaridan, bu yerda yorqinlik o'zgarishi)
+  function detailTex() {
+    if (detail) return detail;
+    const N = 256, n = noiseCanvas(N, 610, [4, 16, 64]);
+    for (let i = 0; i < N * N; i++) {
+      const v = 0.72 + n.val[i] * 0.36 + (H(i % N, (i / N) | 0, 611) - 0.5) * 0.18;
+      n.d[i * 4] = n.d[i * 4 + 1] = n.d[i * 4 + 2] = Math.max(0, Math.min(255, v * 235)); n.d[i * 4 + 3] = 255;
+    }
+    n.g.putImageData(n.img, 0, 0);
+    // o't poyalari
+    for (let k = 0; k < 1400; k++) {
+      const x = H(k, 1, 612) * N, y = H(k, 2, 613) * N, l = 2 + H(k, 3, 614) * 4;
+      n.g.strokeStyle = H(k, 4, 615) < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)';
+      n.g.beginPath(); n.g.moveTo(x, y); n.g.lineTo(x + (H(k, 5, 616) - 0.5) * 2, y - l); n.g.stroke();
+    }
+    detail = new THREE.CanvasTexture(n.c);
+    detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+    detail.encoding = THREE.sRGBEncoding;
+    detail.anisotropy = 4;
+    return detail;
+  }
+  // Suv to'lqinlari uchun normal xarita
+  function waterNormals() {
+    if (wnorm) return wnorm;
+    const N = 256, n = noiseCanvas(N, 620, [8, 16, 32]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const hx = n.val[y * N + ((x + 1) % N)] - n.val[y * N + ((x + N - 1) % N)];
+      const hy = n.val[((y + 1) % N) * N + x] - n.val[((y + N - 1) % N) * N + x];
+      const nx = -hx * 6, ny = -hy * 6, nz = 1, l = Math.hypot(nx, ny, nz);
+      const i = (y * N + x) * 4;
+      n.d[i] = (nx / l * 0.5 + 0.5) * 255; n.d[i + 1] = (ny / l * 0.5 + 0.5) * 255; n.d[i + 2] = (nz / l * 0.5 + 0.5) * 255; n.d[i + 3] = 255;
+    }
+    n.g.putImageData(n.img, 0, 0);
+    wnorm = new THREE.CanvasTexture(n.c);
+    wnorm.wrapS = wnorm.wrapT = THREE.RepeatWrapping;
+    return wnorm;
+  }
+  // Osmon gradientidan atrof-muhit aksi (metall va suv uchun)
+  function envMap() {
+    if (env) return env;
+    const s = new THREE.Scene();
+    const geo = new THREE.SphereGeometry(100, 32, 16);
+    geo.rotateX(Math.PI / 2);
+    const cols = [], p = geo.attributes.position, c = new THREE.Color();
+    const top = new THREE.Color('#2f62a0'), hor = new THREE.Color('#9fb3c4'), gnd = new THREE.Color('#4a4434');
+    for (let i = 0; i < p.count; i++) {
+      const z = p.getZ(i) / 100;
+      if (z > 0) c.copy(hor).lerp(top, Math.pow(z, 0.6)); else c.copy(hor).lerp(gnd, Math.min(1, -z * 3));
+      cols.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const sunM = new THREE.Mesh(new THREE.SphereGeometry(8, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 4.6) }));
+    sunM.position.set(-38, 56, 68); s.add(sunM);
+    const pm = new THREE.PMREMGenerator(renderer);
+    env = pm.fromScene(s, 0.02).texture;
+    pm.dispose();
+    return env;
+  }
+  // Qirg'oq ko'piklari: suv kataklarining quruqlikka tegib turgan chetlari bo'ylab
+  function makeFoam(S) {
+    const K = 8, W = S.W, Hh = S.H;
+    const c = document.createElement('canvas'); c.width = W * K; c.height = Hh * K;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, c.width, c.height);
+    const isW = (x, y) => x < 0 || y < 0 || x >= W || y >= Hh || S.terrain[y * W + x] === 2;
+    g.fillStyle = '#ffffff';
+    g.filter = 'blur(3px)';
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      if (!isW(x, y)) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (!isW(x + dx, y + dy)) { near = true; break; }
+      if (!near) continue;
+      for (let k = 0; k < 6; k++) {
+        g.globalAlpha = 0.25 + H(x, y, 700 + k) * 0.35;
+        g.beginPath(); g.arc((x + H(x, y, 710 + k)) * K, (y + H(x, y, 720 + k)) * K, 2 + H(x, y, 730 + k) * 4, 0, 7); g.fill();
+      }
+    }
+    g.globalAlpha = 1; g.filter = 'none';
+    const tex = new THREE.CanvasTexture(c);
+    tex.flipY = false;
+    foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex, transparent: true, depthWrite: false, roughness: 0.9, opacity: 0.7 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W * T, Hh * T), foamMat);
+    m.position.set((W * T) / 2, (Hh * T) / 2, -2.6);
+    m.userData.own = true; m.frustumCulled = false;
+    return m;
+  }
+
   // ---------- Xarita ----------
   function col(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
   const TCOLS = {
     kenney: [col('#7dab4c'), col('#d6c088'), col('#4f6f5c'), col('#8c8474'), col('#5f8f3a')],
     sketch: [col('#a7b27a'), col('#ddcfa6'), col('#7c8e88'), col('#a39b8c'), col('#93a06a')],
+    realistic: [col('#4e8227'), col('#d8bd84'), col('#2f5656'), col('#857d6e'), col('#3f6e22')],
   };
+  const WET_SAND = col('#b39766');
   let TCOL = TCOLS.kenney;
 
   function vertHeight(S, vx, vy) {
@@ -294,8 +426,14 @@ TB.R3 = (function () {
     }
     objs.clear();
     scorches.clear();
+    foamMat = null;
     TCOL = TCOLS[style]; worldStyle = style;
-    if (style === 'sketch') registerMil();
+    if (isMil()) registerMil();
+    scene.environment = style === 'realistic' ? envMap() : null;
+    renderer.toneMapping = style === 'realistic' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    sun.intensity = style === 'realistic' ? 2.1 : 1.15;
+    hemi.intensity = style === 'realistic' ? 0.32 : 0.9;
     world = new THREE.Group();
     world.scale.y = -1;
     scene.add(world);
@@ -319,6 +457,7 @@ TB.R3 = (function () {
       }
       const v = 0.9 + H(vx, vy, 317) * 0.18;
       tmp.setRGB((r / n) * v, (g / n) * v, (b / n) * v * 0.97);
+      if (style === 'realistic' && pos[i + 2] === -5) tmp.lerp(WET_SAND, 0.6);
       if (pos[i + 2] < -4) tmp.multiplyScalar(0.7);
       colr[i] = tmp.r; colr[i + 1] = tmp.g; colr[i + 2] = tmp.b;
     }
@@ -332,7 +471,14 @@ TB.R3 = (function () {
     geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    let groundMat;
+    if (style === 'realistic') {
+      const uv = new Float32Array(VW * (Hh + 1) * 2);
+      for (let k = 0; k < VW * (Hh + 1); k++) { uv[k * 2] = pos[k * 3] / (T * 2.5); uv[k * 2 + 1] = pos[k * 3 + 1] / (T * 2.5); }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detailTex(), roughness: 0.95, metalness: 0 });
+    } else groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const ground = new THREE.Mesh(geo, groundMat);
     ground.receiveShadow = true; ground.castShadow = true; ground.userData.own = true;
     ground.frustumCulled = false;
     world.add(ground);
@@ -349,7 +495,13 @@ TB.R3 = (function () {
     wtex.wrapS = wtex.wrapT = THREE.RepeatWrapping;
     wtex.repeat.set(W / 3, Hh / 3);
     wtex.encoding = THREE.sRGBEncoding;
-    waterMat = new THREE.MeshLambertMaterial({ map: wtex, transparent: true, opacity: 0.82 });
+    if (style === 'realistic') {
+      const nt = waterNormals();
+      nt.repeat.set(W / 4, Hh / 4);
+      waterMat = new THREE.MeshStandardMaterial({ color: col('#0f5776'), roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.3 });
+      waterMat.map = null;
+      world.add(makeFoam(S));
+    } else waterMat = new THREE.MeshLambertMaterial({ map: wtex, transparent: true, opacity: 0.82 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(W * T, Hh * T), waterMat);
     water.position.set((W * T) / 2, (Hh * T) / 2, -3);
     water.receiveShadow = true; water.userData.own = true; water.frustumCulled = false;
@@ -522,7 +674,7 @@ TB.R3 = (function () {
       if (ghost) world.remove(ghost);
       ghost = null; ghostKind = kind;
       if (kind) {
-        ghost = style === 'sketch' ? TB.MIL.building(kind, TB.TEAMS[0].color).g : build(BSPEC[kind] || [], TB.TEAMS[0].color).g;
+        ghost = isMil() ? TB.MIL.building(kind, TB.TEAMS[0].color).g : build(BSPEC[kind] || [], TB.TEAMS[0].color).g;
         ghost.traverse((o) => {
           if (!o.isMesh) return;
           o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6;
@@ -672,7 +824,7 @@ TB.R3 = (function () {
   // ---------- Chizish ----------
   function render(S, cam, zoom, time, ui, vw, vh, st) {
     if (!ready) return false;
-    style = st === 'sketch' && TB.MIL ? 'sketch' : 'kenney';
+    style = (st === 'sketch' || st === 'realistic') && TB.MIL ? st : 'kenney';
     if (glCanvas.width !== vw || glCanvas.height !== vh) renderer.setSize(vw, vh, false);
     glCanvas.style.display = 'block';
     if (S !== curS || style !== worldStyle) buildWorld(S);
@@ -681,7 +833,9 @@ TB.R3 = (function () {
     if (ex !== exploredCount) { exploredCount = ex; rebuildNature(S); oreT = 0; }
     oreT -= 1 / 60;
     if (oreT <= 0) { oreT = 0.5; updateOre(S); }
-    if (waterMat) waterMat.map.offset.set((time * 0.02) % 1, (time * 0.013) % 1);
+    if (waterMat && waterMat.map) waterMat.map.offset.set((time * 0.02) % 1, (time * 0.013) % 1);
+    if (waterMat && waterMat.normalMap) waterMat.normalMap.offset.set((time * 0.012) % 1, (time * 0.007) % 1);
+    if (foamMat) foamMat.opacity = 0.55 + 0.25 * Math.sin(time * 1.3);
     syncEntities(S, time);
     syncGhost(S, ui);
     syncScorch(S);
