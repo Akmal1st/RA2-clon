@@ -454,7 +454,7 @@ TB.E = (function () {
     if (src && src.owner !== tgt.owner) {
       if (tgt.owner === 0 && S.time - (S.lastAlert || -99) > 12 && (tgt.t === 'b' || tgt.kind === 'harvester')) {
         S.lastAlert = S.time;
-        S.events.push({ type: 'alert', x: tgt.x, y: tgt.y, text: tgt.t === 'b' ? 'Bazamiz hujumga uchradi!' : "Yig'uvchimiz hujumga uchradi!" });
+        S.events.push({ type: 'alert', x: tgt.x, y: tgt.y, text: tgt.t === 'b' ? 'Bazamiz hujumga uçradi!' : "Yiğuvçimiz hujumga uçradi!" });
       }
       if (tgt.owner === 1) { S.ai.attacked = { x: src.x, y: src.y, t: S.time, id: src.id }; }
       // Qarshi hujum
@@ -561,7 +561,7 @@ TB.E = (function () {
         b.owner = u.owner; b.target = 0; b.repairing = false; b.rally = null; b.seen = true;
         if (b.charge !== undefined) b.charge = 0;
         S.players[u.owner].stats.captured = (S.players[u.owner].stats.captured || 0) + 1;
-        if (old === 0) S.events.push({ type: 'alert', x: b.x, y: b.y, text: TB.BUILDINGS[b.kind].name + ' dushman tomonidan egallandi!' });
+        if (old === 0) S.events.push({ type: 'alert', x: b.x, y: b.y, text: TB.BUILDINGS[b.kind].name + ' duşman tomonidan egallandi!' });
         else if (u.owner === 0) S.events.push({ type: 'ready', text: TB.BUILDINGS[b.kind].name + ' egallandi!' });
         TB.Audio.play('place', b.x, b.y);
       }
@@ -579,7 +579,7 @@ TB.E = (function () {
     b.charge = 0;
     S.strikes = S.strikes || [];
     S.strikes.push({ kind: b.kind, x, y, t: 0, delay: sw.delay, dmg: sw.dmg, radius: sw.radius, owner: b.owner, sx: b.x, sy: b.y });
-    if (b.owner !== 0) S.events.push({ type: 'alert', x, y, text: `Dushman ${sw.name.toLowerCase()} uchirdi!` });
+    if (b.owner !== 0) S.events.push({ type: 'alert', x, y, text: `Duşman ${sw.name.toLowerCase()} uçirdi!` });
     TB.Audio.play('alert');
     return true;
   };
@@ -977,7 +977,7 @@ TB.E = (function () {
       const before = b.charge;
       if (!p.lowPower) b.charge = Math.min(d.superweapon.charge, b.charge + dt);
       if (before < d.superweapon.charge && b.charge >= d.superweapon.charge) {
-        S.events.push(b.owner === 0 ? { type: 'ready', text: d.superweapon.name + ' tayyor!' } : { type: 'alert', x: b.x, y: b.y, text: 'Dushman superquroli tayyor!' });
+        S.events.push(b.owner === 0 ? { type: 'ready', text: d.superweapon.name + ' tayyor!' } : { type: 'alert', x: b.x, y: b.y, text: 'Duşman superquroli tayyor!' });
       }
     }
     if (b.garrison && b.garrison.length) {
@@ -1043,13 +1043,13 @@ TB.E = (function () {
     const cat = E.catOf(kind);
     const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
     if (E.isStruct(cat) && def.buildable === false) return { ok: false, reason: '' };
-    if (def.faction !== undefined && def.faction !== S.players[owner].faction) return { ok: false, reason: 'Boshqa fraksiyaniki' };
+    if (def.faction !== undefined && def.faction !== S.players[owner].faction) return { ok: false, reason: 'Boşqa fraksiyaniki' };
     if (def.superweapon && counts[kind]) return { ok: false, reason: 'Faqat bitta superqurol' };
-    if (def.colony && def.colony !== S.players[owner].colony) return { ok: false, reason: 'Boshqa koloniyaniki' };
+    if (def.colony && def.colony !== S.players[owner].colony) return { ok: false, reason: 'Boşqa koloniyaniki' };
     const prod = TB.PRODUCER[cat];
     if (!counts[prod]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[prod].name };
     for (const r of def.req) if (!counts[r]) return { ok: false, reason: 'Kerak: ' + TB.BUILDINGS[r].name };
-    if (def.plane && E.planeRoom(S, owner, producing) <= 0) return { ok: false, reason: "Aerodromda joy yo'q" };
+    if (def.plane && E.planeRoom(S, owner, producing) <= 0) return { ok: false, reason: "Aerodromda joy yöq" };
     return { ok: true };
   };
 
@@ -1121,7 +1121,7 @@ TB.E = (function () {
       if (q.progress >= cost - 0.01) {
         if (E.isStruct(cat)) {
           q.ready = true;
-          if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilishga tayyor' });
+          if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilişga tayyor' });
         } else {
           q.list.shift(); q.progress = 0;
           E.spawnUnit(S, owner, kind);

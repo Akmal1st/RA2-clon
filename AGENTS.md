@@ -1,10 +1,12 @@
-# AGENTS.md: Temir Bo'ron uchun agent qo'llanmasi
+# AGENTS.md: Temir Vodiy uchun agent qo'llanmasi
 
 Bu fayl OpenCode (va boshqa AI kod agentlari) loyihada ishni davom ettirishi uchun yozilgan.
 
 ## Loyiha nima
 
-**Temir Bo'ron**: brauzerda ishlaydigan izometrik real vaqt strategiya (RTS) o'yini. U C&C Red Alert 2 uslubidagi mexanikalardan ilhomlangan, lekin to'liq original.
+**Temir Vodiy**: brauzerda ishlaydigan izometrik real vaqt strategiya (RTS) o'yini. U C&C Red Alert 2 uslubidagi mexanikalardan ilhomlangan, lekin to'liq original.
+
+**Yozuv:** o'yinchiga ko'rinadigan barcha matnlar (UI, nomlar, kampaniya, README) o'zbek lotin alifbosining yangi (2026) variantida: o' → ö, g' → ğ, sh → ş, ch → ç; tutuq belgisi (ma'lumot) o'zgarmaydi. Kod, kalitlar, CSS sinflari va kod izohlari eski yozuvda qolishi mumkin. Sinovlardagi `text=...` selektorlari ham yangi yozuvda.
 
 - Til: o'yin interfeysi, README, commit xabarlari va izohlar **o'zbek tilida** (lotin yozuvi). Kod identifikatorlari ingliz tilida.
 - Build bosqichi yo'q: oddiy `<script>` teglari, global `TB` nomlar fazosi, ES modullar ishlatilmaydi. `index.html` ni `file://` orqali ochganda ham ishlashi shart.

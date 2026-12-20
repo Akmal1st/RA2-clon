@@ -1,5 +1,5 @@
 'use strict';
-// Texnikaning voksel modellari (Temir Bo'ronning o'z dizayni). 1 voksel = 1 dunyo birligi.
+// Texnikaning voksel modellari (Temir Vodiyning o'z dizayni). 1 voksel = 1 dunyo birligi.
 // Har bir model: hull (korpus, harakat kadri bilan), turret (minora, ixtiyoriy), pivot (minora o'qi korpusda).
 TB.VXM = (function () {
   const VX = TB.VX, M = VX.M;

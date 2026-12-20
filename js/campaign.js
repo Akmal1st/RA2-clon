@@ -8,55 +8,55 @@ TB.Campaign = (function () {
   // base: tayyor bino ro'yxati (start nuqtasiga nisbatan, dushman tomonga qarab).
   // units: [tur, soni]. ai: 'off' (faqat himoya), 'defend' (quradi, hujum qilmaydi), 'waves' (hujum qiladi).
   const CHAPTERS = [
-    { id: 'oquv', name: "O'quv mashg'uloti", faction: 0, tutorial: true },
-    { id: 'ittifoq', name: "Shimoliy Ittifoq yo'li", faction: 0 },
-    { id: 'legion', name: "Qizil Qum yo'li", faction: 1 },
+    { id: 'oquv', name: "Öquv maşğuloti", faction: 0, tutorial: true },
+    { id: 'ittifoq', name: "Şimoliy Ittifoq yöli", faction: 0 },
+    { id: 'legion', name: "Qizil Qum yöli", faction: 1 },
   ];
 
   const MISSIONS = [
     {
-      id: 'tut', chapter: 'oquv', title: "Birinchi qadamlar", place: "O'quv poligoni, ertalab",
+      id: 'tut', chapter: 'oquv', title: "Birinçi qadamlar", place: "Öquv poligoni, ertalab",
       seed: 1201, size: 40, seq: true,
       briefing: [
-        "Xush kelibsiz, kursant! Bu mashg'ulotda baza qurish, pul topish, qo'shin tayyorlash va hujum qilishni o'rganasiz.",
-        "Vazifalar birin-ketin ochiladi. Har bir vazifa ostida nima qilish kerakligi yozilgan maslahat chiqadi.",
-        "Instruktor Sabo: \"Poligonda xato qilish mumkin. Jangda esa yo'q. Shuning uchun hammasini shu yerda sinab ko'ring.\"",
+        "Xuş kelibsiz, kursant! Bu maşğulotda baza quriş, pul topiş, qöşin tayyorlaş va hujum qilişni örganasiz.",
+        "Vazifalar birin-ketin oçiladi. Har bir vazifa ostida nima qiliş kerakligi yozilgan maslahat çiqadi.",
+        "Instruktor Sabo: \"Poligonda xato qiliş mumkin. Jangda esa yöq. Şuning uçun hammasini şu yerda sinab köring.\"",
       ],
       player: { credits: 6000, base: [], units: [['mcv', 1], ['ltank', 2]] },
       enemy: { credits: 0, ai: 'off', base: [['barracks', 3, 2], ['power', 6, 1]], units: [['rifle', 2]] },
       objectives: [
-        { type: 'build', kind: 'hq', text: "Shtabni joylashtiring", hint: "Ko'chma shtabni bosib tanlang, keyin D tugmasini yoki pastdagi «Joylashtirish» tugmasini bosing." },
-        { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "«Binolar» bo'limidan Elektr stansiyasini bosing. Tayyor bo'lgach, shtab yonidagi bo'sh joyga qo'ying." },
-        { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yig'uvchi mashina keladi. U oltin rangli rudani yig'ib pulga aylantiradi." },
-        { type: 'build', kind: 'barracks', text: "Robot zavodi quring", hint: "Robot zavodi piyoda robotlarni yig'adi. Energiya yetmasa, qurilish sekinlashadi: paneldagi energiya ko'rsatkichiga qarang." },
-        { type: 'train', kind: 'rifle', n: 4, text: "4 ta android tayyorlang", hint: "«Piyoda» bo'limida Androidni 4 marta bosing. Robotlar zavoddan chiqib keladi." },
-        { type: 'destroyAll', text: "Dushman postini yo'q qiling", hint: "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), so'ng dushman binosini o'ng tugma bilan bosing (telefonda shunchaki bosing)." },
+        { type: 'build', kind: 'hq', text: "Ştabni joylaştiring", hint: "Köçma ştabni bosib tanlang, keyin D tugmasini yoki pastdagi «Joylaştiriş» tugmasini bosing." },
+        { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "«Binolar» bölimidan Elektr stansiyasini bosing. Tayyor bölgaç, ştab yonidagi böş joyga qöying." },
+        { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yiğuvçi maşina keladi. U oltin rangli rudani yiğib pulga aylantiradi." },
+        { type: 'build', kind: 'barracks', text: "Robot zavodi quring", hint: "Robot zavodi piyoda robotlarni yiğadi. Energiya yetmasa, quriliş sekinlaşadi: paneldagi energiya körsatkiçiga qarang." },
+        { type: 'train', kind: 'rifle', n: 4, text: "4 ta android tayyorlang", hint: "«Piyoda» bölimida Androidni 4 marta bosing. Robotlar zavoddan çiqib keladi." },
+        { type: 'destroyAll', text: "Duşman postini yöq qiling", hint: "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), söng duşman binosini öng tugma bilan bosing (telefonda şunçaki bosing)." },
       ],
       lose: 'base',
     },
     {
-      id: 'it1', chapter: 'ittifoq', title: 'Birinchi uchqun', place: "Oqtosh vodiysi, tong",
+      id: 'it1', chapter: 'ittifoq', title: 'Birinçi uçqun', place: "Oqtoş vodiysi, tong",
       seed: 4127, size: 48,
       briefing: [
-        "Qo'mondon, Qizil Qum Legioni Oqtosh vodiysiga oldingi post qurib oldi. Ular bu yerdan shimoldagi ruda konlarini nazorat qilmoqchi.",
-        "Sizga Ko'chma shtab va kichik razvedka guruhi berildi. Bazani yoying, iqtisodni yo'lga qo'ying va postni yer bilan yakson qiling.",
-        "General Sabo: \"Shoshilmang. Avval ruda, keyin tanklar. Vodiy sabrlilarga bo'ysunadi.\"",
+        "Qömondon, Qizil Qum Legioni Oqtoş vodiysiga oldingi post qurib oldi. Ular bu yerdan şimoldagi ruda konlarini nazorat qilmoqçi.",
+        "Sizga Köçma ştab va kiçik razvedka guruhi berildi. Bazani yoying, iqtisodni yölga qöying va postni yer bilan yakson qiling.",
+        "General Sabo: \"Şoşilmang. Avval ruda, keyin tanklar. Vodiy sabrlilarga böysunadi.\"",
       ],
       player: { credits: 4000, base: [], units: [['mcv', 1], ['ltank', 2], ['rifle', 4], ['rocket', 1]] },
       enemy: { credits: 0, ai: 'off', base: [['barracks', 3, 2], ['power', 6, 1], ['turret', 1, 5], ['turret', 5, 5], ['cannon', 3, 6]], units: [['rifle', 5], ['rocket', 2], ['ltank', 1]] },
       objectives: [
         { type: 'build', kind: 'refinery', text: "Ruda zavodini quring" },
-        { type: 'destroyAll', text: "Legion postini yo'q qiling" },
+        { type: 'destroyAll', text: "Legion postini yöq qiling" },
       ],
       lose: 'base',
     },
     {
-      id: 'it2', chapter: 'ittifoq', title: 'Dovonni ushlab tur', place: "Burgut dovoni, kechki payt",
+      id: 'it2', chapter: 'ittifoq', title: 'Dovonni uşlab tur', place: "Burgut dovoni, keçki payt",
       seed: 9021, size: 64,
       briefing: [
-        "Burgut dovonidagi radar minorasi butun shimoliy front bilan bog'lanishimizning yagona yo'li. Legion uni yo'q qilish uchun katta kuch to'plamoqda.",
-        "Qo'shimcha kuchlar 7 daqiqada yetib keladi. Shu vaqtgacha minorani har qanday narxda saqlab qoling.",
-        "Muhandis Lola: \"Minora yonida mudofaa qurilmalarini qurish uchun joy qoldirdik. Ulardan foydalaning.\"",
+        "Burgut dovonidagi radar minorasi butun şimoliy front bilan boğlanişimizning yagona yöli. Legion uni yöq qiliş uçun katta kuç töplamoqda.",
+        "Qöşimça kuçlar 7 daqiqada yetib keladi. Şu vaqtgaça minorani har qanday narxda saqlab qoling.",
+        "Muhandis Lola: \"Minora yonida mudofaa qurilmalarini quriş uçun joy qoldirdik. Ulardan foydalaning.\"",
       ],
       player: {
         credits: 3500,
@@ -69,8 +69,8 @@ TB.Campaign = (function () {
         units: [['ltank', 3], ['rifle', 6], ['rocket', 2]],
       },
       objectives: [
-        { type: 'survive', time: 420, text: "Qo'shimcha kuchlar kelguncha chidang",
-          reinforce: [['htank', 3], ['ltank', 3], ['rocket', 4]], arrive: "Qo'shimcha kuchlar yetib keldi! Dovon saqlab qolindi." },
+        { type: 'survive', time: 420, text: "Qöşimça kuçlar kelgunça çidang",
+          reinforce: [['htank', 3], ['ltank', 3], ['rocket', 4]], arrive: "Qöşimça kuçlar yetib keldi! Dovon saqlab qolindi." },
         { type: 'protect', tag: 'protect', text: "Radar minorasini saqlab qoling" },
       ],
       lose: 'base',
@@ -80,8 +80,8 @@ TB.Campaign = (function () {
       seed: 3310, size: 64,
       briefing: [
         "Legion Qorasuvda \"Temir yurak\" deb atalgan texnologiya markazini qurdi. U yerda ularning yangi qurollari loyihalanmoqda.",
-        "Markazni vayron qilmang: uni muhandislar bilan egallab oling, so'ngra Legion bazasini butunlay yo'q qiling.",
-        "General Sabo: \"Bu urushning burilish nuqtasi. Markaz biz bilan bo'lsa, Legion boshsiz qoladi.\"",
+        "Markazni vayron qilmang: uni muhandislar bilan egallab oling, söngra Legion bazasini butunlay yöq qiling.",
+        "General Sabo: \"Bu uruşning buriliş nuqtasi. Markaz biz bilan bölsa, Legion boşsiz qoladi.\"",
       ],
       player: {
         credits: 5000,
@@ -95,17 +95,17 @@ TB.Campaign = (function () {
       },
       objectives: [
         { type: 'capture', tag: 'capture', text: "Texnologiya markazini muhandis bilan egallang" },
-        { type: 'destroyAll', text: "Legion bazasini yo'q qiling" },
+        { type: 'destroyAll', text: "Legion bazasini yöq qiling" },
       ],
       lose: 'base',
     },
     {
-      id: 'lg1', chapter: 'legion', title: "Qum bo'roni", place: "Sariqqum cho'li, tush payti",
+      id: 'lg1', chapter: 'legion', title: "Qum böroni", place: "Sariqqum çöli, tuş payti",
       seed: 5560, size: 48,
       briefing: [
-        "Legioner, Ittifoq cho'l chekkasida yangi bazani quvvatlantirmoqda. Elektr stansiyalarisiz ularning mudofaasi ko'r va kar.",
-        "Bazamiz yo'q, qo'shimcha kuch kelmaydi. Faqat zarba guruhingiz bor. Barcha elektr stansiyalarini yo'q qiling.",
-        "Polkovnik Tursun: \"Qum bo'roni 15 daqiqada ko'tariladi. Undan oldin ishni bitiring. Har bir tank hisobda.\"",
+        "Legioner, Ittifoq çöl çekkasida yangi bazani quvvatlantirmoqda. Elektr stansiyalarisiz ularning mudofaasi kör va kar.",
+        "Bazamiz yöq, qöşimça kuç kelmaydi. Faqat zarba guruhingiz bor. Barça elektr stansiyalarini yöq qiling.",
+        "Polkovnik Tursun: \"Qum böroni 15 daqiqada kötariladi. Undan oldin işni bitiring. Har bir tank hisobda.\"",
       ],
       player: { credits: 0, base: [], units: [['ltank', 4], ['htank', 2], ['grenad', 3], ['rocket', 2], ['rifle', 3]] },
       enemy: {
@@ -114,18 +114,18 @@ TB.Campaign = (function () {
         units: [['rifle', 4], ['rocket', 2], ['ltank', 2]],
       },
       objectives: [
-        { type: 'destroyKind', kind: 'power', text: "Barcha elektr stansiyalarini yo'q qiling" },
-        { type: 'deadline', time: 900, text: "Qum bo'roni ko'tarilguncha ulguring" },
+        { type: 'destroyKind', kind: 'power', text: "Barça elektr stansiyalarini yöq qiling" },
+        { type: 'deadline', time: 900, text: "Qum böroni kötarilgunça ulguring" },
       ],
       lose: 'units',
     },
     {
-      id: 'lg2', chapter: 'legion', title: 'Ruda daryosi', place: "Oltinsoy, yomg'irli kun",
+      id: 'lg2', chapter: 'legion', title: 'Ruda daryosi', place: "Oltinsoy, yomğirli kun",
       seed: 7788, size: 64,
       briefing: [
-        "Legion urush mashinasi rudaga muhtoj. Oltinsoy konlari mintaqadagi eng boylari, ammo Ittifoq ham ularni ko'zlab turibdi.",
-        "Ruda yig'uvchilarni ishga tushiring va $7000 lik ruda yig'ing. Ittifoq hujumlarini qaytarib, bazani saqlang.",
-        "Polkovnik Tursun: \"Ruda bu qon. Har bir ruda yig'uvchi bitta tank qiymatiga teng, ularni asrang.\"",
+        "Legion uruş maşinasi rudaga muhtoj. Oltinsoy konlari mintaqadagi eng boylari, ammo Ittifoq ham ularni közlab turibdi.",
+        "Ruda yiğuvçilarni işga tuşiring va $7000 lik ruda yiğing. Ittifoq hujumlarini qaytarib, bazani saqlang.",
+        "Polkovnik Tursun: \"Ruda bu qon. Har bir ruda yiğuvçi bitta tank qiymatiga teng, ularni asrang.\"",
       ],
       player: {
         credits: 2500,
@@ -138,17 +138,17 @@ TB.Campaign = (function () {
         units: [['ltank', 2], ['rifle', 4]],
       },
       objectives: [
-        { type: 'harvest', amount: 7000, text: "$7000 lik ruda yig'ing" },
+        { type: 'harvest', amount: 7000, text: "$7000 lik ruda yiğing" },
       ],
       lose: 'base',
     },
     {
-      id: 'lg3', chapter: 'legion', title: "So'nggi hujum", place: "Shimoliy qal'a, qish",
+      id: 'lg3', chapter: 'legion', title: "Sönggi hujum", place: "Şimoliy qal'a, qiş",
       seed: 2468, size: 80,
       briefing: [
-        "Ittifoqning so'nggi tayanchi Shimoliy qal'a. Ular orbital zarba qurilmasini ishga tushirishga oz qoldi.",
-        "Avval orbital qurilmani yo'q qiling, keyin qal'ani yer bilan yakson qiling. Bu urushning oxirgi jangi.",
-        "Polkovnik Tursun: \"Tarix g'oliblarni eslaydi. Bugun biz tarix yozamiz.\"",
+        "Ittifoqning sönggi tayançi Şimoliy qal'a. Ular orbital zarba qurilmasini işga tuşirişga oz qoldi.",
+        "Avval orbital qurilmani yöq qiling, keyin qal'ani yer bilan yakson qiling. Bu uruşning oxirgi jangi.",
+        "Polkovnik Tursun: \"Tarix ğoliblarni eslaydi. Bugun biz tarix yozamiz.\"",
       ],
       player: {
         credits: 6000,
@@ -162,8 +162,8 @@ TB.Campaign = (function () {
         units: [['ltank', 3], ['laser', 1], ['rifle', 5], ['sniper', 1], ['rocket', 2]],
       },
       objectives: [
-        { type: 'destroyTag', tag: 'target', text: "Orbital zarba qurilmasini yo'q qiling" },
-        { type: 'destroyAll', text: "Shimoliy qal'ani yo'q qiling" },
+        { type: 'destroyTag', tag: 'target', text: "Orbital zarba qurilmasini yöq qiling" },
+        { type: 'destroyAll', text: "Şimoliy qal'ani yöq qiling" },
       ],
       lose: 'base',
     },
@@ -270,7 +270,7 @@ TB.Campaign = (function () {
     const lose = m.lose === 'units'
       ? !S.entities.some((e) => !e.dead && e.owner === 0 && e.t === 'u')
       : !hasBase(S, 0);
-    if (lose) { S.mission.failed = m.lose === 'units' ? "Zarba guruhi yo'q qilindi" : 'Bazangiz vayron qilindi'; return 'loss'; }
+    if (lose) { S.mission.failed = m.lose === 'units' ? "Zarba guruhi yöq qilindi" : 'Bazangiz vayron qilindi'; return 'loss'; }
     return null;
   }
 

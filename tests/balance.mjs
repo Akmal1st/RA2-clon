@@ -42,7 +42,7 @@ for (const c of TB_COLONIES()) {
   }, c);
   const lab = LAB[c.aiFaction].filter((k) => r.built[k]);
   const own = r.built[OWN[c.colony]] || 0;
-  console.log(`AI ${c.colony.padEnd(8)} tech ${String(r.techAt).padStart(4)} s | lab: ${lab.join(', ') || '-'} | koloniya obyekti (${OWN[c.colony]}): ${own}`);
+  console.log(`AI ${c.colony.padEnd(8)} teç ${String(r.techAt).padStart(4)} s | lab: ${lab.join(', ') || '-'} | koloniya obyekti (${OWN[c.colony]}): ${own}`);
   if (r.colony !== c.colony) fail(`AI koloniyasi ${c.colony} emas: ${r.colony}`);
   if (r.techAt < 0) fail(`AI (${c.colony}) Tadqiqot markazini qurmadi`);
   if (lab.length < 2) fail(`AI (${c.colony}) laboratoriya obyektlarini deyarli qurmadi: ${lab.join(', ')}`);
@@ -106,13 +106,13 @@ const rows = await page.evaluate((DUELS) => {
   }
   return out;
 }, DUELS);
-console.log('\nTeng narxli duellar ($6000, 3 xarita): A g\'alabalari, qolgan qiymat');
+console.log('\nTeng narxli duellar ($6000, 3 xarita): A ğalabalari, qolgan qiymat');
 for (const r of rows) {
   const ratio = (r.valA + 1) / (r.valB + 1);
-  const flag = ratio > 4 && r.valA > 1500 ? '  <- A juda kuchli' : ratio < 0.25 && r.valB > 1500 ? '  <- A juda kuchsiz' : '';
+  const flag = ratio > 4 && r.valA > 1500 ? '  <- A juda kuçli' : ratio < 0.25 && r.valB > 1500 ? '  <- A juda kuçsiz' : '';
   console.log(`${r.a.padEnd(7)} vs ${r.b.padEnd(7)} ${r.wins}/3   $${String(r.valA).padStart(5)} : $${String(r.valB).padStart(5)}${flag}`);
 }
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
-console.log(process.exitCode ? 'BALANS SINOVI MUVAFFAQIYATSIZ' : "BALANS SINOVI O'TDI");
+console.log(process.exitCode ? 'BALANS SINOVI MUVAFFAQIYATSIZ' : "BALANS SINOVI ÖTDI");

@@ -26,5 +26,5 @@ http.createServer(async (req, res) => {
     res.writeHead(404); res.end('Not found');
   }
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Temir Bo'ron: http://localhost:${PORT}/  (to'xtatish: Ctrl+C)`);
+  console.log(`Temir Vodiy: http://localhost:${PORT}/  (to'xtatish: Ctrl+C)`);
 });

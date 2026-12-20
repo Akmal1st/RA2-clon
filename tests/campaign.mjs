@@ -65,19 +65,19 @@ const res = await page.evaluate(() => {
 });
 for (const r of res.out) {
   console.log(r);
-  if (r.pb !== r.wantPb || r.eb !== r.wantEb) fail(r.id + ': binolar to\'liq joylashmadi');
-  if (r.pu !== r.wantPu || r.eu !== r.wantEu) fail(r.id + ': birliklar to\'liq joylashmadi');
-  if (r.over === 'loss') fail(r.id + ': 90 soniyada mag\'lubiyat');
-  if (!r.reloaded) fail(r.id + ': saqlash/yuklashda missiya yo\'qoldi');
+  if (r.pb !== r.wantPb || r.eb !== r.wantEb) fail(r.id + ': binolar töliq joylaşmadi');
+  if (r.pu !== r.wantPu || r.eu !== r.wantEu) fail(r.id + ': birliklar töliq joylaşmadi');
+  if (r.over === 'loss') fail(r.id + ': 90 soniyada mağlubiyat');
+  if (!r.reloaded) fail(r.id + ': saqlaş/yuklaşda missiya yöqoldi');
 }
 console.log({ lg1: res.lg1, it2: res.it2, it2b: res.it2b, it3cap: res.it3cap, tutEarly: res.tutEarly, tutSeq: res.tutSeq, hint: res.hint });
-if (res.lg1 !== 'win') fail('destroyKind g\'alaba bermadi');
-if (res.it2 !== 'loss') fail('protect mag\'lubiyat bermadi');
-if (res.it2b !== 'win') fail('survive g\'alaba bermadi');
+if (res.lg1 !== 'win') fail('destroyKind ğalaba bermadi');
+if (res.it2 !== 'loss') fail('protect mağlubiyat bermadi');
+if (res.it2b !== 'win') fail('survive ğalaba bermadi');
 if (!res.it3cap) fail('capture vazifasi');
-if (res.tutEarly) fail("o'quv: vazifa navbatsiz bajarildi");
-if (!res.tutSeq) fail("o'quv: ketma-ket vazifalar ishlamadi");
-if (!res.hint) fail("o'quv: maslahat ko'rinmadi");
+if (res.tutEarly) fail("öquv: vazifa navbatsiz bajarildi");
+if (!res.tutSeq) fail("öquv: ketma-ket vazifalar işlamadi");
+if (!res.hint) fail("öquv: maslahat körinmadi");
 
 // 3. Interfeys: menyu → kampaniya → brifing → missiya
 await page.click('text=Kampaniya');
@@ -87,12 +87,12 @@ await page.screenshot({ path: resolve(OUTDIR, 'campaign-menu.png') });
 await page.click('.mission:not(.tutorial) >> nth=0');
 await page.waitForTimeout(300);
 await page.screenshot({ path: resolve(OUTDIR, 'campaign-briefing.png') });
-await page.click('text=Boshlash', { noWaitAfter: true });
+await page.click('text=Boşlaş', { noWaitAfter: true });
 await page.mouse.move(600, 430);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: resolve(OUTDIR, 'campaign-mission.png') });
 const hud = await page.evaluate(() => document.querySelector('#objectives').innerText);
-if (!hud.includes('Ruda zavodini')) fail('vazifalar paneli ko\'rinmadi');
+if (!hud.includes('Ruda zavodini')) fail('vazifalar paneli körinmadi');
 // G'alaba oynasi va progress
 await page.evaluate(() => { const S = TB.UI.state; S.entities.forEach((e) => { if (e.owner === 1) e.dead = true; });
   S.mission.done[0] = true; });
@@ -101,8 +101,8 @@ await page.screenshot({ path: resolve(OUTDIR, 'campaign-win.png') });
 const prog = await page.evaluate(() => TB.Campaign.progress());
 console.log('progress', prog);
 if (!prog.stars.it1) fail('progress saqlanmadi');
-if (!(await page.evaluate(() => TB.Campaign.unlocked('it2')))) fail('keyingi missiya ochilmadi');
+if (!(await page.evaluate(() => TB.Campaign.unlocked('it2')))) fail('keyingi missiya oçilmadi');
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
-console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'KAMPANIYA SINOVI O\'TDI');
+console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'KAMPANIYA SINOVI ÖTDI');

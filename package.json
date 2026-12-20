@@ -2,7 +2,7 @@
   "name": "temir-boron",
   "version": "1.0.0",
   "private": true,
-  "description": "Temir Bo'ron: brauzerda ishlaydigan izometrik RTS (vanilla JS, 2D canvas)",
+  "description": "Temir Vodiy: brauzerda ishlaydigan izometrik RTS (vanilla JS, 2D canvas)",
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs 8080",
