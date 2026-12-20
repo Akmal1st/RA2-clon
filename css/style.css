@@ -319,3 +319,14 @@ button.danger { background: linear-gradient(#6a2620, #461612) !important; border
 #selinfo .sbtns { display: flex; gap: 4px; flex-wrap: wrap; }
 #selinfo .sbtns button { flex: 1 1 auto; }
 #tabs button { letter-spacing: -0.6px; }
+
+/* ===================== Nomlar o'rniga ikonkalar ===================== */
+.bbtn canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.bbtn .lbl { display: none; }
+#tabs button { position: relative; padding: 1px 0 !important; height: 30px; display: flex; align-items: center; justify-content: center; }
+#tabs button canvas { width: 40px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+#tabs button:not(.active) canvas { filter: saturate(0.5) brightness(0.8); }
+#tabs button .key { position: absolute; right: 2px; bottom: 0; font-size: 8px; line-height: 9px; color: #ffd860; opacity: 0.8; pointer-events: none; }
+#selinfo .chip { display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 0 0; }
+#selinfo .chip canvas { width: 32px; height: 24px; image-rendering: pixelated; }
+@media (max-width: 760px) and (orientation: portrait) { #tabs button { height: 34px; } #tabs button canvas { width: 46px; height: 34px; } }

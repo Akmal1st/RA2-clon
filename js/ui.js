@@ -31,6 +31,15 @@ TB.UI = (function () {
     vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame'],
     airsea: ['gunboat', 'destroyer', 'heli'],
   };
+  // Tablar nom o'rniga ikonka bilan: [ikonka uchun birlik/bino, tezkor tugma]
+  const TAB_ICONS = { building: ['refinery', 'Q'], defense: ['turret', 'T'], infantry: ['rifle', 'W'], vehicle: ['ltank', 'E'], airsea: ['heli', 'R'] };
+  const smallIcons = {};
+  function smallIcon(kind) {
+    if (!smallIcons[kind]) smallIcons[kind] = TB.R.icon(kind, 0);
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    c.getContext('2d').drawImage(smallIcons[kind], 0, 0);
+    return c;
+  }
 
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
@@ -558,7 +567,7 @@ TB.UI = (function () {
         const ic = TB.R.icon(kind, 0);
         el.appendChild(ic);
         el.insertAdjacentHTML('beforeend',
-          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
+          `<div class="prog"></div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -569,7 +578,16 @@ TB.UI = (function () {
         buttons[kind] = { el, prog: el.querySelector('.prog'), badge: el.querySelector('.badge'), state: el.querySelector('.state') };
       }
     }
-    document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+    document.querySelectorAll('#tabs button').forEach((b) => {
+      b.onclick = () => setTab(b.dataset.tab);
+      const ti = TAB_ICONS[b.dataset.tab];
+      if (ti && !b.querySelector('canvas')) {
+        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());
+        b.textContent = '';
+        b.appendChild(smallIcon(ti[0]));
+        b.insertAdjacentHTML('beforeend', `<span class="key">${ti[1]}</span>`);
+      }
+    });
     setTab(ui.tab);
   }
 
@@ -668,9 +686,10 @@ TB.UI = (function () {
       const counts = {};
       for (const e of sel) counts[e.kind] = (counts[e.kind] || 0) + 1;
       box.innerHTML = `<div class="sname">${sel.length} ta tanlangan</div>` +
-        '<div class="chips">' + Object.entries(counts).map(([k, n]) => `<span class="chip">${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)} <b>×${n}</b></span>`).join('') + '</div>' +
+        '<div class="chips">' + Object.entries(counts).map(([k, n]) => `<span class="chip" data-kind="${k}" title="${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)}"><b>×${n}</b></span>`).join('') + '</div>' +
         (sel.some((e) => e.owner === 0 && e.t === 'u') ? `<div class="sbtns"><button data-act="stop" title="To'xtash (S)">To'xta</button><button data-act="amove" title="Hujumkor yurish (A yoki Ctrl + o'ng tugma)">Hujum yurishi</button></div>` : '');
     }
+    box.querySelectorAll('.chip[data-kind]').forEach((c) => c.prepend(smallIcon(c.dataset.kind)));
     box.querySelectorAll('button').forEach((b) => { b.onclick = () => selAction(b.dataset.act); });
   }
 
