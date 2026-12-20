@@ -24,8 +24,8 @@ Hech qanday build kerak emas:
 ## O'yin
 
 **Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
-- **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
-- **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
+- **Shimoliy Ittifoq** (ko'k): Snayper; laboratoriyadan keyin Soya razvedkachi (qimirlamasa ko'rinmas, nishonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli to'p minorasi (chiziq bo'ylab teshib otadi); superqurol: Orbital zarba
+- **Qizil Qum Legioni** (qizil): Granatachi; laboratoriyadan keyin Temir gvardiyachi (zirhli piyoda, minigun), Qo'chqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlashtirish); superqurol: Ballistik raketa
 
 **O'quv mashg'uloti** (Kampaniya menyusining yuqorisida): yangi boshlovchilar uchun. Vazifalar birin-ketin ochiladi va har birining ostida nima qilish kerakligi haqida maslahat chiqadi: shtabni joylashtirish, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlash va hujum.
 
@@ -53,6 +53,7 @@ Hech qanday build kerak emas:
 - Zirh/kallak tizimi: har bir qurol har xil nishonga har xil samarali
 - 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum to'lqinlari yuboradi, bazasini himoya qiladi, binolarini ta'mirlaydi va og'ir shikastlangan texnikani ta'mirga olib qaytadi
 - **Dala ta'miri:** texnika zavodi yonida to'xtab turgan texnika sekin tiklanadi (narxi binolar ta'miri kabi)
+- **Ta'mirlash ustaxonasi** (Texnika zavodidan keyin): yonidagi texnika va vertolyotlar sekundiga 12% tiklanadi; **Dala gospitali** (Kazarmadan keyin): askarlar sekundiga 10% bepul davolanadi
 - Guruhlar (Ctrl+1..9), hujumkor yurish, yig'ilish nuqtasi, ta'mirlash, sotish, veteranlik yulduzlari
 - WebAudio bilan sintezlangan ovoz effektlari va fon musiqasi
 

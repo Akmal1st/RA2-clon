@@ -5,8 +5,8 @@ TB.AI = (function () {
   const E = () => TB.E;
   const PLAN = [
     ['power', 1], ['refinery', 1], ['barracks', 1], ['power', 2], ['factory', 1], ['turret', 1],
-    ['refinery', 2], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
-    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2],
+    ['refinery', 2], ['depot', 1], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
+    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2], ['hospital', 1],
     ['power', 7], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 8],
   ];
 
@@ -121,6 +121,7 @@ TB.AI = (function () {
 
     // 1. Qurilish: binolar va mudofaa alohida navbatda, parallel quriladi
     const sup = p.faction === 0 ? 'orbital' : 'missile';
+    const lab = p.faction === 0 ? 'railgun' : 'vortex';
     for (const cat of TB.STRUCT_CATS) {
       const bq = p.queues[cat];
       if (bq.ready) {
@@ -138,6 +139,7 @@ TB.AI = (function () {
         else {
           for (let [k, n] of PLAN) {
             if (k === 'SUPER') k = sup;
+            if (k === 'LAB') k = lab;
             if (E().catOf(k) !== cat) continue;
             if (ai.skip[k] && S.time < ai.skip[k]) continue;
             if (k === 'shipyard' && !ai.water) continue;
@@ -172,6 +174,7 @@ TB.AI = (function () {
       const inf = ['rifle', 'rifle', 'rocket'];
       if (p.faction === 1) inf.push('grenad', 'grenad');
       else if (counts.radar) inf.push('sniper');
+      if (counts.tech) inf.push(p.faction === 0 ? 'shadow' : 'guard', p.faction === 0 ? 'rifle' : 'guard');
       // Vaqti-vaqti bilan muhandis
       const engs = S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'engineer').length;
       if (S.time > 200 && engs < 1 && p.credits > 1200 && Math.random() < 0.25) E().enqueue(S, 1, 'engineer');
@@ -227,11 +230,14 @@ TB.AI = (function () {
     const gx = base.x + (playerBase.x - base.x) * 0.22, gy = base.y + (playerBase.y - base.y) * 0.22;
     ai.gather = { x: gx, y: gy };
 
-    // Og'ir shikastlangan texnikani zavod yoniga chekintirish (u yerda dala ta'miri bor)
-    const shop = S.entities.find((e) => !e.dead && e.owner === 1 && e.kind === 'factory' && e.built >= 1);
+    // Og'ir shikastlanganlarni chekintirish: texnika ustaxonaga (yo'q bo'lsa zavodga), piyoda gospitalga
+    const mine = (k) => S.entities.find((e) => !e.dead && e.owner === 1 && e.kind === k && e.built >= 1);
+    const depot = mine('depot') || mine('factory'), hosp = mine('hospital');
     for (const u of army) {
       const d = TB.UNITS[u.kind];
-      if (d.infantry || d.air || d.naval) continue;
+      if (d.air || d.naval) continue;
+      const shop = d.infantry ? hosp : depot;
+      if (d.infantry && !shop) continue;
       if (!u.retreat && shop && u.hp < d.hp * 0.3) {
         u.retreat = true; u.wave = false; u.target = 0;
         E().orderMove(S, u, (shop.tx + shop.w / 2) * T + (Math.random() - 0.5) * T * 3, (shop.ty + shop.h + 1.5) * T);

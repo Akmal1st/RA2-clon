@@ -149,6 +149,75 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (c.fallback !== 'arctic') fail("noma'lum koloniya birinchisiga tushmadi: " + c.fallback);
 }
 
+// Ta'mirlash ustaxonasi va dala gospitali
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E;
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    const T = TB.TILE, p = S.players[0]; p.credits = 5000;
+    const d = E.createBuilding(S, 0, 'depot', 6, 6, true), h = E.createBuilding(S, 0, 'hospital', 12, 6, true);
+    const tank = E.createUnit(S, 0, 'ltank', (d.tx + 1) * T, (d.ty + d.h + 1) * T); tank.hp = 50;
+    const inf = E.createUnit(S, 0, 'rifle', (h.tx + 1) * T, (h.ty + h.h + 1) * T); inf.hp = 10;
+    const c0 = p.credits;
+    for (let i = 0; i < 60; i++) G.step(S, 0.05);
+    return { tank: tank.hp, inf: inf.hp, spent: c0 - p.credits };
+  });
+  if (!(r.tank > 120)) fail("ustaxona texnikani ta'mirlamadi: " + JSON.stringify(r));
+  if (!(r.inf > 20)) fail('gospital askarni davolamadi: ' + JSON.stringify(r));
+  if (!(r.spent > 0)) fail("ustaxona ta'miri pul olmadi: " + JSON.stringify(r));
+}
+
+// Laboratoriya obyektlari: qalqon, taran, ko'rinmaslik, belgi, zirhli piyoda, relsli to'p, qum girdobi
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, T = TB.TILE, out = {};
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    S.entities.filter((e) => e.t === 'u').forEach((e) => { e.dead = true; });
+    const U = (o, k, tx, ty) => E.createUnit(S, o, k, tx * T + T / 2, ty * T + T / 2);
+    // Qalqon: 100 zarar qalqonga tushadi, HP o'zgarmaydi; 4 s dan keyin tiklanadi
+    const sh = U(0, 'laser', 10, 30); E.damage(S, sh, 100, 'super', null);
+    out.shield = [Math.round(sh.hp), Math.round(sh.shield)];
+    // Zirhli piyoda: o'q 50%, snayper 100%
+    const gd = U(1, 'guard', 30, 30); const h0 = gd.hp; E.damage(S, gd, 100, 'bullet', null); out.guardBullet = h0 - gd.hp;
+    const h1 = gd.hp; E.damage(S, gd, 100, 'sniper', null); out.guardSniper = h1 - gd.hp;
+    // Belgi: +25%
+    const tk = U(1, 'ltank', 34, 30); tk.markT = S.time + 5; const h2 = tk.hp; E.damage(S, tk, 100, 'super', null); out.mark = h2 - tk.hp;
+    // Taran: tegib turgan tankka 200 (yengil zirh 1.0)
+    const rm = E.createUnit(S, 1, 'flame', 20 * T, 20 * T), vic = E.createUnit(S, 0, 'htank', 20 * T + 22, 20 * T);
+    const hv = vic.hp; E.updateUnit(S, rm, 0.05); out.ram = Math.round(hv - vic.hp); out.ramT = rm.ramT > S.time;
+    // Old tomon: oldidan 100 zarar 70 bo'ladi
+    rm.dir = 0; const hr = rm.hp; E.damage(S, rm, 100, 'super', { x: rm.x + 50, y: rm.y, owner: 0 }); out.front = Math.round(hr - rm.hp);
+    // Ko'rinmaslik
+    const sd = U(0, 'shadow', 5, 40);
+    for (let i = 0; i < 50; i++) { S.time += 0.05; E.updateUnit(S, sd, 0.05); }
+    out.cloaked = !!sd.cloaked && E.cloakedFrom(sd, 1);
+    const spy = U(1, 'rifle', 6, 40); E.updateUnit(S, sd, 0.05); out.revealed = !E.cloakedFrom(sd, 1);
+    return out;
+  });
+  if (JSON.stringify(r.shield) !== JSON.stringify([450, 150])) fail('qalqon: ' + JSON.stringify(r));
+  if (Math.round(r.guardBullet) !== 50 || Math.round(r.guardSniper) !== 100) fail('zirhli piyoda: ' + JSON.stringify(r));
+  if (Math.round(r.mark) !== 125) fail('belgi: ' + JSON.stringify(r));
+  if (r.ram !== 200 || !r.ramT) fail('taran: ' + JSON.stringify(r));
+  if (r.front !== 70) fail("old zirh: " + JSON.stringify(r));
+  if (!r.cloaked || !r.revealed) fail("ko'rinmaslik: " + JSON.stringify(r));
+  const r2 = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, T = TB.TILE;
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    S.entities.filter((e) => e.t === 'u').forEach((e) => { e.dead = true; });
+    const rg = E.createBuilding(S, 0, 'railgun', 10, 10, true);
+    const a = E.createUnit(S, 1, 'ltank', 14 * T, 10.5 * T), b = E.createUnit(S, 1, 'ltank', 17 * T, 10.5 * T);
+    rg.tdir = 0; S.players[0].lowPower = false;
+    G.computeVisibility(S);
+    for (let i = 0; i < 80; i++) { S.time += 0.05; E.updateBuilding(S, rg, 0.05); }
+    const vx = E.createBuilding(S, 1, 'vortex', 30, 30, true);
+    const v = E.createUnit(S, 0, 'ltank', 31 * T, 32 * T); const hv = v.hp;
+    E.updateBuilding(S, vx, 0.05);
+    return { a: TB.UNITS.ltank.hp - a.hp, b: TB.UNITS.ltank.hp - b.hp, vdmg: hv - v.hp, slow: E.speedMult(S, v) };
+  });
+  if (!(r2.a > 0 && r2.b > 0)) fail("relsli to'p teshib o'tmadi: " + JSON.stringify(r2));
+  if (!(r2.vdmg > 0) || Math.abs(r2.slow - 0.6) > 1e-6) fail('qum girdobi: ' + JSON.stringify(r2));
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

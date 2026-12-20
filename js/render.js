@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -924,7 +924,10 @@ TB.R = (function () {
     let pose = moving ? ((Math.floor(e.anim / (Math.PI / 2)) % 4) + 4) % 4 : 0;
     if (d.weapon && e.cool > d.weapon.rate * 0.78 && e.target) pose = 4;
     const s = infSprite(e.kind, e.owner, e.dir, pose, Z);
+    // Ko'rinmas holatdagi o'z razvedkachimiz yarim shaffof (dushman payqagani ham shunday)
+    if (e.cloaked) g.globalAlpha = 0.4;
     g.drawImage(s.c, x - s.ox, y - s.oy);
+    g.globalAlpha = 1;
   }
 
   // ---------- Voksel binolar ----------
@@ -1270,6 +1273,7 @@ TB.R = (function () {
           const [x, y] = L(e.x, e.y, h);
           const w = Math.round((d.infantry ? 12 : d.radius * 2.4) * Z);
           hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
+          if (d.shield) { const sw = Math.round(w * Math.max(0, e.shield || 0) / d.shield.max); g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y - 3, Math.round(w) + 2, 2); g.fillStyle = '#7fd6ff'; g.fillRect(Math.round(x - w / 2), y - 3, sw, 1); }
           if (e.kind === 'harvester' && isSel) { g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 3, Math.round(w * (e.cargo / d.capacity)), 1); }
           if (e.kills >= 3) { TB.PX.glyph(g, 'star', x - (e.kills >= 7 ? 4 : 1), y - 4, '#f0cd45'); if (e.kills >= 7) TB.PX.glyph(g, 'star', x + 1, y - 4, '#f0cd45'); }
         }
@@ -1383,8 +1387,9 @@ TB.R = (function () {
           const [x, y] = P(f.x, f.y, f.z || 12), [x2, y2] = P(f.x2, f.y2, f.z2 || 6);
           const col = TB.TEAMS[f.team] ? TB.TEAMS[f.team].light : '#9cf';
           g.save(); g.globalAlpha = 1 - k; g.lineCap = 'round';
-          g.strokeStyle = col; g.lineWidth = 6; g.globalAlpha = (1 - k) * 0.35; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
-          g.globalAlpha = 1 - k; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+          const wd = f.wide ? 1.8 : 1;
+          g.strokeStyle = col; g.lineWidth = 6 * wd; g.globalAlpha = (1 - k) * 0.35; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+          g.globalAlpha = 1 - k; g.strokeStyle = '#fff'; g.lineWidth = 2 * wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
           g.restore();
           break;
         }
@@ -1406,9 +1411,33 @@ TB.R = (function () {
           g.beginPath(); g.ellipse(x, y, r * 1.414, r * 0.707, 0, 0, 7); g.stroke();
           break;
         }
+        case 'pulse': {
+          // Qum girdobi to'lqini: kengayuvchi qum halqasi
+          const [x, y] = P(f.x, f.y);
+          const r = f.r * (0.2 + k * 0.8);
+          g.strokeStyle = `rgba(226,190,110,${(1 - k) * 0.85})`; g.lineWidth = 5 * (1 - k) + 1;
+          g.beginPath(); g.ellipse(x, y, r * 1.414, r * 0.707, 0, 0, 7); g.stroke();
+          g.fillStyle = `rgba(200,160,80,${(1 - k) * 0.18})`; g.fill();
+          break;
+        }
+        case 'bubble': {
+          // Qalqon tanki: zarba tekkanda energiya qalqoni ko'rinadi
+          const [x, y] = P(f.x, f.y, 8);
+          g.strokeStyle = `rgba(140,220,255,${(1 - k) * 0.9})`; g.lineWidth = 1.5;
+          g.beginPath(); g.ellipse(x, y, f.r * 1.3, f.r * 0.9, 0, 0, 7); g.stroke();
+          g.fillStyle = `rgba(120,200,255,${(1 - k) * 0.2})`; g.fill();
+          break;
+        }
         case 'spark': {
           const [x, y] = P(f.x, f.y, f.z || 6);
           g.fillStyle = `rgba(255,200,100,${1 - k})`; g.fillRect(x - 1.5, y - 1.5, 3, 3);
+          break;
+        }
+        case 'heal': {
+          // Davolash: ko'tarilayotgan yashil "+" belgisi (piksel)
+          const [x, y] = P(f.x, f.y, (f.z || 10) + k * 14);
+          g.fillStyle = `rgba(110,255,130,${1 - k})`;
+          g.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 6); g.fillRect(Math.round(x) - 3, Math.round(y) - 1, 6, 2);
           break;
         }
         case 'smoke': {

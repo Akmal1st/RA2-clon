@@ -15,9 +15,9 @@ TB.BUILDABLE = [true, true, false, false, false];
 // Fraksiyalar (o'yinchi ulardan birini tanlaydi). TB.TEAMS — egasi bo'yicha ranglar (0: o'yinchi, 1: AI, 2: neytral)
 TB.FACTIONS = [
   { id: 0, name: "Shimoliy Ittifoq", color: '#3d8fe0', dark: '#1c4b80', light: '#9ccbff', mini: '#4da3ff',
-    desc: "Yuqori texnologiya: snayperlar, lazer tanklari va orbital zarba." },
+    desc: "Yuqori texnologiya: snayperlar, qalqonli tanklar, relsli to'p va orbital zarba." },
   { id: 1, name: "Qizil Qum Legioni", color: '#d9473b', dark: '#7a1f18', light: '#ffa197', mini: '#ff5a4a',
-    desc: "Qo'pol kuch: granatachilar, olovli tanklar va ballistik raketa." },
+    desc: "Qo'pol kuch: granatachilar, taran tanklari, qum girdobi va ballistik raketa." },
 ];
 // Koloniyalar: har fraksiyada 3 ta, har biri doimiy bonus beradi (laboratoriya obyektlari keyingi bosqichlarda)
 // Bonus kalitlari: bldHp — binolar mustahkamligi, repair — bino ta'miri tezligi, airCost — Aerodrom va samolyotlar narxi,
@@ -48,14 +48,18 @@ TB.setFactions = function (playerFaction) {
 
 // Jangovar kallak turlari va zirhga nisbatan samaradorlik
 TB.WARHEAD = {
-  bullet:    { none: 1.0,  light: 0.6, heavy: 0.25, building: 0.25 },
-  rocket:    { none: 0.3,  light: 1.0, heavy: 1.0,  building: 0.75 },
-  shell:     { none: 0.45, light: 0.9, heavy: 1.0,  building: 0.9 },
-  artillery: { none: 1.0,  light: 0.8, heavy: 0.55, building: 1.1 },
-  sniper:    { none: 1.0,  light: 0.08, heavy: 0.04, building: 0.04 },
-  laser:     { none: 0.8,  light: 1.0, heavy: 1.1,  building: 0.8 },
-  fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0 },
-  super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0 },
+  // infheavy — zirhli piyoda (Temir gvardiyachi): o'qlarga chidamli, snayper/olov/artilleriyaga ojiz
+  bullet:    { none: 1.0,  light: 0.6, heavy: 0.25, building: 0.25, infheavy: 0.5 },
+  rocket:    { none: 0.3,  light: 1.0, heavy: 1.0,  building: 0.75, infheavy: 0.3 },
+  shell:     { none: 0.45, light: 0.9, heavy: 1.0,  building: 0.9,  infheavy: 0.45 },
+  artillery: { none: 1.0,  light: 0.8, heavy: 0.55, building: 1.1,  infheavy: 1.0 },
+  sniper:    { none: 1.0,  light: 0.08, heavy: 0.04, building: 0.04, infheavy: 1.0 },
+  laser:     { none: 0.8,  light: 1.0, heavy: 1.1,  building: 0.8,  infheavy: 0.8 },
+  fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0 },
+  rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0 },
+  pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0 },
+  ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0 },
+  super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0 },
 };
 
 TB.BUILDINGS = {
@@ -86,6 +90,14 @@ TB.BUILDINGS = {
     name: 'Radar', desc: "Mini-xaritani yoqadi.",
     w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['factory'],
   },
+  depot: {
+    name: "Ta'mirlash ustaxonasi", desc: "Yonidagi (3 katak) texnika va vertolyotlarni tez ta'mirlaydi: soniyasiga 12%, narxi zavod yonidagidan arzon.",
+    w: 2, h: 2, hp: 800, cost: 800, power: -20, armor: 'building', sight: 5, req: ['factory'],
+  },
+  hospital: {
+    name: 'Dala gospitali', desc: "Yonidagi (3 katak) piyodalarni bepul davolaydi: soniyasiga 10%.",
+    w: 2, h: 2, hp: 700, cost: 600, power: -15, armor: 'building', sight: 5, req: ['barracks'],
+  },
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa. Vertolyotlarga ham otadi.",
     w: 1, h: 1, hp: 450, cost: 500, power: -10, defense: true, armor: 'building', sight: 6, req: ['barracks'],
@@ -95,6 +107,17 @@ TB.BUILDINGS = {
     name: "To'p minorasi", desc: "Texnikaga qarshi kuchli mudofaa.",
     w: 1, h: 1, hp: 650, cost: 900, power: -25, defense: true, armor: 'building', sight: 7, req: ['factory'],
     weapon: { dmg: 55, range: 6.5, rate: 1.7, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
+  },
+  // --- Laboratoriya (Tadqiqot markazi) mudofaasi ---
+  railgun: {
+    name: "Relsli to'p minorasi", desc: "Uzoqqa otadi, o'q chiziq bo'ylab hamma dushmanni teshib o'tadi. Sekin qayta zaryadlanadi.",
+    w: 1, h: 1, hp: 900, cost: 1800, power: -60, defense: true, armor: 'building', sight: 9, req: ['tech'], faction: 0,
+    weapon: { dmg: 110, range: 9, rate: 3, warhead: 'rail', proj: 'rail' }, turret: true,
+  },
+  vortex: {
+    name: 'Qum girdobi minorasi', desc: "Har 2 soniyada atrofga (4 katak) qum to'lqini: yerdagi dushmanlarga zarar va 3 soniya 40% sekinlashtirish.",
+    w: 1, h: 1, hp: 1000, cost: 1600, power: -60, defense: true, armor: 'building', sight: 6, req: ['tech'], faction: 1,
+    pulse: { dmg: 30, radius: 4, rate: 2, slow: 0.4, dur: 3 },
   },
   tech: {
     name: 'Tadqiqot markazi', desc: "Ilg'or texnologiyalar markazi.",
@@ -124,7 +147,7 @@ TB.BUILDINGS = {
   },
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
-TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'shipyard', 'radar', 'airfield', 'tech'];
+TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'hospital', 'factory', 'shipyard', 'depot', 'radar', 'airfield', 'tech'];
 TB.DEFENSE_ORDER = ['turret', 'cannon', 'orbital', 'missile'];
 
 TB.UNITS = {
@@ -179,15 +202,28 @@ TB.UNITS = {
     cat: 'infantry', cost: 250, hp: 115, speed: 36, armor: 'none', sight: 6, radius: 5, infantry: true, faction: 1,
     weapon: { dmg: 42, range: 5, rate: 2, warhead: 'artillery', proj: 'grenade', speed: 170, splash: 0.9 }, req: [],
   },
+  // Ichki nomlar (laser, flame) eski saqlashlar bilan moslik uchun saqlangan
   laser: {
-    name: 'Lazer tanki', desc: "Kuchli lazer nuri, zirhni teshadi.",
-    cat: 'vehicle', cost: 1300, hp: 430, speed: 58, armor: 'heavy', sight: 7, radius: 12, turret: true, faction: 0,
+    name: 'Qalqon tanki', desc: "Lazer nuri va 250 birlik energiya qalqoni: zarar avval qalqonga tushadi, 4 soniya tinchlikdan keyin qalqon tiklanadi.",
+    cat: 'vehicle', cost: 1500, hp: 450, speed: 56, armor: 'heavy', sight: 7, radius: 12, turret: true, faction: 0,
+    shield: { max: 250, regen: 25, delay: 4 },
     weapon: { dmg: 72, range: 6, rate: 2.2, warhead: 'laser', proj: 'beam' }, req: ['tech'],
   },
   flame: {
-    name: 'Olovli tank', desc: "Yaqin masofada piyoda va binolarni yondiradi.",
-    cat: 'vehicle', cost: 1000, hp: 540, speed: 50, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 1,
+    name: "Qo'chqor taran tanki", desc: "Olov purkagich va oldidagi taran: dushman texnikasiga urilib 200 zarar beradi (har 6 soniyada). Old tomoni 30% kam zarar oladi.",
+    cat: 'vehicle', cost: 1400, hp: 900, speed: 50, armor: 'heavy', sight: 6, radius: 13, turret: true, faction: 1,
+    ram: { dmg: 200, cd: 6 }, frontArmor: 0.7,
     weapon: { dmg: 20, range: 3.5, rate: 0.3, warhead: 'fire', proj: 'flame', splash: 0.8 }, req: ['tech'],
+  },
+  shadow: {
+    name: 'Soya razvedkachi', desc: "2 soniya qimirlamasa ko'rinmas bo'ladi (3 katak yaqindagi dushman payqaydi). Uzoqni ko'radi, urgan nishoni 10 soniya 25% ko'proq zarar oladi.",
+    cat: 'infantry', cost: 800, hp: 90, speed: 40, armor: 'none', sight: 11, radius: 5, infantry: true, faction: 0, cloak: true,
+    weapon: { dmg: 15, range: 5, rate: 1.1, warhead: 'bullet', proj: 'bullet', mark: 10 }, req: ['tech'],
+  },
+  guard: {
+    name: 'Temir gvardiyachi', desc: "Og'ir zirhli piyoda minigun bilan: o'qlardan yarim zarar oladi. Snayper, olov va artilleriya unga to'liq ta'sir qiladi.",
+    cat: 'infantry', cost: 700, hp: 260, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, faction: 1,
+    weapon: { dmg: 9, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet' }, req: ['tech'],
   },
   // --- Umumiy maxsus birliklar ---
   engineer: {
