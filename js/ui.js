@@ -877,6 +877,7 @@ TB.UI = (function () {
           <button data-go="stats">Statistika</button>
           <button data-go="settings">Sozlamalar</button>
           <button data-go="help">Qo'llanma</button>
+          <button data-go="install">O'rnatish</button>
         </div>
         <div class="foot">v${TB.VERSION} · natijalar brauzer xotirasida saqlanadi</div>
       </div>`, 'mainmenu');
@@ -1029,6 +1030,45 @@ TB.UI = (function () {
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
   }
 
+  // O'rnatish: telefon yoki kompyuterga ilova sifatida (PWA), yoki fayllarni yuklab olib lokal ishga tushirish
+  function showInstall() {
+    ui.back = showMain;
+    const I = window.TBInstall || {};
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const web = /^https?:$/.test(location.protocol);
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const sw = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+    let status, action = '';
+    if (standalone || I.installed) status = "✓ O'yin ilova sifatida o'rnatilgan. Uni bosh ekrandagi (yoki Boshlash menyusidagi) Temir Bo'ron belgisidan oching.";
+    else if (!web) status = "O'yin hozir fayldan (file://) ochilgan. Ilova sifatida o'rnatish uchun uni veb-manzildan yoki pastdagi lokal server orqali oching.";
+    else if (I.prompt) { status = "Brauzeringiz o'yinni ilova sifatida o'rnatishga tayyor."; action = `<button data-go="doInstall" class="primary">Ilova sifatida o'rnatish</button>`; }
+    else if (ios) status = "iPhone/iPad: Safari'da pastdagi «Ulashish» tugmasini bosing va «Bosh ekranga qo'shish»ni tanlang.";
+    else status = "Brauzer menyusidan (⋮) «Ilovani o'rnatish» yoki «Bosh ekranga qo'shish»ni tanlang. Tugma ko'rinmasa, sahifani bir marta yangilang.";
+    overlay(`
+      <h2>O'rnatish</h2>
+      <p class="inst-status">${status}</p>
+      ${action ? `<div class="menu">${action}</div>` : ''}
+      <p class="inst-net">${web ? (sw ? "✓ Oflayn rejim yoqilgan: o'yin internetsiz ham ochiladi." : "Oflayn rejim birinchi ochilishdan keyin yoqiladi: sahifani bir marta yangilang.") : ''}</p>
+      <div class="inst-grid">
+        <div><h3>📱 Telefon (Android)</h3><ol>
+          <li>O'yinni Chrome'da veb-manzildan oching.</li>
+          <li>Shu oynadagi «Ilova sifatida o'rnatish» tugmasini bosing yoki Chrome menyusi (⋮) → «Ilovani o'rnatish».</li>
+          <li>Bosh ekranda Temir Bo'ron belgisi paydo bo'ladi. O'yin to'liq ekranda, internetsiz ham ochiladi.</li></ol></div>
+        <div><h3>📱 iPhone / iPad</h3><ol>
+          <li>O'yinni Safari'da oching.</li>
+          <li>«Ulashish» (kvadrat va strelka) → «Bosh ekranga qo'shish».</li></ol></div>
+        <div><h3>💻 Kompyuter (Chrome / Edge)</h3><ol>
+          <li>Manzil satrining o'ng tomonidagi «O'rnatish» belgisini yoki shu oynadagi tugmani bosing.</li>
+          <li>O'yin alohida oynada ochiladi va Boshlash menyusiga qo'shiladi.</li></ol></div>
+        <div><h3>📦 Fayllardan (internetsiz)</h3><ol>
+          <li>Loyiha arxivini (ZIP) yuklab oling va oching.</li>
+          <li>Windows: <b>start.bat</b>, Linux/Mac: <b>start.sh</b> ni ishga tushiring (Node.js yoki Python kerak). O'yin <b>http://localhost:8080</b> da ochiladi va u yerdan o'rnatish mumkin.</li>
+          <li>Yoki shunchaki <b>index.html</b> ni brauzerda oching: o'yin ishlaydi, faqat ilova sifatida o'rnatilmaydi.</li></ol></div>
+      </div>
+      <p class="inst-net">Natijalar va saqlangan o'yinlar shu brauzer xotirasida qoladi: o'rnatilgan ilova ham ularni ko'radi.</p>
+      <div class="menu row"><button data-go="back">Orqaga</button></div>`, 'wide');
+  }
+
   function showHelp() {
     overlay(`<h2>Qo'llanma</h2>
       <div class="help">
@@ -1133,6 +1173,13 @@ TB.UI = (function () {
     stats: showStats,
     settings: showSettings,
     help: showHelp,
+    install: showInstall,
+    doInstall: () => {
+      const ev = window.TBInstall && TBInstall.prompt;
+      if (!ev) return showInstall();
+      ev.prompt();
+      ev.userChoice.then((c) => { if (c.outcome === 'accepted') TBInstall.installed = true; TBInstall.prompt = null; showInstall(); }).catch(() => showInstall());
+    },
     save: showSave,
     pause: showPause,
     back: () => (ui.back || showMain)(),

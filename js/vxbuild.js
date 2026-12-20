@@ -228,6 +228,53 @@ TB.VXB = (function () {
       m.box(-1.5, 1.5, -1.5, 1.5, 0, 11, M.dark);
       return m;
     },
+    // Ruda qazib chiqaruvchi mexanizm (oltin chiqish joyi): beton maydoncha, panjarali burg'ulash minorasi,
+    // yuqori-past yuruvchi burg'u, dvigatel, va oltin bo'laklarini chetga chiqaradigan konveyer. a — animatsiya fazasi.
+    minerig(a) {
+      const m = VX.model(34, 34, 40);
+      const ph = Math.sin(a), on = Math.cos(a) > 0;
+      m.box(-13, 13, -13, 13, 0, 2, M.concrete);
+      m.paint(-13, 13, -13, 13, 1, 2, M.lightY, (x, y) => (Math.abs(x) > 11.5 || Math.abs(y) > 11.5) && Math.floor((x + y + 40) / 2) % 2 === 0);
+      m.paint(-13, 13, -13, 13, 1, 2, M.dark, (x, y) => (Math.abs(x) > 11.5 || Math.abs(y) > 11.5) && Math.floor((x + y + 40) / 2) % 2 === 1);
+      // quduq og'zi: po'lat halqa, ichida oltin yaltiraydi
+      m.fill(-5, 5, -5, 5, 2, 4, M.steel, (x, y) => { const r = Math.hypot(x, y); return r <= 5 && r >= 3.4; });
+      m.fill(-3.4, 3.4, -3.4, 3.4, 1.4, 2.2, M.gold, (x, y) => Math.hypot(x, y) < 3.4);
+      // to'rt oyoqli panjarali minora
+      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        m.rod(sx * 9, sy * 9, 2, sx * 2, sy * 2, 30, 0.6, M.steel);
+        m.box(sx * 9 - 1.5, sx * 9 + 1.5, sy * 9 - 1.5, sy * 9 + 1.5, 2, 3, M.dark);
+      }
+      for (const z of [10, 18, 25]) {
+        const r = 9 - (z - 2) * 0.25;
+        for (const [ax, ay, bx, by] of [[r, r, r, -r], [r, -r, -r, -r], [-r, -r, -r, r], [-r, r, r, r]]) m.rod(ax, ay, z, bx, by, z, 0.35, M.steel);
+      }
+      m.rod(9, 9, 2, -7, 7, 10, 0.3, M.steel); m.rod(-9, -9, 2, 7, -7, 10, 0.3, M.steel);
+      // tepa blok, signal chirog'i
+      m.box(-3, 3, -3, 3, 29, 33, M.lightY);
+      m.box(-1, 1, -1, 1, 33, 35, on ? M.lightR : M.dark);
+      // burg'u: tepadan quduqqa tushadigan quvur va yuqori-past yuruvchi kallak
+      const hz = 9 + ph * 3;
+      m.rod(0, 0, 29, 0, 0, hz, 0.7, M.steel);
+      m.box(-2.4, 2.4, -2.4, 2.4, hz - 2, hz + 1, M.dark);
+      m.box(-2.6, 2.6, -2.6, 2.6, hz - 0.5, hz, M.lightY);
+      m.rod(0, 0, hz - 2, 0, 0, 2, 0.6, M.steel);
+      // dvigatel bloki va mo'risi
+      m.box(-12, -5, 5, 12, 2, 8, M.olive);
+      m.paint(-12.1, -4.9, 4.9, 12.1, 2, 8, M.dark, (x, y, z) => z > 4 && z < 6.5 && Math.floor(y) % 2 === 0 && x < -11);
+      m.box(-11, -9, 7, 9, 8, 13, M.dark);
+      if (on) m.box(-11, -9, 7, 9, 13, 14, M.rock);
+      m.rod(-5, 8, 6, -2, 2, 12, 0.4, M.dark);
+      // konveyer: quduqdan o'ngga, oltin bo'laklari harakatlanadi
+      m.slope(4, 15, -4, -1, 4, 4, 9, M.tread);
+      m.box(14, 16, -4.5, -0.5, 2, 9, M.steel);
+      for (let k = 0; k < 3; k++) {
+        const t = ((a / (Math.PI * 2)) + k / 3) % 1, x = 5 + t * 9, z = 4.6 + t * 4.6;
+        m.box(x - 0.8, x + 0.8, -3.2, -1.8, z, z + 1.4, M.gold);
+      }
+      // to'kilgan oltin uyumi
+      m.fill(10, 16, -12, -4, 2, 6, M.gold, (x, y, z) => ((x - 13) / 3) ** 2 + ((y + 8) / 4) ** 2 + ((z - 2) / 4) ** 2 <= 1);
+      return m;
+    },
     dish(a) {
       const m = VX.model(30, 30, 16);
       const ca = Math.cos(a), sa = Math.sin(a);
