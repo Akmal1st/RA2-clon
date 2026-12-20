@@ -1,0 +1,295 @@
+'use strict';
+// Texnikaning voksel modellari (Temir Bo'ronning o'z dizayni). 1 voksel = 1 dunyo birligi.
+// Har bir model: hull (korpus, harakat kadri bilan), turret (minora, ixtiyoriy), pivot (minora o'qi korpusda).
+TB.VXM = (function () {
+  const VX = TB.VX, M = VX.M;
+  const built = new Map();
+
+  // Gusenitsa: yon tomonda zanjir bo'g'inlari kadr bo'yicha siljiydi, ichida g'ildiraklar
+  function tracks(m, x0, x1, yIn, yOut, h, frame, wheels) {
+    const r = h / 2;
+    // zanjir: ikki yarim aylana + to'g'ri qism
+    m.fill(x0, x1, yIn, yOut, 0, h, M.tread, (x, y, z) => {
+      if (x < x0 + r) return (x - (x0 + r)) ** 2 + (z - r) ** 2 <= r * r;
+      if (x > x1 - r) return (x - (x1 - r)) ** 2 + (z - r) ** 2 <= r * r;
+      return true;
+    });
+    m.fill(x0, x1, -yOut, -yIn, 0, h, M.tread, (x, y, z) => {
+      if (x < x0 + r) return (x - (x0 + r)) ** 2 + (z - r) ** 2 <= r * r;
+      if (x > x1 - r) return (x - (x1 - r)) ** 2 + (z - r) ** 2 <= r * r;
+      return true;
+    });
+    // bo'g'inlar (yuqori va pastki chiziqda yorqinroq tishlar)
+    m.paint(x0, x1, -yOut, yOut, h - 1, h, M.dark, (x) => Math.floor(x - x0 + frame) % 3 === 0);
+    m.paint(x0, x1, -yOut, yOut, 0, 1, M.dark, (x) => Math.floor(x - x0 + frame) % 3 === 0);
+    // g'ildiraklar (tashqi tomonda)
+    const n = wheels || Math.max(3, Math.round((x1 - x0) / 5));
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + r + (x1 - x0 - 2 * r) * (n === 1 ? 0.5 : i / (n - 1));
+      m.cylY(cx, r * 0.9, r * 0.62, yOut - 0.9, yOut, M.steel);
+      m.cylY(cx, r * 0.9, r * 0.62, -yOut, -yOut + 0.9, M.steel);
+      m.cylY(cx, r * 0.9, r * 0.25, yOut - 0.9, yOut, M.dark);
+      m.cylY(cx, r * 0.9, r * 0.25, -yOut, -yOut + 0.9, M.dark);
+    }
+  }
+  // G'ildirak juftligi (razvedka mashinasi, yuk mashinalari)
+  function wheel(m, cx, y, r, w) {
+    m.cylY(cx, r, r, y - w / 2, y + w / 2, M.tread);
+    m.cylY(cx, r, r * 0.45, y - w / 2 - 0.1, y + w / 2 + 0.1, M.steel);
+  }
+  // Jamoa gerbi: yuqoridan qaraganda romb ichida nuqta (o'z belgimiz)
+  function emblem(m, cx, cy, z, s) {
+    m.fill(cx - s, cx + s, cy - s, cy + s, z - 1, z, M.teamB, (x, y) => Math.abs(x - cx) + Math.abs(y - cy) <= s);
+    m.fill(cx - s * 0.45, cx + s * 0.45, cy - s * 0.45, cy + s * 0.45, z - 1, z, M.white, (x, y) => Math.abs(x - cx) + Math.abs(y - cy) <= s * 0.45);
+  }
+
+  const DEF = {
+    // Yengil tank: past, qiya old zirh, dumaloq minora
+    ltank(f) {
+      const m = VX.model(30, 20, 10);
+      tracks(m, -13, 13, 5, 9, 5, f);
+      m.slope(-12, 12, -7, 7, 3, 7, 7, M.team);
+      m.slope(8, 14, -7, 7, 3, 7, 4, M.team);           // old qiya zirh
+      m.sbox(-12, 13, 5, 9.6, 4.6, 5.4, M.team);         // qanotlar
+      m.box(-13, -10, -6, 6, 3, 6.5, M.dark);            // orqa dvigatel
+      m.paint(-11, -5, -5, 5, 6.5, 7, M.dark, (x) => Math.floor(x) % 2 === 0); // panjara
+      m.sbox(-12, 12, 6.6, 7, 4.8, 5.6, M.teamB);        // yon chiziq
+      m.box(12, 13.5, 4, 6, 4, 5, M.lightY); m.box(12, 13.5, -6, -4, 4, 5, M.lightY);
+      return { hull: m, turret: this.ltankT(), pivot: [-1, 0, 7] };
+    },
+    ltankT() {
+      const m = VX.model(32, 14, 7);
+      m.fill(-7, 7, -6, 6, 0, 5, M.team, (x, y, z) => (x / 7) ** 2 + (y / 6) ** 2 <= 1 - (z / 9) ** 2);
+      m.box(-8, -4, -4, 4, 0.5, 4, M.team);              // orqa quti
+      m.box(5, 8, -2, 2, 1, 4, M.steel);                 // maska
+      m.cylX(7, 16, 0, 2.6, 1.1, M.steel);               // stvol
+      m.cylX(14, 16, 0, 2.6, 1.5, M.dark);               // dul tormozi
+      m.cylZ(-2, 2.5, 1.6, 5, 6, M.steel);               // lyuk
+      m.box(-5, -4, -4, -3, 4, 7, M.dark);               // antenna
+      emblem(m, -1, -2.5, 5, 1.8);
+      return m;
+    },
+    // Og'ir tank: katta korpus, qo'sh stvol
+    htank(f) {
+      const m = VX.model(34, 24, 11);
+      tracks(m, -15, 15, 6, 11, 6, f, 5);
+      m.slope(-14, 14, -8.5, 8.5, 3, 8, 8, M.team);
+      m.slope(10, 16, -8.5, 8.5, 3, 8, 4.5, M.team);
+      m.sbox(-14, 15, 6, 11.6, 5.6, 6.4, M.team);
+      m.box(-15, -11, -7, 7, 3, 8.5, M.dark);
+      m.paint(-13, -6, -6, 6, 8, 8.6, M.dark, (x) => Math.floor(x) % 2 === 0);
+      m.sbox(-6, 4, 9, 11.2, 6.4, 8.4, M.steel);         // yon qutilar
+      m.sbox(-14, 14, 8, 8.5, 5.8, 6.6, M.teamB);
+      m.box(14, 15.5, 5, 7, 5, 6, M.lightY); m.box(14, 15.5, -7, -5, 5, 6, M.lightY);
+      return { hull: m, turret: this.htankT(), pivot: [-2, 0, 8] };
+    },
+    htankT() {
+      const m = VX.model(38, 18, 8);
+      m.slope(-9, 8, -7.5, 7.5, 0, 6, 5, M.team);
+      m.slope(5, 9, -6, 6, 0, 5, 3, M.team);
+      m.box(-11, -8, -5, 5, 0.5, 5, M.dark);
+      m.cylX(8, 19, 2.2, 2.6, 1.1, M.steel); m.cylX(8, 19, -2.2, 2.6, 1.1, M.steel);
+      m.cylX(17, 19, 2.2, 2.6, 1.4, M.dark); m.cylX(17, 19, -2.2, 2.6, 1.4, M.dark);
+      m.cylZ(-3, 3, 2, 6, 7, M.steel); m.box(-3.5, -2.5, -2.5, -1.5, 6.5, 7.5, M.steel);
+      m.box(-7, -6, 5, 6, 5, 8, M.dark);
+      emblem(m, -2, -3.5, 6, 2);
+      return m;
+    },
+    // Razvedka: 4 g'ildirakli zirhli mashina, kichik pulemyot minorasi
+    scout(f) {
+      const m = VX.model(24, 16, 9);
+      m.slope(-10, 10, -5.5, 5.5, 2.5, 6, 6, M.team);
+      m.slope(4, 11, -5.5, 5.5, 2.5, 6, 3.5, M.team);
+      m.slope(2, 6, -4.5, 4.5, 6, 6, 6, M.team);
+      m.paint(3.5, 6.5, -4, 4, 4.5, 6, M.glass);
+      for (const x of [-6.5, 6.5]) { wheel(m, x, 5.6, 2.6, 2); wheel(m, x, -5.6, 2.6, 2); }
+      m.sbox(-9, 9, 5.5, 6, 4, 4.8, M.teamB);
+      m.box(-10.5, -9.5, -4, 4, 3, 5, M.dark);
+      m.box(10, 11, 3, 4.5, 3.5, 4.5, M.lightY); m.box(10, 11, -4.5, -3, 3.5, 4.5, M.lightY);
+      return { hull: m, turret: this.scoutT(), pivot: [-2, 0, 6] };
+    },
+    scoutT() {
+      const m = VX.model(18, 8, 5);
+      m.cylZ(0, 0, 3, 0, 2.5, M.team);
+      m.cylX(1, 8, 0, 1.6, 0.6, M.dark);
+      m.box(-1, 2, -1.5, 1.5, 1.5, 3.2, M.steel);
+      return m;
+    },
+    // Artilleriya: gusenitsali shassi, ko'tarilgan uzun stvol (minora — butun qurilma)
+    arty(f) {
+      const m = VX.model(30, 20, 8);
+      tracks(m, -13, 12, 5, 9, 5, f);
+      m.box(-12, 11, -6.5, 6.5, 3, 6, M.team);
+      m.slope(7, 13, -6.5, 6.5, 3, 6, 4, M.team);
+      m.sbox(-12, 12, 5, 9.5, 4.6, 5.3, M.team);
+      m.sbox(-10, 10, 6.4, 6.8, 4.8, 5.4, M.teamB);
+      m.box(-13, -12, -5, 5, 1, 4, M.dark);               // tayanch
+      return { hull: m, turret: this.artyT(), pivot: [-3, 0, 6] };
+    },
+    artyT() {
+      const m = VX.model(44, 14, 14);
+      m.box(-6, 5, -5, 5, 0, 4, M.team);
+      m.box(-6, -2, -5, 5, 4, 6, M.team);
+      m.sbox(-3, 4, 3.5, 5, 0, 7, M.steel);               // stvol ushlagichi
+      m.rod(0, 0, 5, 20, 0, 12, 1.5, M.steel);
+      m.rod(16, 0, 10.6, 21, 0, 12.4, 2, M.dark);
+      m.cylY(0, 5, 2.2, -3.4, 3.4, M.dark);
+      emblem(m, -4, 0, 6, 1.8);
+      return m;
+    },
+    // Lazer tanki: silliq korpus, linzali emitter
+    laser(f) {
+      const m = VX.model(30, 20, 10);
+      tracks(m, -13, 13, 5, 9, 5, f);
+      m.slope(-12, 12, -7, 7, 3, 7, 7, M.team);
+      m.slope(6, 14, -7, 7, 3, 7, 3.5, M.team);
+      m.sbox(-12, 13, 5, 9.6, 4.6, 5.4, M.team);
+      m.sbox(-10, 8, 6.6, 7, 5, 6, M.lightB);
+      m.box(-13, -10, -5, 5, 3, 6.5, M.dark);
+      return { hull: m, turret: this.laserT(), pivot: [-1, 0, 7] };
+    },
+    laserT() {
+      const m = VX.model(30, 14, 9);
+      m.sphere(-1, 0, 0, 6.2, M.team, 0);
+      m.box(-8, -4, -3, 3, 0, 3.5, M.dark);
+      m.cylX(4, 13, 0, 3.2, 1.3, M.steel);
+      m.cylX(10, 13, 0, 3.2, 2, M.violet);
+      m.sphere(13.2, 0, 3.2, 1.3, M.lightB);
+      m.sbox(-3, 2, 5, 6, 1, 3, M.violet);
+      return m;
+    },
+    // Olovli tank: orqada ikki yoqilg'i bak, qisqa sopla
+    flame(f) {
+      const m = VX.model(30, 20, 11);
+      tracks(m, -13, 13, 5, 9, 5, f);
+      m.slope(-12, 12, -7, 7, 3, 7, 7, M.team);
+      m.slope(8, 14, -7, 7, 3, 7, 4, M.team);
+      m.sbox(-12, 13, 5, 9.6, 4.6, 5.4, M.team);
+      m.cylX(-12, -2, 3.3, 9.2, 2.3, M.rust); m.cylX(-12, -2, -3.3, 9.2, 2.3, M.rust);
+      m.cylX(-12.5, -11.5, 3.3, 9.2, 2.4, M.dark); m.cylX(-12.5, -11.5, -3.3, 9.2, 2.4, M.dark);
+      m.sbox(-12, 12, 6.6, 7, 4.8, 5.6, M.teamB);
+      return { hull: m, turret: this.flameT(), pivot: [4, 0, 7] };
+    },
+    flameT() {
+      const m = VX.model(22, 10, 6);
+      m.fill(-4, 4, -4, 4, 0, 3.5, M.team, (x, y) => x * x + y * y <= 16);
+      m.cylX(2, 9, 0, 2, 1.2, M.dark);
+      m.cylX(8, 10, 0, 2, 1.5, M.rust);
+      m.box(9.5, 10.5, -0.6, 0.6, 1.4, 2.6, M.fire);
+      return m;
+    },
+    // Ruda yig'uvchi: katta zirhli kombayn, ochiq bunker (yuk darajasi bilan oltin ko'rinadi)
+    harvester(f, cargo) {
+      const m = VX.model(34, 24, 13);
+      tracks(m, -15, 15, 6, 11, 6, f, 5);
+      m.box(-15, 15, -8.5, 8.5, 3, 7, M.khaki);
+      m.box(6, 15, -8, 8, 7, 12, M.khaki);                // kabina
+      m.paint(13, 15.1, -6, 6, 9, 11.5, M.glass);
+      m.paint(7, 13, -8.1, 8.1, 9, 11.5, M.glass);
+      m.box(-14, 5, -8.5, 8.5, 7, 11, M.khaki);           // bunker devori
+      m.box(-13, 4, -7.5, 7.5, 7, 11, 0);                 // bunker ichi
+      if (cargo > 0) m.fill(-13, 4, -7.5, 7.5, 7, 7.2 + cargo * 0.9, M.gold, (x, y, z) => z < 7.2 + cargo * 0.9 - Math.abs(y) * 0.12);
+      m.box(15, 17, -7, 7, 1, 4, M.steel);                // old kurak
+      m.paint(15, 17, -7, 7, 1, 4, M.dark, (x, y) => Math.floor(y) % 2 === 0);
+      m.sbox(-14, 14, 8.5, 9, 5, 6, M.team);              // jamoa chizig'i
+      m.box(9, 11, 3, 5, 12, 13, M.lightY);
+      return { hull: m, turret: null };
+    },
+    // Ko'chma shtab: uzun 8 g'ildirakli yuk mashinasi, yig'ilgan kran va konteyner
+    mcv(f) {
+      const m = VX.model(40, 24, 13);
+      for (const x of [-14, -8, 6, 12]) { wheel(m, x, 8.2, 3, 2.6); wheel(m, x, -8.2, 3, 2.6); }
+      m.box(-18, 18, -7, 7, 3, 6, M.khaki);
+      m.box(10, 18, -7, 7, 6, 11, M.khaki);               // kabina
+      m.paint(16, 18.1, -5.5, 5.5, 8, 10.5, M.glass);
+      m.box(-17, 8, -6.5, 6.5, 6, 11, M.team);            // konteyner
+      m.paint(-17, 8, -6.6, 6.6, 7, 10, M.teamB, (x) => Math.floor(x) % 6 === 0);
+      m.rod(-16, 0, 12, 6, 0, 12, 0.9, M.rust);           // kran
+      m.box(-16, -14, -2, 2, 11, 13, M.rust);
+      m.box(12, 14, 4, 6, 11, 12, M.lightY); m.box(12, 14, -6, -4, 11, 12, M.lightR);
+      emblem(m, -5, 0, 11, 3);
+      return { hull: m, turret: null };
+    },
+    // Hujumchi vertolyot: tor kabina, dum, raketa bloklari; parrak alohida
+    heli() {
+      const m = VX.model(36, 20, 12);
+      m.fill(-6, 9, -3.5, 3.5, 2, 9, M.team, (x, y, z) => ((x - 1.5) / 7.5) ** 2 + (y / 3.5) ** 2 + ((z - 5.5) / 3.5) ** 2 <= 1);
+      m.fill(4, 10, -2.6, 2.6, 4, 9, M.glass, (x, y, z) => ((x - 6) / 4.2) ** 2 + (y / 2.6) ** 2 + ((z - 6.5) / 2.6) ** 2 <= 1);
+      m.rod(-6, 0, 6, -17, 0, 7, 1.3, M.team);
+      m.box(-18, -15, -0.5, 0.5, 6, 11, M.team);           // dum qanoti
+      m.cylY(-17, 9, 2.2, 0.5, 1.2, M.dark);               // dum parragi
+      m.sbox(-3, 3, 3.5, 7.5, 4.5, 5.2, M.dark);           // qanotcha
+      m.sbox(-2, 4, 6.4, 8, 3.2, 4.6, M.steel);            // raketa bloki
+      m.sbox(-4, 6, 2.5, 3, 0, 0.8, M.dark);               // shassi
+      m.sbox(-2, -1, 2.5, 3, 0.8, 3, M.dark); m.sbox(3, 4, 2.5, 3, 0.8, 3, M.dark);
+      m.box(-1, 1, -1, 1, 9, 10.5, M.dark);                // parrak o'qi
+      emblem(m, -10, 0, 7.6, 1.4);
+      return { hull: m, turret: null };
+    },
+    rotor(a) {
+      const m = VX.model(36, 36, 2);
+      for (let k = 0; k < 2; k++) {
+        const c = Math.cos(a + k * Math.PI / 2) * 16, s = Math.sin(a + k * Math.PI / 2) * 16;
+        m.rod(-c, -s, 0.6, c, s, 0.6, 0.7, M.dark);
+      }
+      return m;
+    },
+    // Patrul kemasi: o'tkir burun, kichik ko'prik, pulemyot minorasi
+    gunboat() {
+      const m = VX.model(36, 16, 10);
+      m.prism([[17, 0], [8, 6], [-15, 6], [-17, 4.5], [-17, -4.5], [-15, -6], [8, -6]], 0, 4, M.team);
+      m.prism([[16, 0], [8, 5.2], [-14, 5.2], [-16, 3.8], [-16, -3.8], [-14, -5.2], [8, -5.2]], 4, 4.8, M.steel);
+      m.box(-8, 2, -3.5, 3.5, 4.8, 8, M.team);
+      m.paint(1.5, 2.1, -3, 3, 6, 7.5, M.glass);
+      m.box(-5, -4, -0.5, 0.5, 8, 10, M.dark);
+      m.prism([[17, 0], [8, 6], [-15, 6], [-17, 4.5], [-17, -4.5], [-15, -6], [8, -6]], 0, 1.2, M.teamB);
+      return { hull: m, turret: this.gunT(), pivot: [8, 0, 4.8] };
+    },
+    gunT() {
+      const m = VX.model(16, 8, 5);
+      m.cylZ(0, 0, 2.6, 0, 2.2, M.steel);
+      m.cylX(1, 7, 0.8, 1.5, 0.5, M.dark); m.cylX(1, 7, -0.8, 1.5, 0.5, M.dark);
+      return m;
+    },
+    // Esminets: uzun korpus, ko'prik, mo'ri, ikki to'p
+    destroyer() {
+      const m = VX.model(46, 18, 14);
+      m.prism([[22, 0], [11, 7], [-19, 7], [-22, 5], [-22, -5], [-19, -7], [11, -7]], 0, 5, M.team);
+      m.prism([[21, 0], [11, 6.2], [-18, 6.2], [-21, 4.4], [-21, -4.4], [-18, -6.2], [11, -6.2]], 5, 5.8, M.steel);
+      m.box(-6, 6, -4.5, 4.5, 5.8, 10, M.team);
+      m.paint(5.5, 6.1, -4, 4, 8, 9.5, M.glass);
+      m.box(-2, 3, -3.5, 3.5, 10, 12, M.team);
+      m.cylZ(-9, 0, 2, 5.8, 12, M.dark);                    // mo'ri
+      m.box(0, 1, -0.5, 0.5, 12, 14, M.dark);
+      m.prism([[22, 0], [11, 7], [-19, 7], [-22, 5], [-22, -5], [-19, -7], [11, -7]], 0, 1.4, M.teamB);
+      m.box(-1, 0, 4.5, 5, 7, 8, M.lightR);
+      return { hull: m, turret: this.destT(), pivot: [12, 0, 5.8] };
+    },
+    destT() {
+      const m = VX.model(24, 12, 6);
+      m.slope(-4, 4, -3.5, 3.5, 0, 3.5, 3, M.team);
+      m.cylX(3, 11, 1.2, 2, 0.7, M.steel); m.cylX(3, 11, -1.2, 2, 0.7, M.steel);
+      return m;
+    },
+  };
+
+  // Keshlangan model (kind + kadr + yuk)
+  function get(kind, frame = 0, cargo = 0) {
+    const k = kind + '|' + frame + '|' + cargo;
+    let r = built.get(k);
+    if (!r) {
+      const fn = DEF[kind];
+      if (!fn) return null;
+      r = fn.call(DEF, frame, cargo);
+      built.set(k, r);
+    }
+    return r;
+  }
+  function rotor(frame) {
+    const k = 'rotor|' + frame;
+    let r = built.get(k);
+    if (!r) { r = DEF.rotor(frame * Math.PI / 8); built.set(k, r); }
+    return r;
+  }
+  return { get, rotor, has: (k) => !!DEF[k] };
+})();

@@ -757,6 +757,23 @@ TB.R = (function () {
       OX = d.h * T - (d.w + d.h) * T / 2; OY = 0;
       drawBuilding(g, kind, tm, 0, 0, d.w, d.h, 0.3, null);
       g.restore();
+    } else if (TB.VXM.has(kind)) {
+      // Voksel texnika: ikonkada katta masshtabda, yarim burilgan holatda
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const mdl = TB.VXM.get(kind, 0, 3), team = teamOf(owner);
+      const zs = Math.min(1.6, 52 / (Math.hypot(mdl.hull.sx, mdl.hull.sy) * 1.5));
+      const a = Math.PI * 0.82;
+      const hs = TB.VX.render(mdl.hull, a, team, zs, { noShadow: true });
+      const cy = 30 + (TB.UNITS[kind].air ? 4 : 0);
+      full.imageSmoothingEnabled = false;
+      full.drawImage(hs.c, 32 - hs.ox, cy - hs.oy);
+      if (mdl.turret) {
+        const ts = TB.VX.render(mdl.turret, a, team, zs, { noShadow: true });
+        const [px, py, pz] = mdl.pivot, wx = px * Math.cos(a) - py * Math.sin(a), wy = px * Math.sin(a) + py * Math.cos(a);
+        full.drawImage(ts.c, Math.round(32 + (wx - wy) * zs) - ts.ox, Math.round(cy + ((wx + wy) / 2 - pz) * zs) - ts.oy);
+      }
+      [OX, OY] = saveO;
+      return c;
     } else {
       const d = TB.UNITS[kind];
       const s = d.infantry ? 2 : 1.25;
@@ -780,7 +797,7 @@ TB.R = (function () {
   // cam: izometrik ekran koordinatasidagi chap-yuqori nuqta; zoom: masshtab
   // ---------- Piksel-art sprite'lari (TB.PX keshida) ----------
   // Har bir ob'ekt bir marta PSC masshtabida chizilib, palitraga keltiriladi va qora kontur oladi.
-  const PSC = 0.5;
+  const PSC = 1;
   const ANIM_B = { hq: 1, refinery: 1, radar: 1, tech: 1, orbital: 1, missile: 1, shipyard: 1, airfield: 1, house: 1, barracks: 1 };
   const TURRET_B = { turret: 1, cannon: 1 };
   const q16 = (a) => ((Math.round((a || 0) / (Math.PI * 2) * 16) % 16) + 16) % 16;
@@ -815,6 +832,39 @@ TB.R = (function () {
       withOrigin(75, 115, () => drawUnit(g, fe, frame * (Math.PI / 8) / 25));
       return [75 * Z, 115 * Z];
     });
+  }
+  // ---------- Voksel texnika ----------
+  // Korpus va minora alohida keshlanadi (32 yo'nalish), shuning uchun minora mustaqil aylanadi.
+  const VQ = TB.VX.QN;
+  function teamOf(owner) { return TB.TEAMS[owner] ? TB.TEAMS[owner].id : 2; }
+  function drawVehicle(g, e, x, y, time, Z) {
+    const d = TB.UNITS[e.kind], team = teamOf(e.owner);
+    const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
+    const moving = e.path && e.path.length && !d.air && !d.naval;
+    const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
+    const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
+    const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
+    const lift = d.air ? 40 : 0;
+    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z].join('|'), () => {
+      const mdl = TB.VXM.get(e.kind, f, cargo);
+      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
+    });
+    g.drawImage(hs.c, x - hs.ox, y - hs.oy);
+    const mdl = TB.VXM.get(e.kind, f, cargo);
+    if (mdl.turret) {
+      const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
+      const ts = TB.VX.sprite(['vt', e.kind, team, tq, dmg, Z].join('|'), () => TB.VX.render(mdl.turret, ta, team, Z, { noShadow: true, dark: dmg ? 0.9 : 0 }));
+      const [px, py, pz] = mdl.pivot;
+      // otgandan keyin minora biroz orqaga tepiladi
+      const rc = d.weapon && e.cool > d.weapon.rate * 0.82 ? -1.6 : 0;
+      const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
+      g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
+    }
+    if (d.air) {
+      const rf = Math.floor(time * 20 + e.id) % 4;
+      const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
+      g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;
+    }
   }
   function treeSprite(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
@@ -1027,7 +1077,8 @@ TB.R = (function () {
         } else {
           const d = TB.UNITS[e.kind];
           const [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
-          blit(unitSprite(e, time + e.id * 0.37, Z), x, y);
+          if (TB.VXM.has(e.kind)) drawVehicle(g, e, x, y, time, Z);
+          else blit(unitSprite(e, time + e.id * 0.37, Z), x, y);
         }
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
