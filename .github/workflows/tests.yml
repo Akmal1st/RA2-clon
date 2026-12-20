@@ -27,6 +27,8 @@ jobs:
         run: node tests/pathfinding.mjs
       - name: Texnologiya daraxti sinovi
         run: node tests/techtree.mjs
+      - name: Ekran joylashuvi sinovi (1366x768)
+        run: node tests/layout.mjs
       - name: Skrinshotlar
         if: always()
         uses: actions/upload-artifact@v4

@@ -170,6 +170,26 @@ body.touch #touchbar { display: flex; }
 body.touch #game, body.touch #minimap { touch-action: none; }
 body.touch .bbtn { -webkit-touch-callout: none; }
 
+/* Yon panel: qurilish tugmalari sig'masa o'zi aylanadi (pastdagi tanlov oynasi va Menyu tugmasini bosib ketmaydi) */
+#sidebar { overflow: hidden; min-height: 0; }
+#sidebar > * { flex-shrink: 0; }
+#sidebar > #buildgrid { flex: 1 1 auto; min-height: 66px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #4b5045 #0c0e0a; }
+#tabs button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+/* Past ekranlar (1366x768 noutbuklar, brauzer paneli bilan ~650px): mini-xarita va panel ixchamroq */
+@media (max-height: 820px) and (min-width: 761px) {
+  #sidebar { padding: 6px; gap: 4px; }
+  #logo { font-size: 13px; }
+  #minimap { width: 176px; height: 176px; align-self: center; }
+  #credits { font-size: 18px; }
+  #powerbar { height: 24px; }
+  .bbtn { height: 58px; }
+  .bbtn canvas { height: 41px; }
+  #selinfo { min-height: 52px; max-height: 96px; overflow: auto; padding: 4px 6px; }
+  #btn-menu { padding: 5px 4px; }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  #minimap { width: 150px; height: 150px; }
+}
 /* Telefon (tik holat): yon panel pastga o'tadi */
 @media (max-width: 760px) and (orientation: portrait) {
   #app { flex-direction: column; height: 100dvh; }
@@ -209,3 +229,5 @@ body.touch .bbtn { -webkit-touch-callout: none; }
   #objectives { font-size: 11px; max-width: 40vw; }
   .note { font-size: 11px; }
 }
+/* Uzun oynalarda (Qo'llanma, Statistika) pastki tugmalar doim ko'rinib turadi */
+.panel > .menu.row:last-child { position: sticky; bottom: -24px; margin: 16px -30px -24px; padding: 10px 30px 12px; background: #141b13; border-top: 1px solid #2c3628; }
