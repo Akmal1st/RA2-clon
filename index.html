@@ -71,6 +71,10 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e)));
     }
+    // Brauzerning "o'rnatish" taklifini ushlab qolamiz: Bosh menyu → O'rnatish tugmasi uni ko'rsatadi
+    window.TBInstall = { prompt: null, installed: false };
+    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); TBInstall.prompt = e; });
+    addEventListener('appinstalled', () => { TBInstall.installed = true; TBInstall.prompt = null; });
   </script>
 </body>
 </html>

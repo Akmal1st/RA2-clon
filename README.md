@@ -9,7 +9,6 @@ Hech qanday build kerak emas:
 - **Eng oddiy yo'l:** `index.html` faylini brauzerda oching (ikki marta bosish kifoya).
 - **Lokal server:** Windows'da `start.bat`, Linux/macOS'da `./start.sh` ni ishga tushiring, yoki `npm start` buyrug'ini bering. Brauzer `http://localhost:8080/` manzilida ochiladi. Node.js bo'lmasa skript Python'ning `http.server` idan foydalanadi.
 - **GitHub Pages:** repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
-- **Telefonga o'rnatish:** o'yinni http(s) orqali (Pages yoki lokal server) oching va brauzer menyusidan "Bosh ekranga qo'shish" ni tanlang. O'yin ilova kabi to'liq ekranda ochiladi va bir marta yuklangandan keyin internetsiz ishlaydi.
 
 ### Ishlab chiquvchilar uchun
 
@@ -20,6 +19,17 @@ Hech qanday build kerak emas:
 - GitHub Actions (`.github/workflows/tests.yml`) har bir PR'da shu sinovlarni avtomatik ishga tushiradi.
 - `npm run fetch-assets` va `npm run build-fx` Kenney portlash/tutun sprite'larini qayta yig'adi.
 - AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
+
+## O'rnatish
+
+O'yinni telefon yoki kompyuterga ilova sifatida o'rnatish mumkin (PWA). O'rnatilgan o'yin to'liq ekranda, o'z belgisi bilan ochiladi va birinchi yuklanishdan keyin internetsiz ishlaydi. O'yin ichida: **Bosh menyu → O'rnatish**. Bu oyna holatni ko'rsatadi (o'rnatilganmi, oflayn rejim yoqilganmi) va brauzer ruxsat bersa, bir tugma bilan o'rnatadi.
+
+- **Android (Chrome):** o'yinni veb-manzildan oching → O'rnatish → «Ilova sifatida o'rnatish». Yoki Chrome menyusi (⋮) → «Ilovani o'rnatish».
+- **iPhone / iPad (Safari):** «Ulashish» → «Bosh ekranga qo'shish».
+- **Kompyuter (Chrome / Edge):** manzil satridagi «O'rnatish» belgisi yoki o'yindagi tugma. O'yin alohida oynada ochiladi.
+- **Fayllardan:** arxivni yuklab oling, `start.bat` / `start.sh` bilan lokal serverni ishga tushiring va `http://localhost:8080/` dan o'rnating. `index.html` ni to'g'ridan-to'g'ri ochsangiz ham o'yin ishlaydi, lekin `file://` dan ilova sifatida o'rnatib bo'lmaydi.
+
+Natijalar va saqlangan o'yinlar brauzer xotirasida (localStorage) saqlanadi; o'rnatilgan ilova ham shu brauzerning xotirasidan foydalanadi.
 
 ## O'yin
 

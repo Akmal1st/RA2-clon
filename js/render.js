@@ -994,6 +994,11 @@ TB.R = (function () {
     });
   }
   function wellSprite(fr, Z) {
+    // voksel qazib chiqaruvchi mexanizm (16 kadr, neytral rang)
+    if (TB.VXB && TB.VXB.has('minerig')) {
+      const f = fr % 16;
+      return TB.VX.sprite(['vwell', f, Z].join('|'), () => TB.VX.render(TB.VXB.part('minerig', f), 0, 2, Z, { scale: 1 }));
+    }
     return TB.PX.cached('w|' + fr + '|' + Z, 40 * Z, 22 * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
       g.fillStyle = '#2e2516'; g.beginPath(); g.ellipse(20, 11, 16, 8, 0, 0, 7); g.fill();
@@ -1116,7 +1121,7 @@ TB.R = (function () {
       for (const w of S.wells) {
         if (!S.explored[w]) continue;
         const [qx, qy] = L((w % S.W) * T + T / 2, ((w / S.W) | 0) * T + T / 2);
-        blit(wellSprite(Math.floor(time * 4 + w) % 8, Z), qx, qy);
+        blit(wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy);
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
