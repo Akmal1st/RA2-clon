@@ -12,15 +12,14 @@ const OUTDIR = resolve(ROOT, 'tests/output');
 mkdirSync(OUTDIR, { recursive: true });
 
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
-page.setDefaultTimeout(120000); // CI'da dasturiy WebGL sekin, shader kompilyatsiyasi uzoq davom etadi
+page.setDefaultTimeout(120000); // CI serveri sekin bo'lishi mumkin
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 
 await page.goto(URL);
-await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
-console.log('3D renderer:', await page.evaluate(() => (TB.R3.ready ? 'tayyor' : 'WebGL yo\'q, 2D ishlatiladi')));
+await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
 
 await page.click('text=Tezkor jang');
 await page.fill('#ng-seed', '4242');
@@ -66,8 +65,6 @@ if (!res.repaired) fail("dala ta'miri ishlamadi");
 await page.keyboard.press('h');
 await page.waitForTimeout(1000);
 await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
-for (let i = 0; i < 2; i++) { await page.keyboard.press('g'); await page.waitForTimeout(500); }
-await page.screenshot({ path: resolve(OUTDIR, 'smoke-pixel.png') });
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();

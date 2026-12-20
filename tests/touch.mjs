@@ -12,7 +12,7 @@ const OUTDIR = resolve(ROOT, 'tests/output');
 mkdirSync(OUTDIR, { recursive: true });
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch();
 for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'landscape']]) {
   const ctx = await browser.newContext(devices[name]);
   const page = await ctx.newPage();
@@ -20,7 +20,7 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.stack || String(e)));
   await page.goto(URL);
-  await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
+  await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
   await page.tap('text=Tezkor jang');
   await page.fill('#ng-seed', '4242');
   await page.tap('text=Boshlash');

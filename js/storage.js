@@ -64,9 +64,9 @@ TB.Storage = (function () {
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
     settings() {
-      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: 'realistic', bright: 1, quality: 'auto' }, get(KEYS.settings, {}));
-      // 4-versiya: realistik 3D grafika standart bo'ldi
-      if (!s.gfxV || s.gfxV < 4) { s.gfx = 'realistic'; s.gfxV = 4; }
+      const s = Object.assign({ volume: 0.6, scroll: 1, music: true }, get(KEYS.settings, {}));
+      // Eski grafika sozlamalari endi ishlatilmaydi (faqat bitta, eng tez uslub qoldi)
+      delete s.gfx; delete s.gfxV; delete s.bright; delete s.quality;
       return s;
     },
     saveSettings(s) { set(KEYS.settings, s); },

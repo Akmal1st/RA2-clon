@@ -8,6 +8,6 @@ if [ ! -d .kenney ]; then
 fi
 cd .kenney
 git sparse-checkout init --no-cone
-git sparse-checkout set --no-cone /3d/space/ /3d/nature/ /3d/watercraft/ "/2d/Smoke Particles/" /LICENSE.txt
+git sparse-checkout set --no-cone "/2d/Smoke Particles/" /LICENSE.txt
 git checkout -q HEAD
-echo "Tayyor: .kenney/3d va .kenney/2d"
+echo "Tayyor: .kenney/2d"

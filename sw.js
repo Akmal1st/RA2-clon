@@ -1,13 +1,11 @@
 // Oflayn kesh: o'yin fayllarini birinchi ochilishda saqlab qo'yadi.
 // Yangi versiya chiqqanda VERSION ni oshiring (tools/serve.mjs va sinovlar uni o'zgartirmaydi).
-const VERSION = 'tb-v1';
+const VERSION = 'tb-v2';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './lib/three.min.js', './lib/GLTFLoader.js',
   './js/config.js', './js/util.js', './js/storage.js', './js/audio.js', './js/map.js', './js/path.js',
   './js/entities.js', './js/ai.js', './js/campaign.js', './js/assetsfx.js', './js/render.js',
-  './js/models-mil.js', './js/assetsq.js', './js/assetstex.js', './js/render3d.js', './js/game.js', './js/ui.js',
-  './js/assets3d.js',
+  './js/game.js', './js/ui.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable.png', './icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', (e) => {

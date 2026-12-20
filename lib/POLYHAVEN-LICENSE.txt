@@ -1,9 +1,0 @@
-Poly Haven teksturalari va osmon panoramasi (polyhaven.com)
-- aerial_grass_rock (o't), coast_sand_01 (qum), aerial_rocks_02 (qoya)
-- kloofendal_48d_partly_cloudy_puresky (osmon, atrof-muhit akslari uchun)
-
-Litsenziya: CC0 1.0 Universal (jamoat mulki)
-https://polyhaven.com/license
-
-O'yin uchun 512 px ga kichraytirilgan, har bir rang kanalining o'rtachasi kulrangga keltirilgan
-(rang o'yin palitrasidan keladi), js/assetstex.js ga base64 ko'rinishida joylangan (tools/build-textures.py).

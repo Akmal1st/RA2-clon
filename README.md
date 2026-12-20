@@ -14,11 +14,11 @@ Hech qanday build kerak emas:
 ### Ishlab chiquvchilar uchun
 
 - `npm install && npx playwright install chromium && npm test` uchala sinovni ishga tushiradi:
-  - `tests/smoke.mjs`: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, dala ta'miri, saqlash/yuklash va 3D renderer;
+  - `tests/smoke.mjs`: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, dala ta'miri, saqlash/yuklash va grafika;
   - `tests/campaign.mjs`: har bir missiyaning joylashuvi, vazifalar mantiqi (o'quv missiyasining ketma-ketligi ham), saqlash/yuklash, menyu va progress;
   - `tests/touch.mjs`: telefon rejimida sensorli boshqaruv.
 - GitHub Actions (`.github/workflows/tests.yml`) har bir PR'da shu sinovlarni avtomatik ishga tushiradi.
-- `npm run fetch-assets`, `npm run build-models` va `npm run build-fx` Kenney assetlarini qayta yig'adi.
+- `npm run fetch-assets` va `npm run build-fx` Kenney portlash/tutun sprite'larini qayta yig'adi.
 - AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
 
 ## O'yin
@@ -45,13 +45,8 @@ Hech qanday build kerak emas:
 - Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
-- **Realistik 3D uslub** (standart): metall bo'yoqli (clearcoat) PBR materiallar, osmondan atrof-muhit aksi, ACES ton xaritalash, o't/qum detal teksturasi, ho'l qum, to'lqinli suv (normal xarita, quyosh aksi) va qirg'oq ko'piklari
-- **Qo'lda chizilgan (eskiz) uslub**: o'zimizning protsedural harbiy modellarimiz (sovutish minoralari, radar, angarlar, gusenitsali tanklar, vertolyot, kemalar, askarlar), qora siyoh konturlar, qalam shtrixlari, qog'oz teksturasi va panel detallari
-- Izometrik **Kenney 3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
+- **Grafika:** faqat bitta, eng tez uslub qoldi: izometrik 2D, sahna 3 marta kichik o'lchamda chizilib qirrali piksellar bilan kattalashtiriladi (retro piksel-art). O'lchovda barcha 3D uslublardan 20-60 marta tez: telefon ekranida 500 ga yaqin, kompyuterda 170 ga yaqin kadr/soniya (dasturiy renderda). WebGL va 3D kutubxonalar kerak emas, o'yin hajmi ~5 MB dan ~0.8 MB ga tushdi
 - Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
-- **Grafika sifati** (Sozlamalar): Avtomatik, Yuqori, O'rta, Past. Avtomatik rejim telefonda O'rta darajadan boshlaydi va kadrlar soni past bo'lsa o'zi pasaytiradi (o'lcham va soyalar)
-- Kenney modellari (1.3 MB) faqat "3D modellar (Kenney)" uslubi tanlanganda yuklanadi, shuning uchun o'yin tezroq ochiladi
-- Besh grafika uslubi: **Realistik 3D** (standart), **Qo'lda chizilgan**, **Kenney 3D**, **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
@@ -72,7 +67,6 @@ Hech qanday build kerak emas:
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
 | Sichqoncha g'ildiragi | Zoom |
-| G | Grafika: realistik 3D / qo'lda chizilgan / Kenney 3D / chizilgan 2D / pikselli |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E | Binolar / Piyoda / Texnika bo'limi |
 | Delete | Binoni sotish |
@@ -97,7 +91,7 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 - `temirboron.profile`: umumiy statistika (o'yinlar, g'alabalar, eng yaxshi ball, eng tez g'alaba, qiyinlik bo'yicha natijalar va h.k.)
 - `temirboron.history`: oxirgi 50 ta o'yin natijasi
 - `temirboron.save.auto`, `temirboron.save.1..3`: saqlangan o'yinlar (avtosaqlash har 60 soniyada va sahifa yopilganda)
-- `temirboron.settings`: ovoz, musiqa, kamera tezligi, grafika uslubi va sifati, yorqinlik
+- `temirboron.settings`: ovoz, musiqa, kamera tezligi
 
 Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'chirib qayta urinadi va bu haqda xabar beradi. "Yuklash" oynasida band joy ko'rsatiladi.
 - `temirboron.campaign`: kampaniya progressi (yulduzlar, eng tez vaqt)
@@ -112,12 +106,9 @@ Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'c
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
 | `js/campaign.js` | Kampaniya missiyalari, vazifalar, progress |
-| `js/render.js` | Izometrik canvas grafikasi (2D uslublar, 3D ustidagi HP, tuman, effektlar) |
-| `js/render3d.js` | 3D renderer: yer, suv, soyalar, Kenney modellari, eskiz post-effekti |
-| `js/models-mil.js` | O'zimizning protsedural harbiy modellar (eskiz uslubi uchun) |
-| `js/assets3d.js` | Kenney GLB modellari (base64, internetsiz ishlashi uchun) |
+| `js/render.js` | Izometrik canvas grafikasi: yer, binolar, birliklar, HP, tuman, effektlar, mini-xarita |
 | `js/assetsfx.js` | Kenney portlash/tutun sprite atlasi (base64) |
-| `lib/` | three.js r147 va GLTFLoader (MIT), Kenney litsenziyasi (CC0) |
+| `lib/` | Kenney litsenziyasi (CC0) |
 | `js/game.js` | Simulyatsiya, saqlash/yuklash, g'alaba shartlari |
 | `js/ui.js` | Kiritish, yon panel, menyular, asosiy tsikl |
 | `js/storage.js` | localStorage bilan ishlash |
@@ -125,8 +116,5 @@ Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'c
 
 ## Grafika manbalari
 
-3D modellar va effektlar: **Kenney** (www.kenney.nl), Space Kit, Nature Kit, Watercraft Pack va Smoke Particles, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Nature Kit ranglari tabiiyroq ko'rinish uchun o'zgartirilgan. Renderer: three.js (MIT, `lib/three.LICENSE`).
+Portlash, olov va tutun effektlari: **Kenney** (www.kenney.nl) Smoke Particles, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Qolgan barcha grafika o'yinning o'zida kod bilan chiziladi.
 
-Realistik uslubdagi tanklar (Yengil tank, Og'ir tank, Artilleriya, Olovli tank) va fuqaro binolari: **Quaternius** (quaternius.com), Animated Tanks Pack va Ultimate Buildings Pack, CC0 (`lib/QUATERNIUS-LICENSE.txt`). Qayta yig'ish: `npm run build-quaternius`.
-
-Realistik uslubdagi yer teksturalari (o't, qum, qoya) va osmon panoramasi: **Poly Haven** (polyhaven.com), CC0 (`lib/POLYHAVEN-LICENSE.txt`). Qayta yig'ish: `npm run build-textures`.

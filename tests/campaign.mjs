@@ -12,13 +12,13 @@ const OUTDIR = resolve(ROOT, 'tests/output');
 mkdirSync(OUTDIR, { recursive: true });
 
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
-page.setDefaultTimeout(120000); // CI'da dasturiy WebGL sekin, shader kompilyatsiyasi uzoq davom etadi
+page.setDefaultTimeout(120000); // CI serveri sekin bo'lishi mumkin
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 await page.goto(URL);
-await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
+await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
 
 // 1. Har bir missiya: joylashuv, 90 soniya simulyatsiya, saqlash/yuklash
 const res = await page.evaluate(() => {
