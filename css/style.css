@@ -199,7 +199,8 @@ body.touch .bbtn { -webkit-touch-callout: none; }
     grid-template-areas: "mini tabs" "mini grid" "res grid" "power grid" "super grid" "menu sel";
   }
   #logo { display: none; }
-  #minimap { grid-area: mini; width: 108px; height: 54px; }
+  #miniwrap { grid-area: mini; }
+  #minimap { width: 108px; height: 54px; }
   #res { grid-area: res; flex-direction: column; align-items: flex-start; }
   #credits { font-size: 16px; }
   #powerrow { grid-area: power; }
@@ -345,3 +346,19 @@ canvas.picto { image-rendering: pixelated; pointer-events: none; }
 @media (max-width: 760px) and (orientation: portrait) { .bbtn { height: 74px; } }
 @media (max-height: 520px) and (orientation: landscape) { .bbtn { height: 68px; } .bbtn canvas { height: auto; } }
 @media (max-width: 760px) and (orientation: portrait) { #powertext { font-size: 9px; letter-spacing: -0.4px; white-space: nowrap; } }
+
+/* ===================== Alohida katta radar ===================== */
+#miniwrap { position: relative; align-self: center; line-height: 0; }
+#minimap { display: block; }
+#btn-radar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 18px; font-size: 14px; background: rgba(20, 24, 18, 0.85); color: #ffd860; border: 1px solid #5a6052; cursor: pointer; }
+#btn-radar:hover, #btn-radar.active { background: #3a3f35; }
+#radarbig { position: absolute; z-index: 15; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 160vh - 120px, 900px); padding: 0 6px 6px; background: #22251f; border: 3px solid; border-color: #5a6052 #0b0c09 #0b0c09 #5a6052; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); }
+#radarbig[hidden] { display: none; }
+#radarbig .rhead { display: flex; align-items: center; justify-content: space-between; padding: 5px 2px; font: 700 13px 'Courier New', monospace; letter-spacing: 3px; color: #ffd860; }
+#radar-close { width: 28px; height: 26px; padding: 0; font-size: 15px; background: #3a3f35; color: #e2e8d8; border: 2px solid; border-color: #6c7362 #1a1c17 #1a1c17 #6c7362; cursor: pointer; }
+#bigradar { display: block; width: 100%; aspect-ratio: 2 / 1; height: auto; image-rendering: pixelated; border: 2px solid; border-color: #070806 #464b40 #464b40 #070806; background: #050805; cursor: crosshair; touch-action: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  #radarbig { width: 96%; }
+  #btn-radar { width: 20px; height: 20px; top: 2px; right: 2px; font-size: 12px; line-height: 16px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { #radarbig { width: min(92%, 170vh - 60px); } }
