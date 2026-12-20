@@ -13,6 +13,7 @@ Hech qanday build kerak emas:
 ### Ishlab chiquvchilar uchun
 
 - `npm install && npx playwright install chromium && npm test` buyrug'i tutun sinovini ishga tushiradi: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, saqlash/yuklash va 3D renderer tekshiriladi.
+- `node tests/campaign.mjs` kampaniyani sinaydi: har bir missiyaning joylashuvi, vazifalar mantiqi, saqlash/yuklash, menyu va progress.
 - `npm run fetch-assets`, `npm run build-models` va `npm run build-fx` Kenney assetlarini qayta yig'adi.
 - AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
 
@@ -22,7 +23,9 @@ Hech qanday build kerak emas:
 - **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
 - **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
 
-**Maqsad:** dushmanning barcha binolarini va ko'chma shtabini yo'q qilish.
+**Kampaniya** (asosiy menyu → Kampaniya): Temir vodiysi uchun urush haqida 6 ta hikoyali missiya, har bir tomon uchun 3 tadan. Har bir missiya brifingdan boshlanadi va o'z vazifalariga ega: postni yo'q qilish, minorani himoya qilib chidash, muhandis bilan texnologiya markazini egallash, bazasiz zarba guruhi bilan reyd, ruda yig'ish, superqurolni yo'q qilish. Vazifalar o'yin ekranining yuqori o'ng burchagida ko'rinadi. Missiya bajarilsa keyingisi ochiladi. Yulduzlar qiyinlikka qarab beriladi: Oson 1, O'rta 2, Qiyin 3.
+
+**Tezkor jang:** tasodifiy xaritada AI'ga qarshi. Maqsad: dushmanning barcha binolarini va ko'chma shtabini yo'q qilish.
 
 **Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Aerodrom, Kema zavodi (suvda), Tadqiqot markazi, superqurol. Xaritada neytral fuqaro binolari ham bor.
 
@@ -74,6 +77,7 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 - `temirboron.history`: oxirgi 50 ta o'yin natijasi
 - `temirboron.save.auto`, `temirboron.save.1..3`: saqlangan o'yinlar (avtosaqlash har 60 soniyada va sahifa yopilganda)
 - `temirboron.settings`: ovoz, musiqa, kamera tezligi
+- `temirboron.campaign`: kampaniya progressi (yulduzlar, eng tez vaqt)
 
 ## Kod tuzilishi
 
@@ -84,6 +88,7 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 | `js/path.js` | A* yo'l topish |
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
+| `js/campaign.js` | Kampaniya missiyalari, vazifalar, progress |
 | `js/render.js` | Izometrik canvas grafikasi (2D uslublar, 3D ustidagi HP, tuman, effektlar) |
 | `js/render3d.js` | 3D renderer: yer, suv, soyalar, Kenney modellari, eskiz post-effekti |
 | `js/models-mil.js` | O'zimizning protsedural harbiy modellar (eskiz uslubi uchun) |

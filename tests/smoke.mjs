@@ -21,7 +21,7 @@ await page.goto(URL);
 await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
 console.log('3D renderer:', await page.evaluate(() => (TB.R3.ready ? 'tayyor' : 'WebGL yo\'q, 2D ishlatiladi')));
 
-await page.click("text=Yangi o'yin");
+await page.click('text=Tezkor jang');
 await page.fill('#ng-seed', '4242');
 await page.click('text=Boshlash');
 await page.mouse.move(600, 430);

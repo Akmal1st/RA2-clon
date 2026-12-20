@@ -58,6 +58,15 @@ TB.Game = (function () {
     return S;
   }
 
+  // Kampaniya missiyasi
+  function newMission(m, difficulty) {
+    TB.setFactions(m.faction);
+    const S = baseState(m.seed, m.size, difficulty, m.faction);
+    TB.Campaign.setup(S, m);
+    placeHouses(S);
+    return S;
+  }
+
   // Neytral fuqaro binolari (simmetrik juftlar)
   function placeHouses(S) {
     const R = TB.U.rng(S.seed + 99);
@@ -86,7 +95,7 @@ TB.Game = (function () {
     return {
       v: 1, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
-      players: S.players, ai: S.ai, lastAlert: S.lastAlert,
+      players: S.players, ai: S.ai, lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
     };
   }
@@ -104,6 +113,7 @@ TB.Game = (function () {
     });
     if (!d.players[2]) d.players[2] = S.players[2];
     S.players = d.players; S.ai = d.ai;
+    if (d.mission && TB.Campaign.get(d.mission.id)) S.mission = d.mission;
     for (const e of d.entities) {
       S.entities.push(e); S.byId.set(e.id, e);
       if (e.t === 'b') TB.E.markBld(S, e, e.id);
@@ -199,7 +209,8 @@ TB.Game = (function () {
     S.winT -= dt;
     if (S.winT <= 0 && !S.over) {
       S.winT = 1;
-      if (!alive(S, 1)) { S.over = 'win'; }
+      if (S.mission) { const r = TB.Campaign.check(S); if (r) S.over = r; }
+      else if (!alive(S, 1)) { S.over = 'win'; }
       else if (!alive(S, 0)) { S.over = 'loss'; }
     }
   }
@@ -212,5 +223,5 @@ TB.Game = (function () {
     return Math.max(0, Math.round(v * mult));
   }
 
-  return { newState, serialize, deserialize, step, computeVisibility, score };
+  return { newState, newMission, serialize, deserialize, step, computeVisibility, score };
 })();
