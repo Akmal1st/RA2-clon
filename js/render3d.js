@@ -135,6 +135,91 @@ TB.R3 = (function () {
     }
   }
 
+  // ---------- Quaternius (CC0) modellari: realistik uslub uchun ----------
+  // tur -> [model, uzunlik pikselda]; tanklar -X ga qaraydi, minora va to'p alohida tugunlar
+  const QSPEC = {
+    ltank: ['q_tank1', 34], htank: ['q_tank3', 40], arty: ['q_tank4', 42], flame: ['q_tank2', 36],
+  };
+  const QHOUSES = ['q_house1', 'q_house2', 'q_house3', 'q_house4'];
+  const qmodels = {};
+  function loadQModels() {
+    if (!TB.QMODELS) return;
+    const loader = new THREE.GLTFLoader();
+    const names = Object.keys(TB.QMODELS);
+    let left = names.length;
+    // Yuklanib bo'lgach sahnani qayta quramiz, oldin yaratilgan ob'ektlar ham yangi modelga o'tadi
+    const done = () => { if (--left === 0) curS = null; };
+    for (const n of names) {
+      try {
+        loader.parse(b64ToBuf(TB.QMODELS[n]), '', (gltf) => {
+          const root = new THREE.Group();
+          gltf.scene.rotation.x = HALF_PI;
+          root.add(gltf.scene);
+          root.updateMatrixWorld(true);
+          root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          const box = new THREE.Box3().setFromObject(root);
+          const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+          qmodels[n] = { root, box, size, c };
+          done();
+        }, (err) => { console.warn('qmodel', n, err); done(); });
+      } catch (err) { console.warn('qmodel', n, err); done(); }
+    }
+  }
+  const qMats = new Map();
+  function qTeamMat(m, hex) {
+    const k = /^Main(_Light|_Dark)?$/.exec(m.name);
+    if (!k) return m;
+    const key = m.uuid + hex;
+    let t = qMats.get(key);
+    if (!t) {
+      const f = k[1] === '_Light' ? 0.75 : k[1] === '_Dark' ? 0.35 : 0.55;
+      const col = new THREE.Color(hex).convertSRGBToLinear().multiplyScalar(f);
+      t = new THREE.MeshPhysicalMaterial({ color: col, metalness: 0.35, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.35 });
+      qMats.set(key, t);
+    }
+    return t;
+  }
+  function makeQ(name, len, hex, isTank) {
+    const m = qmodels[name];
+    if (!m) return null;
+    const g = new THREE.Group();
+    const body = new THREE.Group();
+    const inner = m.root.clone(true);
+    const k = len / Math.max(m.size.x, m.size.y);
+    inner.position.set(-m.c.x, -m.c.y, -m.box.min.z);
+    body.add(inner);
+    body.scale.setScalar(k);
+    if (isTank) body.rotation.z = Math.PI; // model -X ga qaraydi, o'yinda +X
+    g.add(body);
+    if (hex) inner.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((x) => qTeamMat(x, hex)) : qTeamMat(o.material, hex); });
+    let turret = null;
+    if (isTank) {
+      g.updateMatrixWorld(true);
+      const parts = [];
+      inner.traverse((o) => { if (/^Tank_(Gun|Turret)$/.test(o.name)) parts.push(o); });
+      const gun = parts.find((o) => o.name === 'Tank_Gun');
+      if (gun) {
+        // Aylanish markazi: to'pning orqa uchi (minora o'rtasi atrofida)
+        const gb = new THREE.Box3().setFromObject(gun);
+        const p = gb.getCenter(new THREE.Vector3());
+        p.x = gb.min.x + (gb.max.x - gb.min.x) * 0.12;
+        g.worldToLocal(p);
+        turret = new THREE.Group();
+        turret.position.set(p.x, p.y, 0);
+        g.add(turret);
+        turret.updateMatrixWorld(true);
+        for (const o of parts) turret.attach(o);
+      }
+    }
+    return { g, turret };
+  }
+  function makeQEntity(e, hex) {
+    if (style !== 'realistic') return null;
+    if (e.t === 'u' && QSPEC[e.kind]) { const [n, len] = QSPEC[e.kind]; return makeQ(n, len, hex, true); }
+    if (e.t === 'b' && e.kind === 'house') return makeQ(QHOUSES[e.id % QHOUSES.length], TB.BUILDINGS.house.w * T * 0.9, null, false);
+    return null;
+  }
+
   function init(viewport) {
     if (renderer || failed) return;
     if (!window.THREE || !THREE.GLTFLoader || !TB.MODELS3D) { failed = true; return; }
@@ -175,6 +260,7 @@ TB.R3 = (function () {
     sun.shadow.normalBias = 0.6;
     scene.add(hemi, sun, sun.target);
     loadModels();
+    loadQModels();
   }
 
   // ---------- Jamoa rangi ----------
@@ -231,6 +317,8 @@ TB.R3 = (function () {
   function makeEntity(e) {
     const tm = TB.TEAMS[e.owner] || TB.NEUTRAL;
     if (isMil()) {
+      const q = makeQEntity(e, tm.color);
+      if (q) { q.owner = e.owner; q.mil = true; return q; }
       const o = e.t === 'b' ? TB.MIL.building(e.kind, tm.color) : TB.MIL.unit(e.kind, tm.color);
       o.mil = true; o.owner = e.owner;
       if (o.limbs) { o.px = e.x; o.py = e.y; o.swing = 0; }
