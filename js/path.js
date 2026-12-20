@@ -43,6 +43,7 @@ TB.Path = (function () {
   function passable(S, i, mode) {
     if (mode === 'air') return S.terrain[i] !== TB.T.EDGE;
     if (mode === 'water') return S.terrain[i] === TB.T.WATER && !S.bld[i];
+    if (mode === 'amphib') return (TB.PASSABLE[S.terrain[i]] || S.terrain[i] === TB.T.WATER) && !S.bld[i];
     return TB.PASSABLE[S.terrain[i]] && !S.bld[i];
   }
 

@@ -27,9 +27,9 @@ TB.UI = (function () {
     building: TB.BUILD_ORDER,
     defense: TB.DEFENSE_ORDER,
     // Tab ichida tartib texnologiya bosqichi bo'yicha
-    infantry: ['rifle', 'engineer', 'rocket', 'grenad', 'sniper'],
-    vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame'],
-    airsea: ['gunboat', 'destroyer', 'heli'],
+    infantry: ['rifle', 'engineer', 'rocket', 'grenad', 'sniper', 'shadow', 'guard', 'medic'],
+    vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame', 'cryo', 'rtruck'],
+    airsea: ['gunboat', 'destroyer', 'heli', 'cruiser', 'sub', 'amphib', 'jet', 'bomber', 'drone'],
   };
   // Umumiy belgilar (piksel piktogrammalar): '#' asosiy rang, '+' soya
   const PICTO = {
@@ -613,6 +613,7 @@ TB.UI = (function () {
       for (const kind of kinds) {
         const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
         if (def.faction !== undefined && def.faction !== S.players[0].faction) continue;
+        if (def.colony && def.colony !== S.players[0].colony) continue;
         const el = document.createElement('div');
         el.className = 'bbtn'; el.dataset.tab = tab; el.dataset.kind = kind;
         const ic = TB.R.icon(kind, 0);
@@ -755,12 +756,12 @@ TB.UI = (function () {
   const unlockCache = {};
   function unlocksText(kind) {
     if (!TB.BUILDINGS[kind]) return '';
-    const fac = S.players[0].faction, ck = kind + fac;
+    const fac = S.players[0].faction, ck = kind + fac + (S.players[0].colony || '');
     if (unlockCache[ck] !== undefined) return unlockCache[ck];
     const names = [];
     for (const src of [TB.BUILDINGS, TB.UNITS]) for (const k in src) {
       const d = src[k];
-      if (d.req && d.req.includes(kind) && d.buildable !== false && (d.faction === undefined || d.faction === fac)) names.push(d.name);
+      if (d.req && d.req.includes(kind) && d.buildable !== false && (d.faction === undefined || d.faction === fac) && (!d.colony || d.colony === S.players[0].colony)) names.push(d.name);
     }
     return (unlockCache[ck] = names.length ? '\nOchadi: ' + names.join(', ') : '');
   }
@@ -1034,7 +1035,7 @@ TB.UI = (function () {
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
         <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, Soya razvedkachi (ko'rinmas), Qalqon tanki, Relsli to'p minorasi, orbital zarba. Qizil Qum Legioni — granatachi, Temir gvardiyachi (zirhli piyoda), Qo'chqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Shimoliy Ittifoqda Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Legionda Qum suvosti kemasi (ko'rinmas, torpedasi kemalar va qirg'oqdagi binolarga). Samolyotlar (Burgut qiruvchisi va Qarchig'ay bombardimonchisi) faqat buyruq bilan hujum qiladi, o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uchadi. Laboratoriya birliklari Tadqiqot markazidan keyin ochiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
-        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi. ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
+        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi va Tadqiqot markazidan keyin o'z obyektini ochadi (Kriyo tank, Dron to'dasi, Amfibiya tanki, Dala shifokori, Gaubitsa bunkeri yoki Raketa yuk mashinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
         <p><b>Havo hujumi:</b> vertolyotga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
         <p><b>Ta'mir va davolash:</b> Ta'mirlash ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Dala gospitali yonidagi askarlar bepul davolanadi. Binolarni "Ta'mirlash" tugmasi yoki muhandis bilan tiklang.</p>

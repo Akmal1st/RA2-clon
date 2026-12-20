@@ -26,6 +26,7 @@ Hech qanday build kerak emas:
 **Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
 - **Shimoliy Ittifoq** (ko'k): Snayper; laboratoriyadan keyin Soya razvedkachi (qimirlamasa ko'rinmas, nishonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli to'p minorasi (chiziq bo'ylab teshib otadi), Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Burgut qiruvchisi (2 raketa, Aerodromda qayta qurollanadi); superqurol: Orbital zarba
 - **Qizil Qum Legioni** (qizil): Granatachi; laboratoriyadan keyin Temir gvardiyachi (zirhli piyoda, minigun), Qo'chqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlashtirish), Qum suvosti kemasi (suv ostida ko'rinmas, torpeda), Qarchig'ay bombardimonchisi (6 bomba qatori); superqurol: Ballistik raketa
+- **Koloniyalar** (har fraksiyada 3 ta): doimiy bonus va Tadqiqot markazidan keyin o'z obyekti. Ittifoq: Muzli Shimol — Kriyo tank (sekinlashtiradi va muzlatadi), Osmon porti — Dron to'dasi, Port bandargohi — Amfibiya tanki (suvda va quruqlikda). Legion: Vohalar — Dala shifokori (piyodalarni davolaydi), Tog'li qal'a — Gaubitsa bunkeri (14 katak), Cho'l karvoni — Raketa yuk mashinasi (8 raketa zalpi)
 
 **O'quv mashg'uloti** (Kampaniya menyusining yuqorisida): yangi boshlovchilar uchun. Vazifalar birin-ketin ochiladi va har birining ostida nima qilish kerakligi haqida maslahat chiqadi: shtabni joylashtirish, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlash va hujum.
 

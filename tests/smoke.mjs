@@ -279,6 +279,69 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (!(r.bomb[0] > 80) || r.bomb[1] !== 0 || r.bomb[2] !== 0) fail('bombardimonchi: ' + JSON.stringify(r));
 }
 
+// Koloniya obyektlari
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, T = TB.TILE, out = {};
+    const mk = (faction, colony) => { const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction, colony }); S.entities.filter((e) => e.t === 'u').forEach((e) => { e.dead = true; }); S.explored.fill(1); return S; };
+    let S = mk(0, 'arctic');
+    const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+    for (const k of ['power', 'refinery', 'barracks', 'factory', 'radar', 'tech']) E.createBuilding(S, 0, k, 2, 2, true).dead = true;
+    S.cache[0].counts = { hq: 1, power: 1, refinery: 1, barracks: 1, factory: 1, radar: 1, tech: 1, airfield: 1, shipyard: 1 };
+    out.gate = [E.available(S, 0, 'cryo').ok, E.available(S, 0, 'drone').ok, E.available(S, 0, 'amphib').ok];
+    // Kriyo: sekinlashtirish va 3 s dan keyin muzlatish
+    const cr = E.createUnit(S, 0, 'cryo', 10 * T, 30 * T), v = E.createUnit(S, 1, 'ltank', 13 * T, 30 * T);
+    const base = E.speedMult(S, v); E.fire(S, cr, v, TB.UNITS.cryo.weapon); out.slow = E.speedMult(S, v) / base;
+    for (let i = 1; i <= 9; i++) { S.time += 0.4; E.fire(S, cr, v, TB.UNITS.cryo.weapon); }
+    out.frozen = v.frozenT > S.time && E.speedMult(S, v) === 0;
+    // Dron: uchta o'q
+    const dr = E.createUnit(S, 0, 'drone', 20 * T, 20 * T), inf = E.createUnit(S, 1, 'rifle', 21 * T, 20 * T);
+    E.fire(S, dr, inf, TB.UNITS.drone.weapon); out.drone = [Math.round(100 - inf.hp), dr.ammo];
+    // Amfibiya: suv ham, quruqlik ham o'tiladi
+    let wi = -1, li = -1; for (let i = 0; i < S.W * S.H; i++) { if (wi < 0 && S.terrain[i] === TB.T.WATER) wi = i; if (li < 0 && S.terrain[i] === TB.T.GRASS && !S.bld[i]) li = i; }
+    out.amphib = [TB.Path.passable(S, wi, 'amphib'), TB.Path.passable(S, li, 'amphib'), E.moveMode('amphib')];
+    // Legion: shifokor, gaubitsa, raketa yuk mashinasi
+    S = mk(1, 'oasis');
+    const md = E.createUnit(S, 0, 'medic', 10 * T, 10 * T), wd = E.createUnit(S, 0, 'rifle', 11 * T, 10 * T); wd.hp = 40;
+    for (let i = 0; i < 20; i++) { S.time += 0.05; E.updateUnit(S, md, 0.05); }
+    out.heal = Math.round(wd.hp - 40);
+    S = mk(1, 'fort');
+    const hw = E.createBuilding(S, 0, 'howitzer', 20, 20, true);
+    const near = E.createUnit(S, 1, 'ltank', 23 * T, 21 * T), far = E.createUnit(S, 1, 'ltank', 32 * T, 21 * T);
+    G.computeVisibility(S); S.visible.fill(1);
+    out.howTarget = E.findEnemy(S, hw, 14, true, TB.BUILDINGS.howitzer.weapon) === far;
+    S = mk(1, 'caravan');
+    const rt = E.createUnit(S, 0, 'rtruck', 10 * T, 30 * T), tk = E.createUnit(S, 1, 'htank', 16 * T, 30 * T);
+    rt.tdir = 0; rt.dir = 0; let shots = 0; S.visible.fill(1);
+    for (let i = 0; i < 80; i++) { S.time += 0.05; const c0 = rt.cool; E.updateUnit(S, rt, 0.05); if (rt.cool > c0 + 0.01) shots++; }
+    out.salvo = [shots, rt.cool > 5];
+    return out;
+  });
+  if (JSON.stringify(r.gate) !== '[true,false,false]') fail('koloniya obyekti cheklovi: ' + JSON.stringify(r));
+  if (Math.abs(r.slow - 0.5) > 1e-6 || !r.frozen) fail('kriyo: ' + JSON.stringify(r));
+  if (JSON.stringify(r.drone) !== '[30,3]') fail('dron: ' + JSON.stringify(r));
+  if (JSON.stringify(r.amphib) !== '[true,true,"amphib"]') fail('amfibiya: ' + JSON.stringify(r));
+  if (!(r.heal >= 10)) fail('shifokor: ' + JSON.stringify(r));
+  if (!r.howTarget) fail('gaubitsa yaqin nishonni tanladi: ' + JSON.stringify(r));
+  if (r.salvo[0] !== 8 || !r.salvo[1]) fail('raketa zalpi: ' + JSON.stringify(r));
+}
+
+// Yon panelda fraksiya va koloniyaning barcha obyektlari bor
+for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oasis'], [1, 'fort'], [1, 'caravan']]) {
+  const miss = await page.evaluate(([faction, colony]) => {
+    TB.UI.startGame(TB.Game.newState({ seed: 3, size: 48, difficulty: 'easy', faction, colony }));
+    const have = new Set([...document.querySelectorAll('.bbtn')].map((e) => e.dataset.kind));
+    const want = [];
+    for (const src of [TB.BUILDINGS, TB.UNITS]) for (const k in src) {
+      const d = src[k];
+      if (d.buildable === false || (d.faction !== undefined && d.faction !== faction) || (d.colony && d.colony !== colony)) continue;
+      want.push(k);
+    }
+    return want.filter((k) => !have.has(k)).concat([...have].filter((k) => !want.includes(k)).map((k) => 'ortiqcha:' + k));
+  }, [faction, colony]);
+  if (miss.length) fail(`yon panel (${faction}/${colony}): ` + miss.join(', '));
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

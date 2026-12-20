@@ -58,6 +58,7 @@ TB.WARHEAD = {
   fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0 },
   rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0 },
   pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0 },
+  cryo:      { none: 0.8,  light: 1.0, heavy: 1.0,  building: 0.5,  infheavy: 0.8 },
   torpedo:   { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.8,  infheavy: 1.0 },
   ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0 },
   super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0 },
@@ -142,6 +143,12 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 1,
     superweapon: { name: 'Ballistik raketa', charge: 300, dmg: 1100, radius: 3.6, delay: 3.5 },
   },
+  // --- Koloniya obyekti (Tog'li qal'a) ---
+  howitzer: {
+    name: 'Gaubitsa bunkeri', desc: "Tog'li qal'a obyekti. Juda uzoqqa (14 katak) otadigan to'p: 120 zarar, keng portlash. 4 katakdan yaqinga ura olmaydi, o'zi uzoqni ko'rmaydi: siz ko'rib turgan nishonni uradi.",
+    w: 2, h: 2, hp: 1100, cost: 2200, power: -50, defense: true, armor: 'building', sight: 6, req: ['tech'], faction: 1, colony: 'fort',
+    weapon: { dmg: 120, range: 14, minRange: 4, rate: 5, warhead: 'artillery', proj: 'arty', speed: 260, splash: 1.4 }, turret: true,
+  },
   house: {
     name: 'Fuqaro binosi', desc: "Piyodalar ichiga kirib mudofaa qila oladi (5 tagacha).",
     w: 2, h: 2, hp: 900, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, garrison: 5,
@@ -149,7 +156,7 @@ TB.BUILDINGS = {
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
 TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'hospital', 'factory', 'shipyard', 'depot', 'radar', 'airfield', 'tech'];
-TB.DEFENSE_ORDER = ['turret', 'cannon', 'orbital', 'missile'];
+TB.DEFENSE_ORDER = ['turret', 'cannon', 'railgun', 'vortex', 'howitzer', 'orbital', 'missile'];
 
 TB.UNITS = {
   rifle: {
@@ -253,6 +260,33 @@ TB.UNITS = {
     name: 'Patrul kemasi', desc: "Tez kema. Pulemyoti havo nishonlariga ham otadi.",
     cat: 'naval', cost: 600, hp: 360, speed: 72, armor: 'light', sight: 7, radius: 12, naval: true, turret: true,
     weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
+  },
+  // --- Koloniya obyektlari (Tadqiqot markazidan keyin, faqat o'z koloniyasida) ---
+  cryo: {
+    name: 'Kriyo tank', desc: "Muzli Shimol obyekti. Muzlatuvchi nur: sekundiga 25 zarar va 50% sekinlashtirish; 3 soniya uzluksiz urilgan nishon 2 soniya muzlab qoladi (yurolmaydi, otolmaydi).",
+    cat: 'vehicle', cost: 1200, hp: 480, speed: 54, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 0, colony: 'arctic',
+    weapon: { dmg: 10, range: 5, rate: 0.4, warhead: 'cryo', proj: 'cryo', slow: 0.5, freeze: { after: 3, dur: 2 } }, req: ['tech'],
+  },
+  drone: {
+    name: "Dron to'dasi", desc: "Osmon porti obyekti. 3 ta kichik tez dron: har zarbada uchtasi 10 dan uradi. 4 zarbadan keyin Aerodromga qaytib qayta qurollanadi.",
+    cat: 'air', cost: 700, hp: 140, speed: 240, armor: 'light', sight: 6, radius: 10, air: true, plane: true, faction: 0, colony: 'sky',
+    ammo: 4, rearm: 6,
+    weapon: { dmg: 10, range: 4, rate: 0.5, warhead: 'bullet', proj: 'bullet', burst: 3, canAir: true }, req: ['tech'],
+  },
+  amphib: {
+    name: 'Amfibiya tanki', desc: "Port bandargohi obyekti (Kema zavodida). Suvda ham, quruqlikda ham yuradi: daryo yoki ko'l orqali kutilmagan tomondan hujum qiladi. To'pi 35 zarar.",
+    cat: 'naval', cost: 1000, hp: 400, speed: 60, armor: 'light', sight: 6, radius: 12, turret: true, amphib: true, faction: 0, colony: 'port',
+    weapon: { dmg: 35, range: 5, rate: 1.5, warhead: 'shell', proj: 'shell', speed: 400 }, req: ['tech'],
+  },
+  medic: {
+    name: 'Dala shifokori', desc: "Vohalar obyekti. Qurolsiz; 3 katak ichidagi o'z piyodalarini sekundiga 12 HP davolaydi.",
+    cat: 'infantry', cost: 400, hp: 100, speed: 40, armor: 'none', sight: 5, radius: 5, infantry: true, faction: 1, colony: 'oasis',
+    healer: { rate: 12, radius: 3 }, req: ['tech'],
+  },
+  rtruck: {
+    name: 'Raketa yuk mashinasi', desc: "Cho'l karvoni obyekti. 8 ta raketa zalpi (35 dan, masofa 9), so'ng 10 soniya qayta o'qlaydi. Vertolyotlarga ham otadi.",
+    cat: 'vehicle', cost: 1300, hp: 300, speed: 64, armor: 'light', sight: 7, radius: 12, turret: true, faction: 1, colony: 'caravan',
+    weapon: { dmg: 35, range: 9, rate: 0.18, warhead: 'rocket', proj: 'rocket', speed: 300, salvo: 8, reload: 10, canAir: true }, req: ['tech'],
   },
   // --- Laboratoriya kemalari ---
   cruiser: {

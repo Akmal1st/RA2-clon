@@ -6,7 +6,7 @@ TB.AI = (function () {
   const PLAN = [
     ['power', 1], ['refinery', 1], ['barracks', 1], ['power', 2], ['factory', 1], ['turret', 1],
     ['refinery', 2], ['depot', 1], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
-    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2], ['hospital', 1],
+    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['howitzer', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2], ['hospital', 1],
     ['power', 7], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 8],
   ];
 
@@ -159,7 +159,7 @@ TB.AI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.owner !== 1 || e.t !== 'u') continue;
       if (e.kind === 'harvester') harvesters++;
-      else if (TB.UNITS[e.kind].weapon) army.push(e);
+      else if (TB.UNITS[e.kind].weapon || TB.UNITS[e.kind].healer) army.push(e);
     }
     const vq = p.queues.vehicle, iq = p.queues.infantry;
     const wantHarv = Math.min(6, Math.ceil((counts.refinery || 0) * 1.5));
@@ -175,6 +175,8 @@ TB.AI = (function () {
       if (p.faction === 1) inf.push('grenad', 'grenad');
       else if (counts.radar) inf.push('sniper');
       if (counts.tech) inf.push(p.faction === 0 ? 'shadow' : 'guard', p.faction === 0 ? 'rifle' : 'guard');
+      // Dala shifokori: qo'shinda bittadan ortiq emas
+      if (counts.tech && E().available(S, 1, 'medic').ok && S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'medic').length < 2) inf.push('medic');
       // Vaqti-vaqti bilan muhandis
       const engs = S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'engineer').length;
       if (S.time > 200 && engs < 1 && p.credits > 1200 && Math.random() < 0.25) E().enqueue(S, 1, 'engineer');
@@ -184,16 +186,20 @@ TB.AI = (function () {
       const opts = ['ltank', 'ltank', 'scout'];
       if (counts.tech) opts.push('htank', 'htank', p.faction === 0 ? 'laser' : 'flame', p.faction === 0 ? 'laser' : 'flame');
       if (counts.radar) opts.push('arty');
+      for (const k of ['cryo', 'rtruck']) if (counts.tech && E().available(S, 1, k).ok) opts.push(k, k);
       E().enqueue(S, 1, pick(opts));
     }
     if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) {
       const plane = p.faction === 0 ? 'jet' : 'bomber';
-      E().enqueue(S, 1, counts.tech && Math.random() < 0.5 && E().available(S, 1, plane).ok ? plane : 'heli');
+      const planes = [plane]; if (E().available(S, 1, 'drone').ok) planes.push('drone');
+      const pp = pick(planes);
+      E().enqueue(S, 1, counts.tech && Math.random() < 0.5 && E().available(S, 1, pp).ok ? pp : 'heli');
     }
     if (counts.shipyard && !p.queues.naval.list.length && p.credits > 1200 && Math.random() < 0.4) {
       const ships = ['gunboat'];
       if (counts.radar) ships.push('destroyer');
       if (counts.tech) ships.push(p.faction === 0 ? 'cruiser' : 'sub');
+      if (counts.tech && E().available(S, 1, 'amphib').ok) ships.push('amphib');
       E().enqueue(S, 1, pick(ships));
     }
 
