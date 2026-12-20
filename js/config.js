@@ -61,8 +61,8 @@ TB.BUILDINGS = {
     produces: 'vehicle',
   },
   radar: {
-    name: 'Radar', desc: "Mini-xaritani yoqadi. Artilleriyaga ruxsat beradi.",
-    w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['refinery'],
+    name: 'Radar', desc: "Mini-xaritani yoqadi.",
+    w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['factory'],
   },
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa. Vertolyotlarga ham otadi.",
@@ -75,8 +75,8 @@ TB.BUILDINGS = {
     weapon: { dmg: 55, range: 6.5, rate: 1.7, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
   },
   tech: {
-    name: 'Tadqiqot markazi', desc: "Og'ir tank va ilg'or texnologiyalar.",
-    w: 2, h: 2, hp: 800, cost: 1500, power: -100, armor: 'building', sight: 5, req: ['radar'],
+    name: 'Tadqiqot markazi', desc: "Ilg'or texnologiyalar markazi.",
+    w: 2, h: 2, hp: 800, cost: 1500, power: -100, armor: 'building', sight: 5, req: ['radar', 'factory'],
   },
   airfield: {
     name: 'Aerodrom', desc: "Vertolyotlarni ishlab chiqaradi.",
