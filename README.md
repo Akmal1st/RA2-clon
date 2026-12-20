@@ -66,9 +66,9 @@ Hech qanday build kerak emas:
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
-| Sichqoncha g'ildiragi | Zoom |
+| Sichqoncha g'ildiragi | Zoom: 3 bosqich (1x, 2x, 3x) |
 | H / Probel | Shtabga / tanlanganga o'tish |
-| Q / W / E | Binolar / Piyoda / Texnika bo'limi |
+| Q / W / E / R | Binolar / Piyoda / Texnika / Havo va dengiz bo'limi |
 | Delete | Binoni sotish |
 | Esc / P | Pauza menyusi |
 

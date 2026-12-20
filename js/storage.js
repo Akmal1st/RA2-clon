@@ -2,7 +2,7 @@
 // Brauzer xotirasi (localStorage): statistika, o'yinlar tarixi, saqlashlar, sozlamalar
 TB.Storage = (function () {
   const P = 'temirboron.';
-  const KEYS = { profile: P + 'profile', history: P + 'history', settings: P + 'settings', save: P + 'save.' };
+  const KEYS = { profile: P + 'profile', history: P + 'history', settings: P + 'settings', save: P + 'save.', campaign: P + 'campaign' };
   const SLOTS = ['auto', '1', '2', '3'];
 
   function get(key, def) {
@@ -107,5 +107,10 @@ TB.Storage = (function () {
     load(slot) { return get(KEYS.save + slot, null); },
     meta(slot) { const s = get(KEYS.save + slot, null); return s ? s.meta : null; },
     remove(slot) { localStorage.removeItem(KEYS.save + slot); },
+
+    // Kampaniya progressi (yulduzlar, eng yaxshi vaqtlar)
+    getCampaign() { const c = get(KEYS.campaign, null); return c && c.stars ? c : { stars: {} }; },
+    setCampaign(c) { return set(KEYS.campaign, c); },
+    clearCampaign() { localStorage.removeItem(KEYS.campaign); },
   };
 })();

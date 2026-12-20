@@ -679,7 +679,7 @@ TB.R = (function () {
           const [fx, fy] = P(x1 - 10, y1 - 10, 22);
           g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - 22); g.stroke();
           g.fillStyle = TB.TEAMS[b.owner].color; g.beginPath(); g.moveTo(fx, fy - 22); g.lineTo(fx + 11, fy - 19 + Math.sin(time * 5) * 2); g.lineTo(fx, fy - 15); g.fill();
-          g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(b.garrison.length, fx + 5, fy - 24);
+          if (!b.noText) { g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(b.garrison.length, fx + 5, fy - 24); }
         }
         break;
       }
@@ -757,6 +757,23 @@ TB.R = (function () {
       OX = d.h * T - (d.w + d.h) * T / 2; OY = 0;
       drawBuilding(g, kind, tm, 0, 0, d.w, d.h, 0.3, null);
       g.restore();
+    } else if (TB.VXM.has(kind)) {
+      // Voksel texnika: ikonkada katta masshtabda, yarim burilgan holatda
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const mdl = TB.VXM.get(kind, 0, 3), team = teamOf(owner);
+      const zs = Math.min(1.6, 52 / (Math.hypot(mdl.hull.sx, mdl.hull.sy) * 1.5));
+      const a = Math.PI * 0.82;
+      const hs = TB.VX.render(mdl.hull, a, team, zs, { noShadow: true });
+      const cy = 30 + (TB.UNITS[kind].air ? 4 : 0);
+      full.imageSmoothingEnabled = false;
+      full.drawImage(hs.c, 32 - hs.ox, cy - hs.oy);
+      if (mdl.turret) {
+        const ts = TB.VX.render(mdl.turret, a, team, zs, { noShadow: true });
+        const [px, py, pz] = mdl.pivot, wx = px * Math.cos(a) - py * Math.sin(a), wy = px * Math.sin(a) + py * Math.cos(a);
+        full.drawImage(ts.c, Math.round(32 + (wx - wy) * zs) - ts.ox, Math.round(cy + ((wx + wy) / 2 - pz) * zs) - ts.oy);
+      }
+      [OX, OY] = saveO;
+      return c;
     } else {
       const d = TB.UNITS[kind];
       const s = d.infantry ? 2 : 1.25;
@@ -780,7 +797,7 @@ TB.R = (function () {
   // cam: izometrik ekran koordinatasidagi chap-yuqori nuqta; zoom: masshtab
   // ---------- Piksel-art sprite'lari (TB.PX keshida) ----------
   // Har bir ob'ekt bir marta PSC masshtabida chizilib, palitraga keltiriladi va qora kontur oladi.
-  const PSC = 0.5;
+  const PSC = 1;
   const ANIM_B = { hq: 1, refinery: 1, radar: 1, tech: 1, orbital: 1, missile: 1, shipyard: 1, airfield: 1, house: 1, barracks: 1 };
   const TURRET_B = { turret: 1, cannon: 1 };
   const q16 = (a) => ((Math.round((a || 0) / (Math.PI * 2) * 16) % 16) + 16) % 16;
@@ -796,7 +813,7 @@ TB.R = (function () {
     const span = (d.w + d.h) * T, MG = 56, TOP = 150;
     return TB.PX.cached(key, (span + MG * 2) * Z, (TOP + span / 2 + 16) * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
-      const fb = b ? { built: built / 10, tdir: td / 16 * Math.PI * 2, charge: sw >= 0 ? sw / 8 * d.superweapon.charge : undefined, garrison: { length: garr }, owner } : null;
+      const fb = b ? { built: built / 10, tdir: td / 16 * Math.PI * 2, charge: sw >= 0 ? sw / 8 * d.superweapon.charge : undefined, garrison: { length: garr }, owner, noText: true } : null;
       const ox = d.h * T + MG;
       withOrigin(ox, TOP, () => drawBuilding(g, kind, tm, 0, 0, d.w, d.h, frame / 6, fb));
       return [ox * Z, TOP * Z];
@@ -815,6 +832,39 @@ TB.R = (function () {
       withOrigin(75, 115, () => drawUnit(g, fe, frame * (Math.PI / 8) / 25));
       return [75 * Z, 115 * Z];
     });
+  }
+  // ---------- Voksel texnika ----------
+  // Korpus va minora alohida keshlanadi (32 yo'nalish), shuning uchun minora mustaqil aylanadi.
+  const VQ = TB.VX.QN;
+  function teamOf(owner) { return TB.TEAMS[owner] ? TB.TEAMS[owner].id : 2; }
+  function drawVehicle(g, e, x, y, time, Z) {
+    const d = TB.UNITS[e.kind], team = teamOf(e.owner);
+    const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
+    const moving = e.path && e.path.length && !d.air && !d.naval;
+    const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
+    const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
+    const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
+    const lift = d.air ? 40 : 0;
+    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z].join('|'), () => {
+      const mdl = TB.VXM.get(e.kind, f, cargo);
+      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
+    });
+    g.drawImage(hs.c, x - hs.ox, y - hs.oy);
+    const mdl = TB.VXM.get(e.kind, f, cargo);
+    if (mdl.turret) {
+      const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
+      const ts = TB.VX.sprite(['vt', e.kind, team, tq, dmg, Z].join('|'), () => TB.VX.render(mdl.turret, ta, team, Z, { noShadow: true, dark: dmg ? 0.9 : 0 }));
+      const [px, py, pz] = mdl.pivot;
+      // otgandan keyin minora biroz orqaga tepiladi
+      const rc = d.weapon && e.cool > d.weapon.rate * 0.82 ? -1.6 : 0;
+      const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
+      g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
+    }
+    if (d.air) {
+      const rf = Math.floor(time * 20 + e.id) % 4;
+      const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
+      g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;
+    }
   }
   function treeSprite(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
@@ -1027,7 +1077,8 @@ TB.R = (function () {
         } else {
           const d = TB.UNITS[e.kind];
           const [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
-          blit(unitSprite(e, time + e.id * 0.37, Z), x, y);
+          if (TB.VXM.has(e.kind)) drawVehicle(g, e, x, y, time, Z);
+          else blit(unitSprite(e, time + e.id * 0.37, Z), x, y);
         }
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
@@ -1058,10 +1109,25 @@ TB.R = (function () {
           const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8);
           if (e.repairing && (time * 3) % 1 < 0.6) TB.PX.glyph(g, 'wrench', x - 7, y - 7, '#f4f2ea');
           if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1 && (time * 2.5) % 1 < 0.6) TB.PX.glyph(g, 'bolt', x + 4, y - 7, '#f0cd45');
+          // Garnizondagi askarlar soni piksel shriftda (masalan, 3/5)
+          if (e.garrison && e.garrison.length) {
+            const txt = e.garrison.length + '/' + d.garrison, tw = txt.length * 4 + 1;
+            g.fillStyle = '#10140e'; g.fillRect(Math.round(x - tw / 2) - 1, y - 9, tw + 1, 7);
+            TB.PX.text(g, txt, x, y - 8, TB.TEAMS[e.owner].light, 1, true);
+          }
           if (!isSel && !hover && e.hp >= d.hp) continue;
           const w = (e.w + e.h) * T * 0.45 * Z;
           hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
         } else {
+          // Tanlangan birlik ustida burchak qavslari (yerdagi halqa tank ostida ko'rinmay qoladi)
+          if (isSel && !d.infantry) {
+            const [ux, uy] = L(e.x, e.y, d.air ? 40 : 0), r = Math.round((d.radius + 3) * Z);
+            const x0 = ux - r, x1 = ux + r, y0 = Math.round(uy - r * 1.3), y1 = Math.round(uy + r * 0.5);
+            g.fillStyle = e.owner === 0 ? '#9cff9c' : '#ec6a50';
+            for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+              g.fillRect(sx > 0 ? cx : cx - 2, cy, 3, 1); g.fillRect(cx, sy > 0 ? cy : cy - 2, 1, 3);
+            }
+          }
           if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
           if (!isSel && !hover && e.owner !== 0) continue;
           const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + (d.air ? 40 : 0);
@@ -1289,7 +1355,8 @@ TB.R = (function () {
     g.translate(OX, OY);
     g.transform(1, 0.5, -1, 0.5, 0, 0);
     g.scale(T, T);
-    g.imageSmoothingEnabled = true;
+    // Piksel-art rejimida tuman ham qirrali (kataklar bo'yicha), aks holda silliq
+    g.imageSmoothingEnabled = !PXM;
     g.drawImage(fogCanvas, -2, -2);
     g.restore();
 
@@ -1416,9 +1483,8 @@ TB.R = (function () {
     const W = g.canvas.width, Hh = g.canvas.height;
     g.fillStyle = '#050805'; g.fillRect(0, 0, W, Hh);
     if (!hasRadar) {
-      g.fillStyle = '#3a5a3a'; g.font = '12px sans-serif'; g.textAlign = 'center';
-      g.fillText('RADAR KERAK', W / 2, Hh / 2 - 4);
-      g.fillStyle = '#2a3a2a'; g.font = '10px sans-serif'; g.fillText('(va yetarli energiya)', W / 2, Hh / 2 + 12);
+      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 12, '#4a6e4a', 2, true);
+      TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 4, '#33483a', 1, true);
       return;
     }
     const s = W / S.W;
