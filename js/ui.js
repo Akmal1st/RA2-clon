@@ -590,7 +590,7 @@ TB.UI = (function () {
         const ic = TB.R.icon(kind, 0);
         el.appendChild(ic);
         el.insertAdjacentHTML('beforeend',
-          `<div class="prog"></div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
+          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
