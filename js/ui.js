@@ -618,7 +618,7 @@ TB.UI = (function () {
         const ic = TB.R.icon(kind, 0);
         el.appendChild(ic);
         el.insertAdjacentHTML('beforeend',
-          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
+          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${E.costOf(S, 0, kind)}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -690,10 +690,10 @@ TB.UI = (function () {
       const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
       const av = E.available(S, 0, kind);
       b.el.classList.toggle('locked', !av.ok);
-      b.el.title = `${def.name} — $${def.cost}\n${def.desc}${unlocksText(kind)}${av.ok ? '' : '\n' + av.reason}`;
+      b.el.title = `${def.name} — $${E.costOf(S, 0, kind)}\n${def.desc}${unlocksText(kind)}${av.ok ? '' : '\n' + av.reason}`;
       const n = q.list.filter((k) => k === kind).length;
       const head = q.list[0] === kind;
-      b.prog.style.height = head ? (100 - (q.progress / def.cost) * 100) + '%' : '0%';
+      b.prog.style.height = head ? (100 - (q.progress / E.costOf(S, 0, kind)) * 100) + '%' : '0%';
       b.el.classList.toggle('building', head && !q.ready);
       b.badge.textContent = n > 1 ? n : '';
       const ready = E.isStruct(cat) && head && q.ready;
@@ -884,11 +884,21 @@ TB.UI = (function () {
           ${TB.FACTIONS.map((f, i) => `<label class="faction"><input type="radio" name="faction" value="${i}" ${i === 0 ? 'checked' : ''}>
             <span class="dot" style="background:${f.color}"></span> <b>${f.name}</b><div class="fdesc">${f.desc}</div></label>`).join('')}
         </div>
+        <label>Koloniya</label>
+        <div class="factions colonies" id="ng-colony"></div>
       </div>
       <div class="menu row">
         <button data-go="back">Orqaga</button>
         <button data-go="start" class="primary">Boshlash</button>
       </div>`);
+    // Koloniyalar tanlangan fraksiyaga qarab chiqadi
+    const renderColonies = () => {
+      const fac = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
+      $('#ng-colony').innerHTML = TB.coloniesOf(fac).map((c, i) => `<label class="faction colony"><input type="radio" name="colony" value="${c.id}" ${i === 0 ? 'checked' : ''}>
+        <b>${TB.U.esc(c.name)}</b><div class="fdesc">${TB.U.esc(c.desc)}</div></label>`).join('');
+    };
+    document.querySelectorAll('input[name=faction]').forEach((r) => { r.onchange = renderColonies; });
+    renderColonies();
   }
 
   // ---------- Kampaniya ----------
@@ -1024,6 +1034,7 @@ TB.UI = (function () {
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
         <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, lazer tanki, orbital zarba. Qizil Qum Legioni — granatachi, olovli tank, ballistik raketa. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi. ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
         <p><b>Havo hujumi:</b> vertolyotga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
         <p><b>Ta'mir:</b> shikastlangan texnika Texnika zavodi yonida to'xtab tursa, o'zi asta tiklanadi (biroz pul sarflanadi). Binolarni "Ta'mirlash" tugmasi yoki muhandis bilan tiklang.</p>
@@ -1110,7 +1121,8 @@ TB.UI = (function () {
       const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
       const seed = parseInt($('#ng-seed').value, 10) || 1;
       const faction = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
-      startGame(TB.Game.newState({ seed, size, difficulty: diff, faction }));
+      const colEl = document.querySelector('input[name=colony]:checked');
+      startGame(TB.Game.newState({ seed, size, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
       notify(`O'yin boshlandi · ${TB.DIFFICULTY[diff].name}`);
       notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
     },
@@ -1149,7 +1161,9 @@ TB.UI = (function () {
     }
     for (let o = 0; o < 2; o++) S.cache[o].counts = E.ownedCounts(S, o);
     buildSidebar(); refreshSelInfo();
+    const col = TB.colony(S.players[0].colony);
     $('#difftag').textContent = TB.DIFFICULTY[S.difficulty].name;
+    $('#difftag').title = col ? `${col.name}: ${col.desc}` : '';
     autosaveT = 60;
     paused = false; hideOverlay();
     TB.Audio.init(); TB.Audio.startMusic();

@@ -121,6 +121,34 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (await page.evaluate(() => { const o = document.querySelector('#overlay'); return o && getComputedStyle(o).display !== 'none' && !!o.querySelector('.panel'); })) fail("Esc radar o'rniga pauzani ochdi");
 }
 
+// Koloniyalar: bonuslar sof holatda (UI'siz) tekshiriladi
+{
+  const c = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, out = {};
+    const mk = (faction, colony) => G.newState({ seed: 77, size: 48, difficulty: 'normal', faction, colony });
+    let S = mk(1, 'fort');
+    out.fort = [S.players[0].colony, E.costOf(S, 0, 'turret'), E.costOf(S, 0, 'power')];
+    out.aiCol = S.players[1].colony && TB.colony(S.players[1].colony).faction === 0;
+    // Mustahkamlik: bir xil zarba Tog'li qal'a minorasiga kamroq ta'sir qiladi
+    const hit = (S, kind) => { const b = TB.E.createBuilding(S, 0, kind, 5, 5, true); const h0 = b.hp; E.damage(S, b, 100, 'shell', null); return h0 - b.hp; };
+    out.fortHit = hit(S, 'turret');
+    S = mk(0, 'sky');
+    out.sky = [E.costOf(S, 0, 'airfield'), E.costOf(S, 0, 'radar'), E.costOf(S, 0, 'heli')];
+    out.plainHit = hit(S, 'turret');
+    S = mk(0, 'arctic'); out.arcticHit = hit(S, 'power'); S = mk(0, 'port'); out.portHit = hit(S, 'power');
+    S = mk(1, 'caravan'); const h = S.entities.find((e) => e.owner === 0 && e.kind === 'ltank'); out.carSpeed = E.speedMult(S, h);
+    S = mk(0, 'nope'); out.fallback = S.players[0].colony;
+    return out;
+  });
+  if (JSON.stringify(c.fort) !== JSON.stringify(['fort', 450, 300])) fail("Tog'li qal'a narx bonusi: " + JSON.stringify(c));
+  if (!c.aiCol) fail("AI koloniyasi noto'g'ri");
+  if (!(c.fortHit < c.plainHit * 0.9)) fail("himoya mustahkamligi ishlamadi: " + JSON.stringify(c));
+  if (JSON.stringify(c.sky) !== JSON.stringify([800, 675, 960])) fail('Osmon porti narxlari: ' + JSON.stringify(c.sky));
+  if (!(c.arcticHit < c.portHit * 0.9)) fail('Muzli Shimol bino mustahkamligi: ' + JSON.stringify(c));
+  if (Math.abs(c.carSpeed - 1.1) > 1e-9) fail("Cho'l karvoni tezligi: " + c.carSpeed);
+  if (c.fallback !== 'arctic') fail("noma'lum koloniya birinchisiga tushmadi: " + c.fallback);
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

@@ -134,7 +134,7 @@ TB.E = (function () {
     const dx = wp.x - u.x, dy = wp.y - u.y;
     const dist = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
-    let speed = d.speed;
+    let speed = d.speed * E.speedMult(S, u);
     if (!d.infantry) {
       const diff = Math.abs(U.angDiff(u.dir, ang));
       u.dir = U.turn(u.dir, ang, 5 * dt);
@@ -144,7 +144,7 @@ TB.E = (function () {
     const step = speed * dt;
     u.anim += dt * speed * 0.15;
     // Tiqilib qolishni aniqlash: oldinga qarab turib ham deyarli siljimasa (boshqa birliklar to'sgan)
-    if (u.px !== undefined && !d.air && speed >= d.speed * 0.9) {
+    if (u.px !== undefined && !d.air && speed >= d.speed * E.speedMult(S, u) * 0.9) {
       const moved = Math.hypot(u.x - u.px, u.y - u.py);
       if (moved < step * 0.3) u.stuckT = (u.stuckT || 0) + dt;
       else u.stuckT = Math.max(0, (u.stuckT || 0) - dt * 0.5);
@@ -336,10 +336,43 @@ TB.E = (function () {
     S.projectiles = S.projectiles.filter((p) => !p.done);
   };
 
+  // ---------- Koloniya bonuslari ----------
+  E.perk = function (S, owner, key, dflt = 1) {
+    const p = S.players[owner], c = p && p.colony && TB.colony(p.colony);
+    return c && c.perks[key] !== undefined ? c.perks[key] : dflt;
+  };
+  // Haqiqiy narx (koloniya chegirmalari bilan)
+  E.costOf = function (S, owner, kind) {
+    const b = TB.BUILDINGS[kind], d = b || TB.UNITS[kind];
+    let m = 1;
+    if (kind === 'airfield' || (!b && d.air)) m *= E.perk(S, owner, 'airCost');
+    if (kind === 'radar') m *= E.perk(S, owner, 'radarCost');
+    if (b && b.defense && !b.superweapon) m *= E.perk(S, owner, 'defCost');
+    return Math.round(d.cost * m);
+  };
+  // Mustahkamlik ko'paytmasi: kelgan zarar shunga bo'linadi (HP ni oshirish bilan teng)
+  E.toughness = function (S, e) {
+    if (e.owner > 1) return 1;
+    if (e.t === 'b') return E.perk(S, e.owner, 'bldHp') * (TB.BUILDINGS[e.kind].defense ? E.perk(S, e.owner, 'defHp') : 1);
+    if (e.kind === 'harvester') return E.perk(S, e.owner, 'harvHp');
+    return 1;
+  };
+  E.speedMult = function (S, u) {
+    if (u.owner > 1) return 1;
+    const d = TB.UNITS[u.kind];
+    if (d.naval) return E.perk(S, u.owner, 'navalSpeed');
+    if (d.air || d.infantry) return 1;
+    return E.perk(S, u.owner, 'vehSpeed') * (u.kind === 'harvester' ? E.perk(S, u.owner, 'harvSpeed') : 1);
+  };
+  E.sightOf = function (S, e) {
+    const s = E.def(e).sight;
+    return e.kind === 'radar' && e.owner < 2 ? s + E.perk(S, e.owner, 'radarSight', 0) : s;
+  };
+
   E.damage = function (S, tgt, raw, warhead, src) {
     if (tgt.dead) return;
     const armor = E.def(tgt).armor;
-    let amt = raw * (TB.WARHEAD[warhead][armor] || 1);
+    let amt = raw * (TB.WARHEAD[warhead][armor] || 1) / E.toughness(S, tgt);
     if (tgt.t === 'u') amt *= 1 - 0.1 * TB.rank(tgt.kills || 0);
     tgt.hp -= amt;
     tgt.hitT = S.time;
@@ -672,7 +705,7 @@ TB.E = (function () {
           const amt = Math.min(40, u.cargo);
           u.cargo -= amt;
           const p = S.players[u.owner];
-          const gain = amt * (p.incomeMult || 1);
+          const gain = amt * (p.incomeMult || 1) * E.perk(S, u.owner, 'ore');
           p.credits += gain; p.stats.harvested += gain;
           if (u.owner === 0) TB.Audio.play('cash');
         }
@@ -709,7 +742,7 @@ TB.E = (function () {
     const p = S.players[b.owner];
     if (b.repairing) {
       if (b.hp < d.hp) {
-        const heal = Math.min(d.hp - b.hp, 40 * dt);
+        const heal = Math.min(d.hp - b.hp, 40 * dt * E.perk(S, b.owner, 'repair'));
         const cost = (heal / d.hp) * d.cost * 0.3;
         if (p.credits >= cost) { p.credits -= cost; b.hp += heal; }
       } else b.repairing = false;
@@ -780,7 +813,8 @@ TB.E = (function () {
     const cat = E.catOf(kind);
     const p = S.players[owner];
     const n = S.cache[owner].counts[TB.PRODUCER[cat]] || 1;
-    let t = def.cost / 75;
+    let t = E.costOf(S, owner, kind) / 75;
+    if (cat === 'naval') t *= E.perk(S, owner, 'navalBuild');
     t /= 1 + 0.4 * (n - 1);
     if (p.lowPower) t *= 2;
     t /= p.buildMult || 1;
@@ -833,11 +867,12 @@ TB.E = (function () {
       }
       const kind = q.list[0];
       const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
-      const rate = def.cost / E.buildTime(S, owner, kind);
-      const spend = Math.min(rate * dt, def.cost - q.progress, p.credits);
+      const cost = E.costOf(S, owner, kind);
+      const rate = cost / E.buildTime(S, owner, kind);
+      const spend = Math.min(rate * dt, cost - q.progress, p.credits);
       if (spend <= 0) continue;
       p.credits -= spend; q.progress += spend;
-      if (q.progress >= def.cost - 0.01) {
+      if (q.progress >= cost - 0.01) {
         if (E.isStruct(cat)) {
           q.ready = true;
           if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilishga tayyor' });
