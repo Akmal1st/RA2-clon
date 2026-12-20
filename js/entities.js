@@ -10,7 +10,13 @@ TB.E = (function () {
   E.isEnemy = (a, b) => a !== b && a !== 2 && b !== 2;
   E.moveMode = (kind) => { const d = TB.UNITS[kind]; return d.air ? 'air' : d.naval ? 'water' : 'land'; };
   E.isAir = (e) => e.t === 'u' && !!TB.UNITS[e.kind].air;
-  E.canHit = (w, e) => !E.isAir(e) || !!w.canAir;
+  E.canHit = (w, e) => {
+    if (E.isAir(e)) return !!w.canAir;
+    if (w.airOnly) return false;
+    // Torpeda: faqat kemalar va qirg'oqdagi binolar
+    if (w.torpedo) return e.t === 'u' ? !!TB.UNITS[e.kind].naval : !!e.coast;
+    return true;
+  };
   E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
 
   function markBld(S, b, val) {
@@ -28,6 +34,10 @@ TB.E = (function () {
       repairing: false, seen: owner === 0, scanT: 0, rally: null,
     };
     if (d.garrison) b.garrison = [];
+    // Qirg'oq binosi: yonida suv bor (torpeda ura oladi)
+    for (let y = ty - 1; y <= ty + d.h && !b.coast; y++) for (let x = tx - 1; x <= tx + d.w; x++) {
+      if (x >= 0 && y >= 0 && x < S.W && y < S.H && S.terrain[y * S.W + x] === TB.T.WATER) { b.coast = true; break; }
+    }
     if (d.superweapon) b.charge = 0;
     S.entities.push(b); S.byId.set(b.id, b);
     markBld(S, b, b.id);
@@ -764,16 +774,21 @@ TB.E = (function () {
     }
   }
 
-  // Ko'rinmaslik: 2 soniya qimirlamay va otmay tursa; 3 katak ichidagi dushman payqaydi
-  function updateCloak(S, u) {
-    if (u.lx === undefined || Math.abs(u.x - u.lx) + Math.abs(u.y - u.ly) > 0.3) u.stillT = S.time;
-    u.lx = u.x; u.ly = u.y;
-    u.cloaked = S.time - (u.stillT ?? S.time) >= 2 && S.time - (u.firedT ?? -99) >= 2;
+  // Ko'rinmaslik. Razvedkachi: 2 soniya qimirlamay va otmay tursa (3 katak ichidagi dushman payqaydi).
+  // Suvosti kemasi: doim ko'rinmas, otgandan keyin 3 soniya ko'rinadi (2 katak ichidagi dushman payqaydi).
+  // Radar kreyseri (detect) o'z radiusida ikkalasini ham fosh qiladi.
+  function updateCloak(S, u, d) {
+    if (d.sub) u.cloaked = S.time - (u.firedT ?? -99) >= 3;
+    else {
+      if (u.lx === undefined || Math.abs(u.x - u.lx) + Math.abs(u.y - u.ly) > 0.3) u.stillT = S.time;
+      u.lx = u.x; u.ly = u.y;
+      u.cloaked = S.time - (u.stillT ?? S.time) >= 2 && S.time - (u.firedT ?? -99) >= 2;
+    }
     if (!u.cloaked) { u.rev = null; return; }
-    const rev = [false, false];
+    const rev = [false, false], base = d.sub ? 2 : 3;
     for (const e of S.entities) {
       if (e.dead || e.owner > 1 || e.owner === u.owner) continue;
-      if (E.distTo(u, e) < 3 * T) rev[e.owner] = true;
+      if (E.distTo(u, e) < Math.max(base, E.def(e).detect || 0) * T) rev[e.owner] = true;
     }
     u.rev = rev;
   }
@@ -799,7 +814,7 @@ TB.E = (function () {
     // Elita birliklar o'zini tiklaydi
     if (u.kills >= 7 && u.hp < d.hp) u.hp = Math.min(d.hp, u.hp + d.hp * 0.02 * dt);
     if (d.shield && S.time - (u.hitT ?? -99) >= d.shield.delay) u.shield = Math.min(d.shield.max, (u.shield || 0) + d.shield.regen * dt);
-    if (d.cloak) updateCloak(S, u);
+    if (d.cloak || d.sub) updateCloak(S, u, d);
     if (d.ram && S.time >= (u.ramT || 0)) tryRam(S, u, d);
     if (u.order.type === 'enter' || u.order.type === 'capture') return tryEnterOrCapture(S, u, dt);
     if (u.kind === 'harvester') return updateHarvester(S, u, dt);

@@ -891,6 +891,7 @@ TB.R = (function () {
     const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
     const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
     const lift = d.air ? 40 : 0;
+    if (e.cloaked) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
     const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z].join('|'), () => {
       const mdl = TB.VXM.get(e.kind, f, cargo);
       return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
@@ -906,6 +907,7 @@ TB.R = (function () {
       const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
       g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
     }
+    g.globalAlpha = 1;
     if (d.air) {
       const rf = Math.floor(time * 20 + e.id) % 4;
       const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
@@ -1326,6 +1328,13 @@ TB.R = (function () {
       const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
       if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H || !S.visible[ty * S.W + tx]) continue;
       const k = p.t / p.dur;
+      if (p.kind === 'torpedo') {
+        // Torpeda: suv sathida oq iz qoldiruvchi qora nuqta
+        const [x, y] = P(p.x, p.y, 1), [x0, y0] = P(p.x - (p.tx - p.sx) * 0.06, p.y - (p.ty - p.sy) * 0.06, 1);
+        g.strokeStyle = 'rgba(230,245,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
+        g.fillStyle = '#1a1916'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 2);
+        continue;
+      }
       if (p.kind === 'arty' || p.kind === 'grenade') {
         const z = 8 + Math.sin(k * Math.PI) * (p.kind === 'arty' ? 90 : 35);
         const [gx, gy] = P(p.x, p.y);

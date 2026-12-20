@@ -58,6 +58,7 @@ TB.WARHEAD = {
   fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0 },
   rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0 },
   pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0 },
+  torpedo:   { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.8,  infheavy: 1.0 },
   ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0 },
   super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0 },
 };
@@ -239,6 +240,17 @@ TB.UNITS = {
     name: 'Patrul kemasi', desc: "Tez kema. Pulemyoti havo nishonlariga ham otadi.",
     cat: 'naval', cost: 600, hp: 360, speed: 72, armor: 'light', sight: 7, radius: 12, naval: true, turret: true,
     weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
+  },
+  // --- Laboratoriya kemalari ---
+  cruiser: {
+    name: 'Radar kreyseri', desc: "Havo hujumidan himoya kemasi: zenit raketalari faqat havo nishonlariga. Juda uzoqni ko'radi va 8 katak ichidagi suvosti kemalarini fosh qiladi.",
+    cat: 'naval', cost: 1800, hp: 800, speed: 50, armor: 'heavy', sight: 14, radius: 17, naval: true, turret: true, faction: 0, detect: 8,
+    weapon: { dmg: 40, range: 8, rate: 1.2, warhead: 'rocket', proj: 'rocket', speed: 380, canAir: true, airOnly: true }, req: ['tech'],
+  },
+  sub: {
+    name: 'Qum suvosti kemasi', desc: "Suv ostida ko'rinmas. Torpedasi kemalar va qirg'oqdagi binolarga 140 zarar beradi. Otgandan keyin 3 soniya ko'rinib qoladi; yaqin (2 katak) dushman yoki Radar kreyseri fosh qiladi.",
+    cat: 'naval', cost: 1300, hp: 500, speed: 56, armor: 'light', sight: 7, radius: 13, naval: true, faction: 1, sub: true,
+    weapon: { dmg: 140, range: 6, rate: 3.5, warhead: 'torpedo', proj: 'torpedo', speed: 170, torpedo: true }, req: ['tech'],
   },
   destroyer: {
     name: 'Esminets', desc: "Og'ir kema, qirg'oqni uzoqdan o'qqa tutadi.",

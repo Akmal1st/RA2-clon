@@ -187,7 +187,12 @@ TB.AI = (function () {
       E().enqueue(S, 1, pick(opts));
     }
     if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) E().enqueue(S, 1, 'heli');
-    if (counts.shipyard && !p.queues.naval.list.length && p.credits > 1200 && Math.random() < 0.4) E().enqueue(S, 1, counts.radar && Math.random() < 0.5 ? 'destroyer' : 'gunboat');
+    if (counts.shipyard && !p.queues.naval.list.length && p.credits > 1200 && Math.random() < 0.4) {
+      const ships = ['gunboat'];
+      if (counts.radar) ships.push('destroyer');
+      if (counts.tech) ships.push(p.faction === 0 ? 'cruiser' : 'sub');
+      E().enqueue(S, 1, pick(ships));
+    }
 
     // Superqurol: o'yinchining eng zich binolar to'plamiga
     for (const b of S.entities) {

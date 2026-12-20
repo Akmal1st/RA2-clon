@@ -260,6 +260,37 @@ TB.VXM = (function () {
       m.cylX(1, 7, 0.8, 1.5, 0.5, M.dark); m.cylX(1, 7, -0.8, 1.5, 0.5, M.dark);
       return m;
     },
+    // Radar kreyseri: uzun korpus, baland ko'prik, aylanuvchi radar antennasi, orqada zenit raketalari
+    cruiser() {
+      const m = VX.model(48, 18, 18);
+      m.prism([[23, 0], [12, 7.5], [-20, 7.5], [-23, 5], [-23, -5], [-20, -7.5], [12, -7.5]], 0, 5, M.team);
+      m.prism([[22, 0], [12, 6.7], [-19, 6.7], [-22, 4.4], [-22, -4.4], [-19, -6.7], [12, -6.7]], 5, 5.8, M.steel);
+      m.box(-4, 8, -4.5, 4.5, 5.8, 11, M.team);
+      m.paint(7.5, 8.1, -4, 4, 9, 10.5, M.glass);
+      m.cylZ(2, 0, 1, 11, 14, M.steel);
+      m.fill(-3, 7, -4.5, 4.5, 14, 15.5, M.white, (x, y) => ((x - 2) / 5) ** 2 + (y / 4.5) ** 2 <= 1);   // radar antennasi
+      m.box(1.5, 2.5, -0.5, 0.5, 15.5, 17, M.lightB);
+      m.prism([[23, 0], [12, 7.5], [-20, 7.5], [-23, 5], [-23, -5], [-20, -7.5], [12, -7.5]], 0, 1.4, M.teamB);
+      m.box(14, 17, -2.5, 2.5, 5.8, 7.5, M.dark);
+      return { hull: m, turret: this.cruiserT(), pivot: [-13, 0, 5.8] };
+    },
+    cruiserT() {
+      const m = VX.model(16, 12, 8);
+      m.box(-3, 3, -3.5, 3.5, 0, 2.5, M.team);
+      for (const y of [-2.2, 0, 2.2]) m.rod(-2, y, 3, 5, y, 6, 0.8, M.steel);
+      return m;
+    },
+    // Suvosti kemasi: suv sathida ko'rinadigan uzun past korpus va kabina
+    sub() {
+      const m = VX.model(40, 12, 9);
+      m.fill(-18, 18, -4, 4, 0, 3.4, M.dark, (x, y, z) => (x / 18) ** 2 + (y / 4) ** 2 + ((z - 1) / 2.6) ** 2 <= 1);
+      m.fill(-17, 17, -3, 3, 2.6, 3.4, M.team, (x, y) => (x / 17) ** 2 + (y / 3) ** 2 <= 1);
+      m.box(-2, 5, -1.6, 1.6, 3, 7, M.team);                   // kabina
+      m.box(4.4, 5, -1.2, 1.2, 5.5, 6.4, M.glass);
+      m.cylZ(0, 0, 0.4, 7, 9, M.steel);                        // periskop
+      m.box(-17, -15, -0.4, 0.4, 2, 5, M.teamB);              // rul
+      return { hull: m };
+    },
     // Esminets: uzun korpus, ko'prik, mo'ri, ikki to'p
     destroyer() {
       const m = VX.model(46, 18, 14);
