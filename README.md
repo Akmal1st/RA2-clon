@@ -65,7 +65,9 @@ Hech qanday build kerak emas:
 | Ctrl + o'ng tugma yoki A | Hujumkor yurish |
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
-| Strelkalar, ekran cheti | Kamera |
+| Strelkalar, ekran cheti | Kamera (chetda tursa tezlashadi) |
+| O'ng tugmani bosib surish | Tezkor kamera |
+| O'rta tugma bilan sudrash | Xaritani ushlab siljitish |
 | Sichqoncha g'ildiragi | Zoom: 1x yoki 2x |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E / R | Binolar / Piyoda / Texnika / Havo va dengiz bo'limi |
