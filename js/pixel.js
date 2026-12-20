@@ -198,11 +198,27 @@ TB.PX = (function () {
     bolt: ['.oo', '.o.', 'oo.', '.o.', 'o..'],
     wrench: ['o.o', 'ooo', '.o.', '.o.', '.o.'],
   };
+  // 3x5 piksel shrift (raqamlar va kerakli harflar)
+  const FONT = {"0": ["ooo", "o.o", "o.o", "o.o", "ooo"], "1": [".o.", "oo.", ".o.", ".o.", "ooo"], "2": ["ooo", "..o", "ooo", "o..", "ooo"], "3": ["ooo", "..o", ".oo", "..o", "ooo"], "4": ["o.o", "o.o", "ooo", "..o", "..o"], "5": ["ooo", "o..", "ooo", "..o", "ooo"], "6": ["ooo", "o..", "ooo", "o.o", "ooo"], "7": ["ooo", "..o", ".o.", ".o.", ".o."], "8": ["ooo", "o.o", "ooo", "o.o", "ooo"], "9": ["ooo", "o.o", "ooo", "..o", "ooo"], "A": [".o.", "o.o", "ooo", "o.o", "o.o"], "D": ["oo.", "o.o", "o.o", "o.o", "oo."], "E": ["ooo", "o..", "oo.", "o..", "ooo"], "G": ["ooo", "o..", "o.o", "o.o", "ooo"], "I": ["ooo", ".o.", ".o.", ".o.", "ooo"], "K": ["o.o", "o.o", "oo.", "o.o", "o.o"], "L": ["o..", "o..", "o..", "o..", "ooo"], "N": ["o.o", "ooo", "ooo", "o.o", "o.o"], "R": ["oo.", "o.o", "oo.", "o.o", "o.o"], "T": ["ooo", ".o.", ".o.", ".o.", ".o."], "V": ["o.o", "o.o", "o.o", "o.o", ".o."], "Y": ["o.o", "o.o", ".o.", ".o.", ".o."], "/": ["..o", "..o", ".o.", "o..", "o.."]};
+  // Piksel matn: s — piksel o'lchami, markazlashtirish uchun text(...).width
+  function text(g, str, x, y, color, sc = 1, center = false) {
+    str = String(str).toUpperCase();
+    const w = str.length * 4 * sc - sc;
+    let cx = Math.round(center ? x - w / 2 : x);
+    g.fillStyle = color;
+    for (const ch of str) {
+      const rows = FONT[ch];
+      if (rows) for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (rows[j][i] === 'o') g.fillRect(cx + i * sc, Math.round(y) + j * sc, sc, sc);
+      cx += 4 * sc;
+    }
+    return w;
+  }
+
   function glyph(g, name, x, y, color) {
     const rows = GLYPH[name];
     g.fillStyle = color;
     for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) if (rows[j][i] === 'o') g.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1);
   }
 
-  return { PAL, quantize, cached, canvas, soldier, ellipse, line, glyph, clear: () => cache.clear() };
+  return { PAL, quantize, cached, canvas, soldier, ellipse, line, glyph, text, clear: () => cache.clear() };
 })();

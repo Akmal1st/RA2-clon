@@ -25,21 +25,21 @@ TB.Campaign = (function () {
       player: { credits: 6000, base: [], units: [['mcv', 1], ['ltank', 2]] },
       enemy: { credits: 0, ai: 'off', base: [['barracks', 3, 2], ['power', 6, 1]], units: [['rifle', 2]] },
       objectives: [
-        { type: 'build', kind: 'hq', text: "Shtabni joylashtiring", hint: "Ko'chma shtab mashinasini (MQM) bosib tanlang, keyin D tugmasini yoki pastdagi «Joylashtirish» tugmasini bosing." },
-        { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "O'ng paneldagi «Binolar» bo'limidan Elektr stansiyasini bosing. Tayyor bo'lgach, shtab yonidagi bo'sh joyga qo'ying." },
+        { type: 'build', kind: 'hq', text: "Shtabni joylashtiring", hint: "Ko'chma shtabni bosib tanlang, keyin D tugmasini yoki pastdagi «Joylashtirish» tugmasini bosing." },
+        { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "«Binolar» bo'limidan Elektr stansiyasini bosing. Tayyor bo'lgach, shtab yonidagi bo'sh joyga qo'ying." },
         { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yig'uvchi mashina keladi. U oltin rangli rudani yig'ib pulga aylantiradi." },
-        { type: 'build', kind: 'barracks', text: "Kazarma quring", hint: "Kazarma piyoda askarlarni tayyorlaydi. Energiya yetmasa, qurilish sekinlashadi: yuqoridagi chaqmoq belgisiga qarang." },
+        { type: 'build', kind: 'barracks', text: "Kazarma quring", hint: "Kazarma piyoda askarlarni tayyorlaydi. Energiya yetmasa, qurilish sekinlashadi: paneldagi energiya ko'rsatkichiga qarang." },
         { type: 'train', kind: 'rifle', n: 4, text: "4 ta avtomatchi tayyorlang", hint: "«Piyoda» bo'limida Avtomatchini 4 marta bosing. Askarlar kazarmadan chiqib keladi." },
         { type: 'destroyAll', text: "Dushman postini yo'q qiling", hint: "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), so'ng dushman binosini o'ng tugma bilan bosing (telefonda shunchaki bosing)." },
       ],
-      lose: 'units',
+      lose: 'base',
     },
     {
       id: 'it1', chapter: 'ittifoq', title: 'Birinchi uchqun', place: "Oqtosh vodiysi, tong",
       seed: 4127, size: 48,
       briefing: [
         "Qo'mondon, Qizil Qum Legioni Oqtosh vodiysiga oldingi post qurib oldi. Ular bu yerdan shimoldagi ruda konlarini nazorat qilmoqchi.",
-        "Sizga mobil qurilish mashinasi (MQM) va kichik razvedka guruhi berildi. Bazani yoying, iqtisodni yo'lga qo'ying va postni yer bilan yakson qiling.",
+        "Sizga Ko'chma shtab va kichik razvedka guruhi berildi. Bazani yoying, iqtisodni yo'lga qo'ying va postni yer bilan yakson qiling.",
         "General Sabo: \"Shoshilmang. Avval ruda, keyin tanklar. Vodiy sabrlilarga bo'ysunadi.\"",
       ],
       player: { credits: 4000, base: [], units: [['mcv', 1], ['ltank', 2], ['rifle', 4], ['rocket', 1]] },
@@ -54,7 +54,7 @@ TB.Campaign = (function () {
       id: 'it2', chapter: 'ittifoq', title: 'Dovonni ushlab tur', place: "Burgut dovoni, kechki payt",
       seed: 9021, size: 64,
       briefing: [
-        "Burgut dovonidagi aloqa minorasi butun shimoliy front bilan bog'lanishimizning yagona yo'li. Legion uni yo'q qilish uchun katta kuch to'plamoqda.",
+        "Burgut dovonidagi radar minorasi butun shimoliy front bilan bog'lanishimizning yagona yo'li. Legion uni yo'q qilish uchun katta kuch to'plamoqda.",
         "Qo'shimcha kuchlar 7 daqiqada yetib keladi. Shu vaqtgacha minorani har qanday narxda saqlab qoling.",
         "Muhandis Lola: \"Minora yonida mudofaa qurilmalarini qurish uchun joy qoldirdik. Ulardan foydalaning.\"",
       ],
@@ -69,8 +69,9 @@ TB.Campaign = (function () {
         units: [['ltank', 3], ['rifle', 6], ['rocket', 2]],
       },
       objectives: [
-        { type: 'survive', time: 420, text: "Qo'shimcha kuchlar kelguncha chidang" },
-        { type: 'protect', tag: 'protect', text: "Aloqa minorasini saqlab qoling" },
+        { type: 'survive', time: 420, text: "Qo'shimcha kuchlar kelguncha chidang",
+          reinforce: [['htank', 3], ['ltank', 3], ['rocket', 4]], arrive: "Qo'shimcha kuchlar yetib keldi! Dovon saqlab qolindi." },
+        { type: 'protect', tag: 'protect', text: "Radar minorasini saqlab qoling" },
       ],
       lose: 'base',
     },
@@ -104,7 +105,7 @@ TB.Campaign = (function () {
       briefing: [
         "Legioner, Ittifoq cho'l chekkasida yangi bazani quvvatlantirmoqda. Elektr stansiyalarisiz ularning mudofaasi ko'r va kar.",
         "Bazamiz yo'q, qo'shimcha kuch kelmaydi. Faqat zarba guruhingiz bor. Barcha elektr stansiyalarini yo'q qiling.",
-        "Polkovnik Tursun: \"Qum bo'roni ko'tarilmasdan oldin ishni bitiring. Har bir tank hisobda.\"",
+        "Polkovnik Tursun: \"Qum bo'roni 15 daqiqada ko'tariladi. Undan oldin ishni bitiring. Har bir tank hisobda.\"",
       ],
       player: { credits: 0, base: [], units: [['ltank', 4], ['htank', 2], ['grenad', 3], ['rocket', 2], ['rifle', 3]] },
       enemy: {
@@ -114,6 +115,7 @@ TB.Campaign = (function () {
       },
       objectives: [
         { type: 'destroyKind', kind: 'power', text: "Barcha elektr stansiyalarini yo'q qiling" },
+        { type: 'deadline', time: 900, text: "Qum bo'roni ko'tarilguncha ulguring" },
       ],
       lose: 'units',
     },
@@ -122,8 +124,8 @@ TB.Campaign = (function () {
       seed: 7788, size: 64,
       briefing: [
         "Legion urush mashinasi rudaga muhtoj. Oltinsoy konlari mintaqadagi eng boylari, ammo Ittifoq ham ularni ko'zlab turibdi.",
-        "Kombaynlarni ishga tushiring va $7000 lik ruda yig'ing. Ittifoq hujumlarini qaytarib, bazani saqlang.",
-        "Polkovnik Tursun: \"Ruda bu qon. Har bir kombayn bitta tank qiymatiga teng, ularni asrang.\"",
+        "Ruda yig'uvchilarni ishga tushiring va $7000 lik ruda yig'ing. Ittifoq hujumlarini qaytarib, bazani saqlang.",
+        "Polkovnik Tursun: \"Ruda bu qon. Har bir ruda yig'uvchi bitta tank qiymatiga teng, ularni asrang.\"",
       ],
       player: {
         credits: 2500,
@@ -145,7 +147,7 @@ TB.Campaign = (function () {
       seed: 2468, size: 80,
       briefing: [
         "Ittifoqning so'nggi tayanchi Shimoliy qal'a. Ular orbital zarba qurilmasini ishga tushirishga oz qoldi.",
-        "Avval orbital qurilmani yo'q qiling, keyin qal'ani butunlay egallang. Bu urushning oxirgi jangi.",
+        "Avval orbital qurilmani yo'q qiling, keyin qal'ani yer bilan yakson qiling. Bu urushning oxirgi jangi.",
         "Polkovnik Tursun: \"Tarix g'oliblarni eslaydi. Bugun biz tarix yozamiz.\"",
       ],
       player: {
@@ -161,7 +163,7 @@ TB.Campaign = (function () {
       },
       objectives: [
         { type: 'destroyTag', tag: 'target', text: "Orbital zarba qurilmasini yo'q qiling" },
-        { type: 'destroyAll', text: "Shimoliy qal'ani egallang" },
+        { type: 'destroyAll', text: "Shimoliy qal'ani yo'q qiling" },
       ],
       lose: 'base',
     },
@@ -231,6 +233,7 @@ TB.Campaign = (function () {
       case 'destroyKind': return S.entities.some((e) => !e.dead && e.owner === 1 && e.kind === o.kind) ? '' : 'done';
       case 'destroyTag': { const b = tagged(S, o.tag); return !b || b.dead || b.owner === 0 ? 'done' : ''; }
       case 'survive': return S.time >= o.time ? 'done' : '';
+      case 'deadline': return S.time >= o.time ? 'fail' : 'hold';
       case 'protect': { const b = tagged(S, o.tag); return !b || b.dead || b.owner !== 0 ? 'fail' : 'hold'; }
       case 'capture': { const b = tagged(S, o.tag); if (!b || b.dead) return 'fail'; return b.owner === 0 ? 'done' : ''; }
       case 'harvest': return p.stats.harvested >= o.amount ? 'done' : '';
@@ -250,11 +253,17 @@ TB.Campaign = (function () {
       if (m.seq && blocked) { all = false; return; }
       if (m.seq) blocked = true;
       const st = objectiveState(S, o);
+      // 'hold': shart (himoya qilish, vaqt chegarasi) hozircha buzilmagan, g'alabaga xalaqit bermaydi
       if (st === 'fail') { S.mission.failed = o.text; }
-      else if (st === 'done' && o.type !== 'protect') {
+      else if (st === 'hold') { /* kuzatilmoqda */ }
+      else if (st === 'done') {
         S.mission.done[i] = true;
-        S.events.push({ type: 'ready', text: 'Vazifa bajarildi: ' + o.text });
-      } else if (o.type !== 'protect') all = false;
+        S.events.push({ type: 'ready', text: o.arrive || ('Vazifa bajarildi: ' + o.text) });
+        if (o.reinforce) {
+          const st0 = S.starts[0];
+          addUnits(S, 0, o.reinforce, st0.x, st0.y);
+        }
+      } else all = false;
     });
     if (S.mission.failed) return 'loss';
     if (all) { m.objectives.forEach((o, i) => { S.mission.done[i] = true; }); return 'win'; }
@@ -270,7 +279,7 @@ TB.Campaign = (function () {
     const m = byId[S.mission.id];
     const list = m.objectives.map((o, i) => {
       let text = o.text;
-      if (o.type === 'survive' && !S.mission.done[i]) text += ' · ' + TB.U.fmtTime(Math.max(0, o.time - S.time));
+      if ((o.type === 'survive' || o.type === 'deadline') && !S.mission.done[i]) text += ' · ' + TB.U.fmtTime(Math.max(0, o.time - S.time));
       if (o.type === 'harvest' && !S.mission.done[i]) text += ` · $${Math.floor(S.players[0].stats.harvested)}`;
       if (o.type === 'destroyKind' && !S.mission.done[i]) text += ' · ' + S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === o.kind).length + ' ta qoldi';
       if (o.type === 'train' && !S.mission.done[i]) text += ' · ' + Math.min(o.n, S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length) + '/' + o.n;
@@ -287,20 +296,19 @@ TB.Campaign = (function () {
   }
 
   // ---------- Progress (localStorage) ----------
-  const KEY = 'temirboron.campaign';
-  function progress() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || { stars: {} }; } catch (e) { return { stars: {} }; }
-  }
+  function progress() { return TB.Storage.getCampaign(); }
   const STARS = { easy: 1, normal: 2, hard: 3 };
   function record(id, difficulty, result, time) {
     const p = progress();
     if (result === 'win') {
-      p.stars[id] = Math.max(p.stars[id] || 0, STARS[difficulty] || 1);
+      // O'quv missiyasida qiyinlik yo'q: bajarilsa to'liq 3 yulduz
+      const stars = byId[id] && byId[id].chapter === 'oquv' ? 3 : (STARS[difficulty] || 1);
+      p.stars[id] = Math.max(p.stars[id] || 0, stars);
       p.best = p.best || {};
       if (!p.best[id] || time < p.best[id]) p.best[id] = Math.round(time);
     }
     p.last = id;
-    try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* xotira to'lgan */ }
+    TB.Storage.setCampaign(p);
     return p;
   }
   function chapterMissions(ch) { return MISSIONS.filter((m) => m.chapter === ch); }
@@ -313,9 +321,10 @@ TB.Campaign = (function () {
   function next(id) {
     const m = byId[id];
     const list = chapterMissions(m.chapter);
-    return list[list.indexOf(m) + 1] || null;
+    // O'quvdan keyin birinchi Ittifoq missiyasi taklif qilinadi
+    return list[list.indexOf(m) + 1] || (m.chapter === 'oquv' ? MISSIONS.find((x) => x.chapter === 'ittifoq') : null);
   }
-  function reset() { localStorage.removeItem(KEY); }
+  function reset() { TB.Storage.clearCampaign(); }
 
   return { CHAPTERS, MISSIONS, get: (id) => byId[id], setup, check, hud, progress, record, unlocked, next, chapterMissions, reset };
 })();

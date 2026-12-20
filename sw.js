@@ -1,6 +1,7 @@
 // Oflayn kesh: o'yin fayllarini birinchi ochilishda saqlab qo'yadi.
-// Yangi versiya chiqqanda VERSION ni oshiring (tools/serve.mjs va sinovlar uni o'zgartirmaydi).
-const VERSION = 'tb-v3';
+// So'rovlar "avval tarmoq" tartibida: internet bo'lsa har doim yangi fayl olinadi, kesh faqat oflayn uchun.
+// VERSION ni faqat FILES ro'yxati o'zgarganda (fayl qo'shilsa yoki o'chirilsa) oshiring: eski kesh tozalanadi.
+const VERSION = 'tb-v4';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/config.js', './js/util.js', './js/storage.js', './js/audio.js', './js/map.js', './js/path.js',

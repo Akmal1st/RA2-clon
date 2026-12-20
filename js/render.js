@@ -679,7 +679,7 @@ TB.R = (function () {
           const [fx, fy] = P(x1 - 10, y1 - 10, 22);
           g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - 22); g.stroke();
           g.fillStyle = TB.TEAMS[b.owner].color; g.beginPath(); g.moveTo(fx, fy - 22); g.lineTo(fx + 11, fy - 19 + Math.sin(time * 5) * 2); g.lineTo(fx, fy - 15); g.fill();
-          g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(b.garrison.length, fx + 5, fy - 24);
+          if (!b.noText) { g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(b.garrison.length, fx + 5, fy - 24); }
         }
         break;
       }
@@ -796,7 +796,7 @@ TB.R = (function () {
     const span = (d.w + d.h) * T, MG = 56, TOP = 150;
     return TB.PX.cached(key, (span + MG * 2) * Z, (TOP + span / 2 + 16) * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
-      const fb = b ? { built: built / 10, tdir: td / 16 * Math.PI * 2, charge: sw >= 0 ? sw / 8 * d.superweapon.charge : undefined, garrison: { length: garr }, owner } : null;
+      const fb = b ? { built: built / 10, tdir: td / 16 * Math.PI * 2, charge: sw >= 0 ? sw / 8 * d.superweapon.charge : undefined, garrison: { length: garr }, owner, noText: true } : null;
       const ox = d.h * T + MG;
       withOrigin(ox, TOP, () => drawBuilding(g, kind, tm, 0, 0, d.w, d.h, frame / 6, fb));
       return [ox * Z, TOP * Z];
@@ -1058,10 +1058,25 @@ TB.R = (function () {
           const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8);
           if (e.repairing && (time * 3) % 1 < 0.6) TB.PX.glyph(g, 'wrench', x - 7, y - 7, '#f4f2ea');
           if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1 && (time * 2.5) % 1 < 0.6) TB.PX.glyph(g, 'bolt', x + 4, y - 7, '#f0cd45');
+          // Garnizondagi askarlar soni piksel shriftda (masalan, 3/5)
+          if (e.garrison && e.garrison.length) {
+            const txt = e.garrison.length + '/' + d.garrison, tw = txt.length * 4 + 1;
+            g.fillStyle = '#10140e'; g.fillRect(Math.round(x - tw / 2) - 1, y - 9, tw + 1, 7);
+            TB.PX.text(g, txt, x, y - 8, TB.TEAMS[e.owner].light, 1, true);
+          }
           if (!isSel && !hover && e.hp >= d.hp) continue;
           const w = (e.w + e.h) * T * 0.45 * Z;
           hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
         } else {
+          // Tanlangan birlik ustida burchak qavslari (yerdagi halqa tank ostida ko'rinmay qoladi)
+          if (isSel && !d.infantry) {
+            const [ux, uy] = L(e.x, e.y, d.air ? 40 : 0), r = Math.round((d.radius + 3) * Z);
+            const x0 = ux - r, x1 = ux + r, y0 = Math.round(uy - r * 1.3), y1 = Math.round(uy + r * 0.5);
+            g.fillStyle = e.owner === 0 ? '#9cff9c' : '#ec6a50';
+            for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+              g.fillRect(sx > 0 ? cx : cx - 2, cy, 3, 1); g.fillRect(cx, sy > 0 ? cy : cy - 2, 1, 3);
+            }
+          }
           if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
           if (!isSel && !hover && e.owner !== 0) continue;
           const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + (d.air ? 40 : 0);
@@ -1289,7 +1304,8 @@ TB.R = (function () {
     g.translate(OX, OY);
     g.transform(1, 0.5, -1, 0.5, 0, 0);
     g.scale(T, T);
-    g.imageSmoothingEnabled = true;
+    // Piksel-art rejimida tuman ham qirrali (kataklar bo'yicha), aks holda silliq
+    g.imageSmoothingEnabled = !PXM;
     g.drawImage(fogCanvas, -2, -2);
     g.restore();
 
@@ -1416,9 +1432,8 @@ TB.R = (function () {
     const W = g.canvas.width, Hh = g.canvas.height;
     g.fillStyle = '#050805'; g.fillRect(0, 0, W, Hh);
     if (!hasRadar) {
-      g.fillStyle = '#3a5a3a'; g.font = '12px sans-serif'; g.textAlign = 'center';
-      g.fillText('RADAR KERAK', W / 2, Hh / 2 - 4);
-      g.fillStyle = '#2a3a2a'; g.font = '10px sans-serif'; g.fillText('(va yetarli energiya)', W / 2, Hh / 2 + 12);
+      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 12, '#4a6e4a', 2, true);
+      TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 4, '#33483a', 1, true);
       return;
     }
     const s = W / S.W;

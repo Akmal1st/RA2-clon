@@ -43,14 +43,56 @@ TB.AI = (function () {
     return best;
   }
 
-  function enemyTarget(S, from) {
+  // AI ham tuman bilan cheklangan: faqat o'z birlik va binolari ko'rgan narsani biladi.
+  // Ko'rilgan binolar eslab qolinadi, birliklar esa faqat hozir ko'rinib turgan bo'lsa hisobga olinadi.
+  function updateVision(S) {
+    const ai = S.ai;
+    ai.seen = ai.seen || new Set();
+    ai.inSight = new Set();
+    const eyes = [];
+    for (const e of S.entities) if (!e.dead && e.owner === 1) eyes.push([e.x, e.y, (TB.E.def(e).sight + 1) * T]);
+    for (const e of S.entities) {
+      if (e.dead || e.owner !== 0) continue;
+      for (const [x, y, r] of eyes) {
+        if (Math.abs(e.x - x) < r && Math.abs(e.y - y) < r && Math.hypot(e.x - x, e.y - y) < r) {
+          ai.inSight.add(e.id);
+          if (e.t === 'b') ai.seen.add(e.id);
+          break;
+        }
+      }
+    }
+  }
+  function known(S, e) { return S.ai.inSight.has(e.id) || (e.t === 'b' && S.ai.seen.has(e.id) && e.owner === 0); }
+  // O'yinchining boshlang'ich joyi (1 ga 1 jangda hamma biladi) — razvedka nishoni
+  function playerHome(S) {
+    const st = S.starts && S.starts[0];
+    return st ? { x: st.x * T + T / 2, y: st.y * T + T / 2 } : { x: S.W * T * 0.2, y: S.H * T * 0.8 };
+  }
+
+  function enemyTarget(S, from, navalOnly) {
     let best = null, bd = 1e9;
     for (const e of S.entities) {
-      if (e.dead || e.owner !== 0 || TB.E.isAir(e)) continue;
+      if (e.dead || e.owner !== 0 || TB.E.isAir(e) || !known(S, e)) continue;
+      if (navalOnly && !nearWater(S, e, 4)) continue;
       const d = Math.hypot(e.x - from.x, e.y - from.y) + (e.t === 'u' ? 300 : 0);
       if (d < bd) { bd = d; best = e; }
     }
-    return best;
+    return best || (navalOnly ? null : playerHome(S));
+  }
+
+  // Nishon yonida (r katak ichida) suv bormi — kemalar faqat shunday nishonga yuboriladi
+  function nearWater(S, e, r) {
+    const cx = Math.floor(e.x / T), cy = Math.floor(e.y / T);
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+      if (x >= 0 && y >= 0 && x < S.W && y < S.H && S.terrain[y * S.W + x] === TB.T.WATER) return true;
+    }
+    return false;
+  }
+
+  function repairBase(S, p) {
+    for (const e of S.entities) {
+      if (!e.dead && e.owner === 1 && e.t === 'b' && e.hp < TB.BUILDINGS[e.kind].hp * 0.6 && p.credits > 500) e.repairing = true;
+    }
   }
 
   function update(S, dt) {
@@ -58,12 +100,16 @@ TB.AI = (function () {
     ai.t -= dt;
     if (ai.t > 0) return;
     ai.t = 1;
-    if (ai.mode === 'off') return;
     const p = S.players[1];
+    // 'off': hech narsa qurmaydi va hujum qilmaydi, faqat turgan joyida himoyalanadi va binolarini ta'mirlaydi
+    if (ai.mode === 'off') { repairBase(S, p); return; }
+    updateVision(S);
     const D = TB.DIFFICULTY[S.difficulty];
     const counts = S.cache[1].counts;
     const base = anyBase(S);
-    const playerBase = S.entities.find((e) => !e.dead && e.owner === 0 && e.t === 'b') || { x: S.W * T * 0.2, y: S.H * T * 0.8 };
+    const playerBase = playerHome(S);
+    // Bazasi yonida suv bo'lmasa, Kema zavodi rejadan chiqariladi
+    if (base && ai.water === undefined) ai.water = nearWater(S, base, 14);
 
     // MCV bo'lsa — joylashtirish
     for (const u of S.entities) {
@@ -92,6 +138,7 @@ TB.AI = (function () {
         for (let [k, n] of PLAN) {
           if (k === 'SUPER') k = sup;
           if (ai.skip[k] && S.time < ai.skip[k]) continue;
+          if (k === 'shipyard' && !ai.water) continue;
           if ((counts[k] || 0) < n && E().available(S, 1, k).ok) { next = k; break; }
         }
         if (!next && p.credits > 2500) next = ['turret', 'cannon', 'power'][Math.floor(Math.random() * 3)];
@@ -138,7 +185,7 @@ TB.AI = (function () {
       if (b.dead || b.owner !== 1 || b.t !== 'b' || !TB.BUILDINGS[b.kind].superweapon) continue;
       if (b.charge < TB.BUILDINGS[b.kind].superweapon.charge) continue;
       let best = null, bs = 0;
-      const mine = S.entities.filter((e) => !e.dead && e.owner === 0 && (e.t === 'b' || TB.UNITS[e.kind].weapon));
+      const mine = S.entities.filter((e) => !e.dead && e.owner === 0 && (e.t === 'b' || TB.UNITS[e.kind].weapon) && known(S, e));
       for (const c of mine) {
         let sc = 0;
         for (const e of mine) if (Math.hypot(e.x - c.x, e.y - c.y) < T * 3.5) sc += e.t === 'b' ? 3 : 1;
@@ -152,7 +199,7 @@ TB.AI = (function () {
       if (u.dead || u.owner !== 1 || u.kind !== 'engineer' || u.order.type === 'capture') continue;
       let best = null, bd = 1e9;
       for (const e of S.entities) {
-        if (e.dead || e.owner !== 0 || e.t !== 'b') continue;
+        if (e.dead || e.owner !== 0 || e.t !== 'b' || !known(S, e)) continue;
         const d = Math.hypot(e.x - u.x, e.y - u.y) + (e.kind === 'turret' || e.kind === 'cannon' ? 2000 : 0);
         if (d < bd) { bd = d; best = e; }
       }
@@ -163,9 +210,9 @@ TB.AI = (function () {
     ai.garT = (ai.garT || 0) - 1;
     if (ai.garT <= 0) {
       ai.garT = 20;
-      const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < 3 && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
+      const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < TB.BUILDINGS.house.garrison && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
       if (house) {
-        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !e.wave && e.order.type === 'idle').slice(0, 2);
+        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !e.wave && e.order.type === 'idle').slice(0, Math.min(2, TB.BUILDINGS.house.garrison - house.garrison.length));
         for (const u of inf) { u.garrisoning = true; E().orderEnter(S, u, house); }
       }
     }
@@ -198,7 +245,13 @@ TB.AI = (function () {
     }
 
     // 5. Hujum to'lqinlari
-    const idle = fighting.filter((u) => !u.wave);
+    // Kemalar quruqlikdagi to'lqinga qo'shilmaydi: ular faqat suv yonidagi nishonlarga boradi
+    const idle = fighting.filter((u) => !u.wave && !TB.UNITS[u.kind].naval);
+    const ships = fighting.filter((u) => !u.wave && TB.UNITS[u.kind].naval && u.order.type === 'idle' && !u.target);
+    if (ships.length && S.time >= ai.nextWave - 1) {
+      const nt = enemyTarget(S, ships[0], true);
+      if (nt) for (const u of ships) { u.wave = true; E().orderMove(S, u, nt.x, nt.y, true); }
+    }
     for (const u of idle) {
       if (u.order.type === 'idle' && !u.target && Math.hypot(u.x - gx, u.y - gy) > T * 5 && !TB.UNITS[u.kind].naval) {
         E().orderMove(S, u, gx + (Math.random() - 0.5) * T * 4, gy + (Math.random() - 0.5) * T * 4, true);
@@ -217,8 +270,10 @@ TB.AI = (function () {
     // Hujumdagi birliklarga yangi nishon
     for (const u of fighting) {
       if (!u.wave || u.order.type !== 'idle' || u.target) continue;
-      const tgt = enemyTarget(S, u);
-      if (tgt) E().orderMove(S, u, tgt.x, tgt.y, true);
+      const naval = TB.UNITS[u.kind].naval;
+      const tgt = enemyTarget(S, u, naval);
+      if (tgt && Math.hypot(tgt.x - u.x, tgt.y - u.y) > T * 2) E().orderMove(S, u, tgt.x, tgt.y, true);
+      else if (naval) u.wave = false;
     }
 
     // Shtab yo'q bo'lsa — MCV qurish
@@ -229,9 +284,7 @@ TB.AI = (function () {
     }
 
     // Shikastlangan binolarni ta'mirlash
-    for (const e of S.entities) {
-      if (!e.dead && e.owner === 1 && e.t === 'b' && e.hp < TB.BUILDINGS[e.kind].hp * 0.6 && p.credits > 500) e.repairing = true;
-    }
+    repairBase(S, p);
   }
 
   return { create, update };

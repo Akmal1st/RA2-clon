@@ -20,7 +20,8 @@ TB.UI = (function () {
   const TABS = {
     building: TB.BUILD_ORDER,
     infantry: ['rifle', 'rocket', 'grenad', 'sniper', 'engineer'],
-    vehicle: ['scout', 'ltank', 'htank', 'laser', 'flame', 'arty', 'harvester', 'mcv', 'heli', 'gunboat', 'destroyer'],
+    vehicle: ['scout', 'ltank', 'htank', 'laser', 'flame', 'arty', 'harvester', 'mcv'],
+    airsea: ['heli', 'gunboat', 'destroyer'],
   };
 
   // ---------- Yordamchilar ----------
@@ -490,6 +491,7 @@ TB.UI = (function () {
       else if (k === 'q') setTab('building');
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
+      else if (k === 'r') setTab('airsea');
       else if (e.key === 'Delete') sellSelected();
     });
     window.addEventListener('keyup', (e) => { keys[e.key] = false; });
@@ -635,7 +637,8 @@ TB.UI = (function () {
   function sellSelected() {
     for (const e of selectedEntities()) if (e.t === 'b' && e.owner === 0) {
       const r = E.sell(S, e);
-      notify(`${TB.BUILDINGS[e.kind].name} sotildi: +$${r}`);
+      if (r === null) notify(`${TB.BUILDINGS[e.kind].name}ni sotib bo'lmaydi`);
+      else notify(`${TB.BUILDINGS[e.kind].name} sotildi: +$${r}`);
     }
     ui.selected.clear(); refreshSelInfo();
   }
@@ -804,7 +807,7 @@ TB.UI = (function () {
       </div>
       <h3>Oxirgi o'yinlar</h3>
       ${h.length ? `<table class="tbl small"><tr><th>Sana</th><th>Natija</th><th>Qiyinlik</th><th>Vaqt</th><th>O'ldirdi/Yo'qotdi</th><th>Ball</th></tr>${hist}</table>` : '<div class="muted">Hali o\'yin o\'ynalmagan</div>'}
-      <div class="menu row"><button data-go="back">Orqaga</button><button data-go="clearStats" class="danger">Statistikani tozalash</button></div>`);
+      <div class="menu row"><button data-go="back">Orqaga</button><button data-go="clearStats" class="danger">Statistikani tozalash</button><button data-go="clearCampaign" class="danger">Kampaniyani qaytadan boshlash</button></div>`);
   }
 
   function showSettings() {
@@ -833,17 +836,21 @@ TB.UI = (function () {
           <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
-          <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
+          <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 3 bosqich (1x, 2x, 3x)</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
-          <tr><td>Q / W / E</td><td>Binolar / Piyoda / Texnika bo'limi</td></tr>
+          <tr><td>Q / W / E / R</td><td>Binolar / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
         <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, lazer tanki, orbital zarba. Qizil Qum Legioni — granatachi, olovli tank, ballistik raketa. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
-        <p><b>Veteranlik:</b> 3 ta yo'q qilish — veteran ★ (+25% zarar), 7 ta — elita ★★ (+50% zarar, o'zini tiklaydi).</p>
+        <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
+        <p><b>Havo hujumi:</b> vertolyotga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
+        <p><b>Ta'mir:</b> shikastlangan texnika Texnika zavodi yonida to'xtab tursa, o'zi asta tiklanadi (biroz pul sarflanadi). Binolarni "Ta'mirlash" tugmasi yoki muhandis bilan tiklang.</p>
+        <p><b>Sotish:</b> bino narxining yarmi (shikastiga qarab) qaytadi. Katta binodan bitta avtomatchi chiqadi, uning narxi qaytimdan ushlanadi. Fuqaro binolarini sotib bo'lmaydi.</p>
+        <p><b>Veteranlik:</b> 3 ta yo'q qilish — veteran ★ (+25% zarar, 10% kam zarar oladi), 7 ta — elita ★★ (+50% zarar, 20% kam zarar oladi, o'zini tiklaydi).</p>
         <p>Qurish panelida: chap tugma — navbatga qo'shish (Shift — 5 ta), o'ng tugma — bekor qilish. Bino tayyor bo'lgach, uni bosib xaritaga joylang.</p>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
@@ -887,7 +894,7 @@ TB.UI = (function () {
   }
 
   function endButtons(result, rec) {
-    if (!rec.mission) return `<div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Yangi o'yin</button><button data-go="quit">Asosiy menyu</button></div>`;
+    if (!rec.mission) return `<div class="menu row"><button data-go="stats">Statistika</button><button data-go="newGame" class="primary">Tezkor jang</button><button data-go="quit">Asosiy menyu</button></div>`;
     const nx = result === 'win' ? TB.Campaign.next(rec.mission) : null;
     return `<div class="menu row"><button data-go="campaign">Kampaniya</button>
       <button data-go="retryMission" data-arg="${rec.mission}" ${nx ? '' : 'class="primary"'}>Qayta o'ynash</button>
@@ -945,6 +952,7 @@ TB.UI = (function () {
       if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
       showPause();
     },
+    clearCampaign: () => { if (confirm("Kampaniyadagi barcha yulduzlar va ochilgan missiyalar o'chiriladi. Davom etasizmi?")) { TB.Campaign.reset(); notify("Kampaniya progressi tozalandi"); } },
     clearStats: () => { if (confirm("Barcha statistika va tarix o'chiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
     surrender: () => { if (confirm("Rostdan ham taslim bo'lasizmi?")) { S.over = 'loss'; resume(); paused = false; } },
   };

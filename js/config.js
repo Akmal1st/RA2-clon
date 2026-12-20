@@ -2,7 +2,7 @@
 'use strict';
 const TB = (window.TB = window.TB || {});
 
-TB.VERSION = '1.0.0';
+TB.VERSION = '1.6.0';
 TB.TILE = 32;
 TB.TICK = 1 / 30;
 
@@ -38,7 +38,7 @@ TB.WARHEAD = {
 
 TB.BUILDINGS = {
   hq: {
-    name: 'Shtab', desc: "Bazaning yuragi. Binolarni quradi.",
+    name: 'Shtab', desc: "Bazaning yuragi. Binolarni quradi. Qo'shimcha Shtab qurilishni 40% tezlashtiradi.",
     w: 3, h: 3, hp: 1600, cost: 2500, power: 15, armor: 'building', sight: 7,
     req: [], buildable: false,
   },
@@ -47,8 +47,8 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 500, cost: 300, power: 100, armor: 'building', sight: 4, req: [],
   },
   refinery: {
-    name: 'Ruda zavodi', desc: "Rudani pulga aylantiradi. Bitta yig'uvchi bilan keladi.",
-    w: 3, h: 3, hp: 900, cost: 1600, power: -30, armor: 'building', sight: 5, req: ['power'],
+    name: 'Ruda zavodi', desc: "Rudani pulga aylantiradi. Bitta Ruda yig'uvchi bilan keladi (narxga kiritilgan).",
+    w: 3, h: 3, hp: 900, cost: 2000, sellValue: 600, power: -30, armor: 'building', sight: 5, req: ['power'],
   },
   barracks: {
     name: 'Kazarma', desc: "Piyoda askarlarni tayyorlaydi.",
@@ -65,7 +65,7 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['refinery'],
   },
   turret: {
-    name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa.",
+    name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa. Vertolyotlarga ham otadi.",
     w: 1, h: 1, hp: 450, cost: 500, power: -10, armor: 'building', sight: 6, req: ['barracks'],
     weapon: { dmg: 16, range: 5.5, rate: 0.35, warhead: 'bullet', proj: 'bullet', canAir: true }, turret: true,
   },
@@ -110,18 +110,18 @@ TB.UNITS = {
     weapon: { dmg: 14, range: 4, rate: 0.9, warhead: 'bullet', proj: 'bullet' }, req: [],
   },
   rocket: {
-    name: 'Raketachi', desc: "Texnika va binolarga qarshi samarali.",
+    name: 'Raketachi', desc: "Texnika va binolarga qarshi samarali. Vertolyotlarga ham otadi.",
     cat: 'infantry', cost: 300, hp: 90, speed: 38, armor: 'none', sight: 6, radius: 5, infantry: true,
     weapon: { dmg: 46, range: 5.5, rate: 2.2, warhead: 'rocket', proj: 'rocket', speed: 280, canAir: true }, req: [],
   },
   scout: {
-    name: 'Razvedka mashinasi', desc: "Tez, yengil zirhli. Pulemyot bilan.",
+    name: 'Razvedka mashinasi', desc: "Tez, yengil zirhli. Pulemyoti vertolyotlarga ham otadi.",
     cat: 'vehicle', cost: 500, hp: 220, speed: 92, armor: 'light', sight: 8, radius: 9, turret: true,
     weapon: { dmg: 13, range: 4.5, rate: 0.45, warhead: 'bullet', proj: 'bullet', canAir: true }, req: [],
   },
   ltank: {
-    name: 'Yengil tank', desc: "Universal jangovar tank.",
-    cat: 'vehicle', cost: 700, hp: 360, speed: 62, armor: 'heavy', sight: 6, radius: 11, turret: true,
+    name: 'Yengil tank', desc: "Universal jangovar tank. Yengil zirh, tez.",
+    cat: 'vehicle', cost: 700, hp: 420, speed: 62, armor: 'light', sight: 6, radius: 11, turret: true,
     weapon: { dmg: 30, range: 5, rate: 1.4, warhead: 'shell', proj: 'shell', speed: 400 }, req: [],
   },
   htank: {
@@ -141,7 +141,7 @@ TB.UNITS = {
     req: ['refinery'],
   },
   mcv: {
-    name: "Ko'chma shtab", desc: "Yangi joyda Shtabga aylanadi (D tugmasi).",
+    name: "Ko'chma shtab", desc: "Yangi joyda Shtabga aylanadi (D tugmasi). Har bir qo'shimcha Shtab qurilishni 40% tezlashtiradi.",
     cat: 'vehicle', cost: 2500, hp: 1000, speed: 34, armor: 'heavy', sight: 5, radius: 14, req: [],
   },
   // --- Fraksiyaga xos birliklar ---
@@ -171,7 +171,7 @@ TB.UNITS = {
     cat: 'infantry', cost: 500, hp: 75, speed: 34, armor: 'none', sight: 4, radius: 5, infantry: true, engineer: true, req: [],
   },
   heli: {
-    name: 'Hujumchi vertolyot', desc: "Uchadi, yer nishonlariga raketa otadi. Faqat zenit qurollari ura oladi.",
+    name: 'Hujumchi vertolyot', desc: "Uchadi, yer nishonlariga raketa otadi. Unga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.",
     cat: 'air', cost: 1200, hp: 280, speed: 115, armor: 'light', sight: 7, radius: 12, air: true,
     weapon: { dmg: 36, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
   },

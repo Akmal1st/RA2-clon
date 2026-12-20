@@ -349,15 +349,19 @@ TB.E = (function () {
   };
 
   E.sell = function (S, b) {
-    if (b.dead || b.t !== 'b' || b.kind === 'house') return 0;
+    // null: bu binoni sotib bo'lmaydi (fuqaro binosi)
+    if (b.dead || b.t !== 'b' || b.kind === 'house') return null;
     const d = TB.BUILDINGS[b.kind];
-    const refund = Math.floor(d.cost * 0.5 * (b.hp / d.hp));
+    // sellValue: narxga kiritilgan bepul birliksiz binoning o'z qiymati (masalan, Ruda zavodi)
+    let refund = Math.floor((d.sellValue || d.cost) * 0.5 * (b.hp / d.hp));
+    // Katta, to'liq qurilgan binodan bitta avtomatchi chiqadi; uning narxi qaytimdan ushlanadi
+    const crew = b.built >= 1 && refund >= 200;
+    if (crew) refund -= TB.UNITS.rifle.cost;
     S.players[b.owner].credits += refund;
     b.dead = true;
     markBld(S, b, 0);
     S.effects.push({ type: 'exp', x: b.x, y: b.y, t: 0, dur: 0.5, r: 20 });
-    // Sotilgan binodan bir avtomatchi chiqadi
-    const p = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 4);
+    const p = crew && TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 4);
     if (p) E.createUnit(S, b.owner, 'rifle', p[0] * T + T / 2, p[1] * T + T / 2);
     TB.Audio.play('cash');
     return refund;
@@ -869,7 +873,9 @@ TB.E = (function () {
       for (const e of S.entities) {
         if (e.dead || e.t !== 'b' || e.owner !== o) continue;
         const pw = TB.BUILDINGS[e.kind].power;
-        if (pw > 0) prod += e.built >= 1 ? pw * (0.5 + 0.5 * e.hp / TB.BUILDINGS[e.kind].hp) : 0;
+        // Faqat qurib bo'lingan binolar energiya beradi va iste'mol qiladi
+        if (e.built < 1) continue;
+        if (pw > 0) prod += pw * (0.5 + 0.5 * e.hp / TB.BUILDINGS[e.kind].hp);
         else use -= pw;
       }
       const p = S.players[o];

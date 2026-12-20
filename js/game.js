@@ -95,7 +95,7 @@ TB.Game = (function () {
     return {
       v: 1, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
-      players: S.players, ai: S.ai, lastAlert: S.lastAlert, mission: S.mission || null,
+      players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
     };
   }
@@ -113,6 +113,7 @@ TB.Game = (function () {
     });
     if (!d.players[2]) d.players[2] = S.players[2];
     S.players = d.players; S.ai = d.ai;
+    S.ai.seen = new Set(Array.isArray(d.ai.seen) ? d.ai.seen : []); S.ai.inSight = new Set();
     if (d.mission && TB.Campaign.get(d.mission.id)) S.mission = d.mission;
     for (const e of d.entities) {
       S.entities.push(e); S.byId.set(e.id, e);
