@@ -890,9 +890,9 @@ TB.R = (function () {
     const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
     const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
     const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
-    const lift = d.air ? 40 : 0;
+    const lift = d.air ? (e.landed ? 3 : 40) : 0;
     if (e.cloaked) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
-    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z].join('|'), () => {
+    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), () => {
       const mdl = TB.VXM.get(e.kind, f, cargo);
       return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
     });
@@ -908,7 +908,7 @@ TB.R = (function () {
       g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
     }
     g.globalAlpha = 1;
-    if (d.air) {
+    if (d.air && !d.plane) {
       const rf = Math.floor(time * 20 + e.id) % 4;
       const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
       g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;

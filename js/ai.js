@@ -186,7 +186,10 @@ TB.AI = (function () {
       if (counts.radar) opts.push('arty');
       E().enqueue(S, 1, pick(opts));
     }
-    if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) E().enqueue(S, 1, 'heli');
+    if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) {
+      const plane = p.faction === 0 ? 'jet' : 'bomber';
+      E().enqueue(S, 1, counts.tech && Math.random() < 0.5 && E().available(S, 1, plane).ok ? plane : 'heli');
+    }
     if (counts.shipyard && !p.queues.naval.list.length && p.credits > 1200 && Math.random() < 0.4) {
       const ships = ['gunboat'];
       if (counts.radar) ships.push('destroyer');

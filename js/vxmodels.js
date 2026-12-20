@@ -235,6 +235,35 @@ TB.VXM = (function () {
       emblem(m, -10, 0, 7.6, 1.4);
       return { hull: m, turret: null };
     },
+    // Burgut qiruvchisi: ingichka fyuzelyaj, orqaga qayrilgan delta qanotlar, ikki dum qanoti
+    jet() {
+      const m = VX.model(36, 30, 9);
+      m.fill(-14, 15, -2.2, 2.2, 1, 5.4, M.team, (x, y, z) => (y / (2.2 - Math.max(0, x - 8) * 0.28)) ** 2 + ((z - 3.2) / 2.2) ** 2 <= 1);
+      m.fill(4, 11, -1.5, 1.5, 4, 6.4, M.glass, (x, y, z) => ((x - 7.5) / 3.5) ** 2 + (y / 1.5) ** 2 + ((z - 4.2) / 2.2) ** 2 <= 1);
+      m.fill(-10, 6, -13, 13, 2.4, 3.4, M.team, (x, y) => Math.abs(y) <= 2 + (6 - x) * 0.7 && x >= -10 + Math.max(0, Math.abs(y) - 8) * 0.6);
+      m.paint(-10, 6, -13, 13, 2.4, 3.4, M.teamB, (x, y) => Math.abs(y) > 2 + (6 - x) * 0.7 - 1.4);
+      m.fill(-14, -8, -6, 6, 2.6, 3.4, M.team, (x, y) => Math.abs(y) <= (x + 14) * 0.9);
+      m.sbox(-14, -10, 1.6, 2.4, 3.4, 8, M.team);                   // dum qanotlari
+      m.cylX(-16, -13, 0, 3.2, 1.5, M.dark);                        // soplo
+      m.box(-16.5, -16, -1, 1, 2.6, 3.8, M.fire);
+      m.sbox(-2, 3, 6.5, 7.3, 1.6, 2.4, M.steel);                   // raketalar
+      emblem(m, -4, 7, 3.6, 1.4);
+      return { hull: m, turret: null };
+    },
+    // Qarchig'ay bombardimonchisi: keng to'g'ri qanot, to'rtta dvigatel, katta bomba bo'limi
+    bomber() {
+      const m = VX.model(44, 44, 11);
+      m.fill(-19, 19, -3.2, 3.2, 1, 7.4, M.team, (x, y, z) => (y / (3.2 - Math.max(0, x - 13) * 0.4)) ** 2 + ((z - 4.2) / 3.2) ** 2 <= 1);
+      m.fill(12, 18, -2, 2, 5, 7.6, M.glass, (x, y, z) => ((x - 15) / 3) ** 2 + (y / 2) ** 2 + ((z - 5.4) / 2.2) ** 2 <= 1);
+      m.fill(-5, 5, -21, 21, 4, 5.2, M.team, (x, y) => x <= 5 - Math.abs(y) * 0.12 && x >= -5 + Math.abs(y) * 0.05);
+      m.paint(-5, 5, -21, 21, 4, 5.2, M.teamB, (x, y) => Math.abs(y) > 18);
+      for (const y of [-14, -7.5, 7.5, 14]) { m.cylX(-3, 6, y, 3.6, 1.6, M.dark); m.cylX(5.5, 6.5, y, 3.6, 1.2, M.steel); }
+      m.fill(-19, -14, -8, 8, 4.4, 5.4, M.team, (x, y) => Math.abs(y) <= (x + 19) * 1.6);
+      m.box(-19, -15, -0.6, 0.6, 5.4, 10.5, M.team);                // dum qanoti
+      m.box(-6, 6, -2.4, 2.4, 0.4, 1.4, M.dark);                    // bomba bo'limi eshiklari
+      emblem(m, 0, 15, 5.6, 1.8);
+      return { hull: m, turret: null };
+    },
     rotor(a) {
       const m = VX.model(36, 36, 2);
       for (let k = 0; k < 2; k++) {

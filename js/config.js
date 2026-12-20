@@ -125,7 +125,7 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 800, cost: 1500, power: -100, armor: 'building', sight: 5, req: ['radar', 'factory'],
   },
   airfield: {
-    name: 'Aerodrom', desc: "Vertolyotlarni ishlab chiqaradi.",
+    name: 'Aerodrom', desc: "Vertolyot va samolyotlarni ishlab chiqaradi. Har bir Aerodromda 4 ta samolyot turadi va qayta qurollanadi.",
     w: 2, h: 2, hp: 700, cost: 1000, power: -30, armor: 'building', sight: 6, req: ['radar'], produces: 'air',
   },
   shipyard: {
@@ -235,6 +235,19 @@ TB.UNITS = {
     name: 'Hujumchi vertolyot', desc: "Uchadi, yer nishonlariga raketa otadi. Unga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.",
     cat: 'air', cost: 1200, hp: 280, speed: 115, armor: 'light', sight: 7, radius: 12, air: true,
     weapon: { dmg: 36, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
+  },
+  // --- Laboratoriya samolyotlari: o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi ---
+  jet: {
+    name: 'Burgut qiruvchisi', desc: "Tez reaktiv samolyot: 2 ta kuchli raketa (120 dan), keyin Aerodromga qaytib 8 soniyada qayta qurollanadi. Faqat buyruq bilan hujum qiladi.",
+    cat: 'air', cost: 1600, hp: 260, speed: 210, armor: 'light', sight: 7, radius: 12, air: true, plane: true, faction: 0,
+    ammo: 2, rearm: 8,
+    weapon: { dmg: 120, range: 6, rate: 0.6, warhead: 'rocket', proj: 'rocket', speed: 440 }, req: ['tech'],
+  },
+  bomber: {
+    name: "Qarchig'ay bombardimonchisi", desc: "Nishon ustidan uchib o'tib, chiziq bo'ylab 6 ta bomba tashlaydi (80 dan, o'zinikilarga zarar bermaydi). Aerodromda 15 soniyada qayta qurollanadi.",
+    cat: 'air', cost: 2000, hp: 500, speed: 140, armor: 'light', sight: 7, radius: 15, air: true, plane: true, faction: 1,
+    ammo: 1, rearm: 15, bomb: { count: 6, dmg: 80, splash: 1, spacing: 0.6 },
+    weapon: { dmg: 80, range: 1, rate: 15, warhead: 'artillery', proj: 'bomb' }, req: ['tech'],
   },
   gunboat: {
     name: 'Patrul kemasi', desc: "Tez kema. Pulemyoti havo nishonlariga ham otadi.",

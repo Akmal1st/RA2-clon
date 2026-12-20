@@ -241,6 +241,44 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (JSON.stringify(r.aa) !== '[true,false,false]') fail('kreyser zenit nishonlari: ' + JSON.stringify(r));
 }
 
+// Samolyotlar: o'q-dori, Aerodromga qaytish, qayta qurollanish, joylar soni, bombalar
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, T = TB.TILE, out = {};
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    S.entities.filter((e) => e.t === 'u').forEach((e) => { e.dead = true; });
+    S.explored.fill(1);
+    const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+    const af = E.createBuilding(S, 0, 'airfield', hq.tx + 4, hq.ty, true);
+    E.createBuilding(S, 0, 'tech', hq.tx, hq.ty + 4, true); E.createBuilding(S, 0, 'radar', hq.tx + 4, hq.ty + 3, true);
+    S.cache[0].counts = E.ownedCounts(S, 0);
+    // Joylar: 4 ta samolyot, beshinchisi navbatga qo'yilmaydi
+    S.players[0].credits = 99999;
+    out.enq = E.enqueue(S, 0, 'jet', 6); out.queued = S.players[0].queues.air.list.length;
+    S.players[0].queues.air.list = []; S.players[0].queues.air.progress = 0;
+    const jet = E.spawnUnit(S, 0, 'jet');
+    const tgt = E.createUnit(S, 1, 'htank', jet.x + 4 * T, jet.y);
+    G.computeVisibility(S);
+    E.orderAttack(S, jet, tgt);
+    for (let i = 0; i < 60 && jet.ammo > 0; i++) { S.time += 0.05; E.updateUnit(S, jet, 0.05); E.updateProjectiles(S, 0.05); }
+    out.ammo0 = jet.ammo; out.tankHit = TB.UNITS.htank.hp - tgt.hp > 0;
+    for (let i = 0; i < 300; i++) { S.time += 0.05; E.updateUnit(S, jet, 0.05); E.updateProjectiles(S, 0.05); }
+    out.landed = !!jet.landed; out.home = jet.home === af.id; out.rearmed = jet.ammo === 2;
+    // Bombardimonchi: dushmanga zarar, o'zinikiga yo'q
+    S.players[0].faction = 1;
+    const bm = E.createUnit(S, 0, 'bomber', 10 * T, 30 * T); bm.home = af.id;
+    const en = E.createUnit(S, 1, 'ltank', 14 * T, 30 * T), mine = E.createUnit(S, 0, 'ltank', 14 * T, 30.5 * T);
+    G.computeVisibility(S); E.orderAttack(S, bm, en);
+    for (let i = 0; i < 120; i++) { S.time += 0.05; E.updateUnit(S, bm, 0.05); E.updateProjectiles(S, 0.05); }
+    out.bomb = [Math.round(TB.UNITS.ltank.hp - en.hp), Math.round(TB.UNITS.ltank.hp - mine.hp), bm.ammo];
+    return out;
+  });
+  if (r.queued !== 4) fail("Aerodrom joylari 4 ta emas: " + JSON.stringify(r));
+  if (r.ammo0 !== 0 || !r.tankHit) fail("qiruvchi o'q-dorisi: " + JSON.stringify(r));
+  if (!r.landed || !r.home || !r.rearmed) fail('qiruvchi qaytib qurollanmadi: ' + JSON.stringify(r));
+  if (!(r.bomb[0] > 80) || r.bomb[1] !== 0 || r.bomb[2] !== 0) fail('bombardimonchi: ' + JSON.stringify(r));
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');
