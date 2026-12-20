@@ -13,7 +13,27 @@ TB.UI = (function () {
     mouse: { x: -1, y: -1, inside: false }, groups: {}, tab: 'building',
   };
   let settings = TB.Storage.settings();
-  let pixCanvas = null, pixCtx = null;
+  let pixCanvas = null, pixCtx = null, farCtx = null;
+  // Uzoq zoom (0.5x, 0.25x): dunyo katta yordamchi canvasga emas, to'g'ridan-to'g'ri asosiy canvasga
+  // 1/D masshtabda chiziladi. Renderer o'zi setTransform qiladi, shuning uchun kontekst o'ralib,
+  // har bir transformatsiya 1/D ga ko'paytiriladi (xotira va GPU uchun tejamkor, telefonda ham).
+  function scaledCtx(real, D) {
+    const fake = { get width() { return real.canvas.width * D; }, get height() { return real.canvas.height * D; } };
+    const fns = new Map();
+    const ctx = new Proxy(real, {
+      get(t, k) {
+        if (k === 'canvas') return fake;
+        if (k === 'setTransform') return (a, b, c, d, e, f) => t.setTransform(a / D, b / D, c / D, d / D, e / D, f / D);
+        const v = t[k];
+        if (typeof v !== 'function') return v;
+        let f = fns.get(k); if (!f) { f = v.bind(t); fns.set(k, f); }
+        return f;
+      },
+      set(t, k, v) { t[k] = k === 'imageSmoothingEnabled' ? true : v; return true; },
+    });
+    ctx.D = D;
+    return ctx;
+  }
   let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
   // Piksel kursorlar (hujum nishoni va tanlash qo'li)
   const CUR_ATK = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAAAsklEQVR4nN2WMQ7DIAxFP1WGKL1OxxygY46aMQfI2Ou0yuZOX6q+5JigCNS8FQw8WxgSAoa+t2gOAHy2Le2N33IWOQP3FDR5Px9ZC92XFwDfrJ2RmqR53c09sWk0wDerb5RrwpNH42pWzagrrYkH43/MDKhpdDSg1LidEXNL1IA11XuicUo7o6gGXi/TODWsZnR4I5tGi+pxykaldMw5b3DUyyKa97oLv0fKdf4Myt/9677rnG+sSx5jpwAAAABJRU5ErkJggg==) 13 13, crosshair';
@@ -67,10 +87,10 @@ TB.UI = (function () {
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
   let zoom = 1;
-  // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (0.5) masshtabida kichik canvasga
-  // tayyor sprite'lar bilan chiziladi va butun songa (1x, 2x, 3x) qirrali kattalashtiriladi.
-  // Shuning uchun zoom faqat 0.5, 1 va 1.5 qiymatlarini oladi: har bir piksel teng kattalikda.
-  const ZOOMS = [1, 2];
+  // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (1) masshtabida yordamchi canvasga
+  // tayyor sprite'lar bilan chiziladi. 1x va 2x da butun songa qirrali kattalashtiriladi,
+  // 0.5x va 0.25x da esa kattaroq canvasga chizilib, silliq kichraytiriladi (uzoqdan umumiy ko'rinish).
+  const ZOOMS = [0.25, 0.5, 1, 2];
   const snapZoom = (z) => ZOOMS.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
@@ -273,7 +293,7 @@ TB.UI = (function () {
         const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
         const mx = (ax + bx) / 2, my = (ay + by) / 2;
         const [wx, wy] = toWorld(t.mx, t.my);
-        t.raw = TB.U.clamp((t.raw || zoom) * Math.hypot(ax - bx, ay - by) / t.d0, 0.45, 1.6);
+        t.raw = TB.U.clamp((t.raw || zoom) * Math.hypot(ax - bx, ay - by) / t.d0, 0.2, 2.4);
         zoom = snapZoom(t.raw);
         const [sx, sy] = TB.Iso.toScreen(wx, wy);
         cam.x = sx - mx / zoom; cam.y = sy - my / zoom;
@@ -597,7 +617,7 @@ TB.UI = (function () {
     if (on && S) { bigT = 0; TB.R.drawMinimap($('#bigradar').getContext('2d'), S, cam, VW(), VH(), hasRadar()); }
   }
   function hasRadar() {
-    return !!(S && S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'radar' && e.built >= 1) && !S.players[0].lowPower);
+    return !!(S && S.entities.some((e) => !e.dead && e.owner === 0 && (e.kind === 'radar' || e.kind === 'superradar') && e.built >= 1) && !S.players[0].lowPower);
   }
 
   function setTab(tab) {
@@ -719,7 +739,7 @@ TB.UI = (function () {
       if (e.t === 'u' && e.kills) html += `<div class="shp">Yo'q qilgan: ${e.kills}</div>`;
       if (e.kind === 'harvester') html += `<div class="shp">Yuk: ${Math.floor(e.cargo)} / ${d.capacity}</div>`;
       if (e.t === 'u' && e.kills >= 3) html += `<div class="shp">${e.kills >= 7 ? 'Elita ★★ (+50% zarar, o\'zini tiklaydi)' : 'Veteran ★ (+25% zarar)'}</div>`;
-      if (e.garrison) html += `<div class="shp">Ichida: ${e.garrison.length} / ${d.garrison} askar</div>`;
+      if (e.garrison) html += `<div class="shp">Ichida: ${e.garrison.length} / ${d.garrison} robot</div>`;
       if (d.superweapon) html += `<div class="shp">Zaryad: ${Math.floor((e.charge / d.superweapon.charge) * 100)}%</div>`;
       if (e.owner === 0) {
         html += '<div class="sbtns">';
@@ -1026,7 +1046,7 @@ TB.UI = (function () {
           <tr><td>O'rta tugma (g'ildirak) bilan sudrash</td><td>Xaritani ushlab siljitish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 2 bosqich (1x, 2x)</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
-          <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
+          <tr><td>Shar-muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
           <tr><td>Q / T / W / E / R</td><td>Binolar / Mudofaa / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
@@ -1034,11 +1054,11 @@ TB.UI = (function () {
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
-        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, Soya razvedkachi (ko'rinmas), Qalqon tanki, Relsli to'p minorasi, orbital zarba. Qizil Qum Legioni — granatachi, Temir gvardiyachi (zirhli piyoda), Qo'chqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Shimoliy Ittifoqda Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Legionda Qum suvosti kemasi (ko'rinmas, torpedasi kemalar va qirg'oqdagi binolarga). Samolyotlar (Burgut qiruvchisi va Qarchig'ay bombardimonchisi) faqat buyruq bilan hujum qiladi, o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uchadi. Laboratoriya birliklari Tadqiqot markazidan keyin ochiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
-        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi va Tadqiqot markazidan keyin o'z obyektini ochadi (Kriyo tank, Dron to'dasi, Amfibiya tanki, Dala shifokori, Gaubitsa bunkeri yoki Raketa yuk mashinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
+        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — Shtativ-snayper, Soya-android (ko'rinmas), Qalqon tanki, Relsli to'p minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qo'chqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Shimoliy Ittifoqda Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Legionda Qum suvosti kemasi (ko'rinmas, torpedasi kemalar va qirg'oqdagi binolarga). Samolyotlar (Burgut qiruvchisi va Qarchig'ay bombardimonchisi) faqat buyruq bilan hujum qiladi, o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uchadi. Laboratoriya birliklari Tadqiqot markazidan keyin ochiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi va Tadqiqot markazidan keyin o'z obyektini ochadi (Kriyo tank, Dron to'dasi, Amfibiya tanki, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk mashinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
-        <p><b>Havo hujumi:</b> vertolyotga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
-        <p><b>Ta'mir va davolash:</b> Ta'mirlash ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Dala gospitali yonidagi askarlar bepul davolanadi. Binolarni "Ta'mirlash" tugmasi yoki muhandis bilan tiklang.</p>
+        <p><b>Havo hujumi:</b> vertolyotga faqat Kentavr-raketa, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
+        <p><b>Ta'mir va davolash:</b> Ta'mirlash ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Robot ustaxonasi yonidagi piyoda robotlar bepul ta'mirlanadi. Binolarni "Ta'mirlash" tugmasi yoki Shar-muhandis bilan tiklang.</p>
         <p><b>Sotish:</b> bino narxining yarmi (shikastiga qarab) qaytadi. Katta binodan bitta avtomatchi chiqadi, uning narxi qaytimdan ushlanadi. Fuqaro binolarini sotib bo'lmaydi.</p>
         <p><b>Veteranlik:</b> 3 ta yo'q qilish — veteran ★ (+25% zarar, 10% kam zarar oladi), 7 ta — elita ★★ (+50% zarar, 20% kam zarar oladi, o'zini tiklaydi).</p>
         <p>Qurish panelida: chap tugma — navbatga qo'shish (Shift — 5 ta), o'ng tugma — bekor qilish. Bino tayyor bo'lgach, uni bosib xaritaga joylang.</p>
@@ -1264,14 +1284,22 @@ TB.UI = (function () {
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = CUR_ATK;
       {
-        const U = Math.round(zoom / TB.R.PSC);
-        const pw = Math.ceil(canvas.width / U), ph = Math.ceil(canvas.height / U);
-        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d'); }
-        if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
-        TB.R.draw(pixCtx, S, dcam, ui, realTime, TB.R.PSC, U);
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.imageSmoothingEnabled = false;
-        g.drawImage(pixCanvas, 0, 0, pw * U, ph * U);
+        if (zoom < 1) {
+          // D > 1: kichraytirish (zoom 0.5 / 0.25)
+          const D = Math.round(1 / zoom);
+          if (!farCtx || farCtx.D !== D) farCtx = scaledCtx(g, D);
+          g.save(); TB.R.draw(farCtx, S, dcam, ui, realTime, TB.R.PSC, 1); g.restore();
+          g.setTransform(1, 0, 0, 1, 0, 0);
+        } else {
+          const U = Math.round(zoom / TB.R.PSC);
+          const pw = Math.ceil(canvas.width / U), ph = Math.ceil(canvas.height / U);
+          if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d'); }
+          if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
+          TB.R.draw(pixCtx, S, dcam, ui, realTime, TB.R.PSC, U);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.imageSmoothingEnabled = false;
+          g.drawImage(pixCanvas, 0, 0, pw * U, ph * U);
+        }
         TB.R.drawDragBox(g, ui);
       }
       uiT -= dt;

@@ -191,6 +191,43 @@ TB.VXB = (function () {
       emblem(m, -8, 0, 18, 5);
       return { body: m, h: 36, part: { kind: 'dish', pivot: [12, 0, 32] } };
     },
+    // Super radar: beton asos, baland panjarali minora, tepada katta aylanadigan antenna, signal chiroqlari
+    superradar(on) {
+      const m = VX.model(64, 64, 64);
+      base(m, 32, 32);
+      m.box(-22, 22, -22, 22, 2, 10, M.concrete);
+      m.box(-22, 22, -22, 22, 10, 12, M.team);
+      windowsY(m, -18, 18, 22, 5, 8, 6);
+      for (const [x, y] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) m.box(x - 3, x + 3, y - 3, y + 3, 12, 15, M.steel);
+      // to'rt oyoqli panjarali minora: tepaga torayadi, har 5 voksel ko'ndalang bog'lovchi
+      m.fill(-14, 14, -14, 14, 12, 50, M.steel, (x, y, z) => {
+        const r = 12 - (z - 12) * 0.2, ax = Math.abs(x), ay = Math.abs(y);
+        if (ax > r + 1 || ay > r + 1) return false;
+        const edgeX = Math.abs(ax - r) < 1.3, edgeY = Math.abs(ay - r) < 1.3;
+        return (edgeX && edgeY) || ((edgeX || edgeY) && (Math.floor(z) % 5 === 0 || Math.abs(Math.max(ax, ay) - r) < 1.3 && Math.abs((ax + ay) - (z % 10) * 2.4) < 1.4));
+      });
+      m.box(-6, 6, -6, 6, 48, 52, M.dark);
+      m.box(-7, 7, -7, 7, 50, 51, M.team);
+      for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) m.box(x - 1, x + 1, y - 1, y + 1, 52, 54, light(on, M.lightR));
+      m.box(-18, -14, 14, 18, 12, 22, M.steel); m.box(-17, -15, 15, 17, 22, 24, light(!on, M.lightB));
+      emblem(m, 10, 0, 12, 5);
+      return { body: m, h: 58, part: { kind: 'bigdish', pivot: [0, 0, 54] } };
+    },
+    bigdish(a) {
+      const m = VX.model(40, 40, 22);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      m.fill(-18, 18, -18, 18, 0, 22, M.white, (x, y, z) => {
+        const u = x * ca + y * sa, v = -x * sa + y * ca;
+        const r2 = v * v + (z - 11) ** 2;
+        if (r2 > 150) return false;
+        return Math.abs(u - (-5 + r2 / 22)) < 1.2;
+      });
+      // markaziy nurlatgich va oldga chiqqan qabul qiluvchi
+      m.rod(0, 0, 11, ca * 7, sa * 7, 11, 0.8, M.dark);
+      m.sphere(ca * 7.5, sa * 7.5, 11, 1.3, M.lightB);
+      m.box(-1.5, 1.5, -1.5, 1.5, 0, 11, M.dark);
+      return m;
+    },
     dish(a) {
       const m = VX.model(30, 30, 16);
       const ca = Math.cos(a), sa = Math.sin(a);

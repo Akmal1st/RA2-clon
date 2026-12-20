@@ -403,86 +403,208 @@ TB.VXM = (function () {
 
   // ---------- Piyodalar ----------
   // pose: 0..3 yurish kadrlari, 4 — otish, 5 — yiqilgan (o'lik). Old tomoni +x.
+  // Piyoda: robotlar (2 baravar mayda voksel, k = 2). Har tur o'z siluetida va o'z vayronasi bilan.
   function infantry(kind, pose) {
-    const m = VX.model(16, 10, 20);
+    const k = 2;
+    const R = VX.model(44, 40, 52);
+    const sc = (f) => f && ((x, y, z) => f(x / k, y / k, z / k));
+    const m = {
+      fill: (a, b, c, d, e, f, mat, fn) => R.fill(a * k, b * k, c * k, d * k, e * k, f * k, mat, sc(fn)),
+      paint: (a, b, c, d, e, f, mat, fn) => R.paint(a * k, b * k, c * k, d * k, e * k, f * k, mat, sc(fn)),
+      rod: (a, b, c, d, e, f, r, mat) => R.rod(a * k, b * k, c * k, d * k, e * k, f * k, r * k, mat),
+    };
+    m.box = (a, b, c, d, e, f, mat) => m.fill(a, b, c, d, e, f, mat);
+    m.sphere = (x, y, z, r, mat) => m.fill(x - r, x + r, y - r, y + r, z - r, z + r, mat, (X, Y, Z) => (X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2 <= r * r);
+    const ball = m.sphere;
+    const walk = pose < 4 ? [0, 1, 0, -1][pose] : 0, aim = pose === 4;
+    const glow = kind === 'sniper' || kind === 'shadow' ? M.lightG : kind === 'medic' ? M.lightB : kind === 'engineer' ? M.lightY : M.lightR;
+    // detal yordamchilari
+    const joint = (x, y, z, r = 0.8) => { ball(x, y, z, r, M.dark); ball(x, y, z, r * 0.55, M.steel); };
+    const piston = (ax, ay, az, bx, by, bz) => { const mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2; m.rod(ax, ay, az, mx, my, mz, 0.35, M.dark); m.rod(mx, my, mz, bx, by, bz, 0.2, M.white); };
+    const vent = (x0, x1, y0, y1, z0, z1) => m.paint(x0, x1, y0, y1, z0, z1, M.dark, (x, y, z) => Math.floor(z * 2) % 2 === 0);
+    const rivets = (x, y0, y1, z) => { for (let y = y0; y <= y1; y += 1) m.box(x, x + 0.5, y, y + 0.5, z, z + 0.5, M.steel); };
+    const cable = (pts) => { for (let i = 1; i < pts.length; i++) m.rod(...pts[i - 1], ...pts[i], 0.2, M.dark); };
+    const fl = (x, y, z) => { if (aim) { m.box(x, x + 1, y - 0.5, y + 0.5, z - 0.5, z + 0.5, M.lightY); m.box(x + 1, x + 2, y - 0.25, y + 0.25, z - 0.25, z + 0.25, M.fire); } };
+    const spark = (x, y, z) => m.box(x, x + 0.5, y, y + 0.5, z, z + 0.5, M.lightY);
     if (pose === 5) {
-      // yerda yotgan askar (orqasi bilan), qon dog'i
-      m.fill(-7, 7, -4, 4, 0, 0.6, M.blood, (x, y) => (x / 7) ** 2 + (y / 3.5) ** 2 <= 1);
-      m.box(-5, 1, -1.8, 1.8, 0.4, 2.4, M.team);
-      m.sbox(-10, -5, 0.3, 1.5, 0.4, 1.8, M.olive);
-      m.sphere(2.6, 0, 1.4, 1.3, M.skin);
-      m.box(1.8, 3.6, -1.3, 1.3, 1.6, 2.6, M.olive);
-      m.rod(-1, 2.5, 1, 4, 3.5, 1, 0.5, M.dark);
-      return m;
+      m.fill(-7, 7, -6, 6, 0, 0.3, M.dark, (x, y) => Math.hypot(x, y * 1.4) <= 6.5 - ((x * 7 + y * 3) % 2 + 2) % 2 * 0.6);
+      if (kind === 'rifle' || kind === 'grenad' || kind === 'shadow') {
+        m.fill(-4.5, 0.5, -2.2, 2.2, 0.2, 4, M.teamB, (x, y, z) => ((x + 2) / 2.5) ** 2 + (y / 2.2) ** 2 + ((z - 1.8) / 2) ** 2 <= 1);
+        m.paint(-4.5, 0.5, -2.3, 2.3, 1.6, 2, glow);
+        ball(4, 3, 1.8, 2, M.white); m.box(5.5, 6.1, 2.4, 3.6, 1.4, 2.4, M.dark); m.paint(2, 6, 1, 5, 2.6, 4, M.dark, (x, y) => Math.abs(x - y - 0.5) < 0.3);
+        m.rod(0.5, 1, 1, 6, -1, 0.5, 0.5, M.steel); joint(3, 0.3, 0.8, 0.6); m.rod(0.5, -1, 1, 3, -5, 0.5, 0.5, M.steel);
+        cable([[0.5, 0, 2], [2, 1.5, 1], [3, 2.5, 1.6]]); m.rod(-1, -3, 0.5, 6, -4.5, 0.5, 0.4, M.dark); spark(0.5, 0, 3.6);
+      } else if (kind === 'rocket') {
+        m.box(-4.5, 4.5, -3.8, -1.5, 0.2, 2.6, M.tread); m.box(-6, 2, 2.5, 4.6, 0.2, 1.2, M.tread);
+        m.fill(-2.6, 2.6, -2.6, 2.6, 0.2, 4.2, M.teamB, (x, y, z) => x * x + y * y + (z * 0.8) ** 2 <= 7);
+        vent(-2.7, -2.3, -1.5, 1.5, 1, 3.6); ball(4, -4, 1.4, 1.4, M.white);
+        m.rod(-6.5, 5, 0.6, -2, 7, 1.2, 1, M.olive); m.rod(3, 4, 0.6, 7, 6, 0.6, 1, M.olive); m.box(6.7, 7.2, 5.2, 6.8, 0.2, 1.4, M.dark);
+        cable([[0, 2, 3], [-2, 4, 1.5], [-4, 4.5, 0.5]]); spark(0, 0, 4.4); spark(2, -2, 3);
+      } else if (kind === 'engineer') {
+        m.fill(-3.6, 3.6, -3.6, 3.6, 0.2, 5, M.lightY, (x, y, z) => x * x + y * y + (z - 3.4) ** 2 <= 13 && x < 1.6);
+        m.paint(-3.7, 1.7, -3.7, 3.7, 0, 5, M.dark, (x, y, z) => Math.abs(z - 3.4 - y * 0.3) < 0.3 || (x + y + 20) % 3 < 0.4);
+        ball(3.5, 2, 1, 1.4, M.lightY); m.box(1.5, 2.2, -1, 1, 0.2, 4, M.dark);
+        m.rod(-1, 3, 1, -5, 6, 0.5, 0.45, M.steel); joint(-5, 6, 0.6, 0.6); m.box(-6.5, -5.5, 5.5, 7, 0.2, 1, M.dark);
+        m.box(4, 6, -4, -2.5, 0.2, 0.9, M.teamB); ball(5.5, -1, 0.6, 0.6, glow); spark(1.4, 0, 4.4);
+      } else if (kind === 'sniper') {
+        ball(0, 0, 2, 2.3, M.teamB); m.paint(-2.4, 2.4, -2.4, 2.4, 1.8, 2.3, glow); m.box(1.8, 2.6, -0.8, 0.8, 1.2, 2.8, M.dark);
+        for (const a of [0.4, 2.4, 4.3]) { const c = Math.cos(a), s = Math.sin(a); m.rod(c * 2, s * 2, 0.8, c * 5, s * 5, 2.2, 0.35, M.dark); m.rod(c * 5, s * 5, 2.2, c * 8.5, s * 8.5, 0.4, 0.3, M.dark); joint(c * 5, s * 5, 2.2, 0.5); }
+        m.rod(-6, 4, 0.5, 1, 5, 0.5, 0.4, M.dark); m.rod(2.5, 5.5, 0.5, 9, 6.5, 0.5, 0.4, M.dark); m.box(0, 1.5, 4.6, 5.4, 0.6, 1.2, M.white); spark(0.5, 0, 4.2);
+      } else if (kind === 'guard') {
+        m.fill(-5.5, 5.5, -4.5, 4.5, 0.2, 5, M.teamB, (x, y, z) => (x / 5.5) ** 2 + (y / 4.5) ** 2 + (z / 5) ** 2 <= 1);
+        m.paint(-5.6, 5.6, -4.6, 4.6, 0, 5.2, M.dark, (x, y, z) => Math.abs(x - 1) < 0.3 || Math.abs(y) < 0.3);
+        vent(-5.6, -4.8, -2, 2, 1, 4); m.paint(-5.6, 5.6, -4.6, 4.6, 3.5, 3.9, glow, (x) => x > 0);
+        for (const s of [1, -1]) { ball(4.5, s * 5.5, 1.8, 2, M.steel); m.rod(4.5, s * 5.5, 1.5, 10, s * 6, 0.8, 0.7, M.dark); m.rod(4.5, s * 6, 2.2, 9.5, s * 6.5, 1.8, 0.3, M.steel); }
+        m.box(-8, -5, -2.5, 2.5, 0.2, 2.2, M.steel); rivets(-8.1, -2, 2, 1.6); spark(1, 1, 5.2); spark(-2, -1, 4.6);
+      } else {
+        m.fill(-7, 7, -7, 7, 0, 0.5, M.rock, (x, y) => Math.hypot(x, y) <= 7 && Math.hypot(x, y) >= 5);
+        m.fill(-3, 3, -3, 3, 0.2, 3.4, M.white, (x, y, z) => x * x + y * y + (z - 1.4) ** 2 * 2 <= 8 && z <= 1 + (x + 3) * 0.4);
+        m.paint(-3.1, 3.1, -3.1, 3.1, 0, 3.6, M.dark, (x, y) => Math.abs(x - y * 0.6) < 0.25 || Math.abs(x + y - 1) < 0.25);
+        for (const [x, y] of [[5.5, 4], [-5, 3.5], [4, -5]]) { m.rod(x * 0.4, y * 0.4, 1.2, x, y, 0.4, 0.3, M.steel); m.fill(x - 2, x + 2, y - 2, y + 2, 0.2, 0.6, M.teamB, (X, Y) => { const d = Math.hypot(X - x, Y - y); return d <= 1.8 && d >= 1.2 && (X - x) > -1; }); }
+        m.box(-6, -5, -5, -4, 0.2, 1, M.dark); spark(2, -1, 2.8); spark(-1, 2, 3.2);
+      }
+      return R;
     }
-    const walk = pose < 4 ? [0, 1, 0, -1][pose] : 0;
-    // oyoqlar: qadam bo'yicha oldinga/orqaga
-    m.rod(walk * 1.8, 1.1, 0.6, 0, 1.1, 6.5, 0.85, M.khaki);
-    m.rod(-walk * 1.8, -1.1, 0.6, 0, -1.1, 6.5, 0.85, M.khaki);
-    m.box(-0.9 + walk * 1.8, 1.5 + walk * 1.8, 0.3, 1.9, 0, 1.3, M.dark);
-    m.box(-0.9 - walk * 1.8, 1.5 - walk * 1.8, -1.9, -0.3, 0, 1.3, M.dark);
-    // tana (jamoa rangida), kamar, yelkalar
-    m.fill(-1.5, 1.5, -2.4, 2.4, 6, 12, M.teamB, (x, y, z) => Math.abs(y) <= 1.9 + (z - 6) * 0.08);
-    m.box(-1.6, 1.6, -2.1, 2.1, 6, 7, M.dark);
-    const helm = kind === 'engineer' ? M.lightY : kind === 'sniper' || kind === 'shadow' ? M.dark : kind === 'guard' ? M.steel : kind === 'medic' ? M.white : M.olive;
-    m.sphere(0.3, 0, 13.6, 2, M.skin);
-    m.fill(-2, 2.6, -2.4, 2.4, 13.6, 16.2, helm, (x, y, z) => (x - 0.2) ** 2 + y * y + (z - 13.6) ** 2 <= 5.6);
-    if (!(kind === 'grenad' || kind === 'engineer' || kind === 'rocket' || kind === 'medic')) { /* qo'llar quroldan chiziladi */ }
-    else { m.rod(0, 2.6, 11.5, walk * 1.5, 2.8, 7.5, 0.7, M.team); m.rod(0, -2.6, 11.5, -walk * 1.5, -2.8, 7.5, 0.7, M.team); }
-    if (kind === 'sniper') m.box(-2, -0.6, -1.6, 1.6, 10, 15, M.olive);  // kapyushon
-    if (kind === 'shadow') {
-      // qora kombinezon, yashil tungi ko'zoynak, orqada antenna
-      m.paint(-1.6, 1.6, -2.5, 2.5, 6, 12, M.dark);
-      m.box(1.8, 2.6, -1.3, 1.3, 13.6, 14.6, M.lightG);
-      m.box(-2.4, -1.4, -1.2, 1.2, 7.5, 11.5, M.dark);
-      m.rod(-2, -1, 11.5, -2.6, -1.2, 17, 0.35, M.steel);
-    }
-    if (kind === 'guard') {
-      // og'ir zirh: keng yelka plitalari, ko'krak plitasi, katta dubulg'a
-      m.fill(-1.9, 1.9, -3.4, 3.4, 9.5, 12.4, M.steel, (x, y) => Math.abs(y) >= 1.6 || x > 1.2);
-      m.box(1.4, 2.1, -1.8, 1.8, 7, 11, M.team);
-      m.fill(-2.4, 3, -2.8, 2.8, 13.4, 16.8, M.steel, (x, y, z) => (x - 0.2) ** 2 + y * y + (z - 13.6) ** 2 <= 8);
-      m.box(2.3, 3, -1.6, 1.6, 13.4, 14.4, M.lightR);
-      m.box(-2.8, -1.6, -1.8, 1.8, 7, 11.5, M.dark);
-    }
-    const aim = pose === 4;
-    if (kind === 'rocket') {
-      m.box(-2.5, -1.3, -1.5, 1.5, 7, 11, M.khaki);                     // ryukzak
-      m.rod(-4, -1.8, 12.4, 6, -1.8, 12.4, 0.9, M.olive);                // yelkadagi truba
-      m.rod(5, -1.8, 12.4, 6.5, -1.8, 12.4, 1.1, M.dark);
+    if (kind === 'rifle' || kind === 'grenad' || kind === 'shadow') {
+      const sh = kind === 'shadow', gr = kind === 'grenad';
+      for (const s of [1, -1]) {
+        const st = s * walk * 1.6, y = s * 1.3;
+        m.rod(0, y, 7, st * 0.5 + 0.8, y, 3.8, 0.55, M.steel); joint(st * 0.5 + 0.8, y, 3.8, 0.7);
+        m.rod(st * 0.5 + 0.8, y, 3.8, st, y, 0.9, 0.45, M.steel); piston(0.4, y + s * 0.5, 6.5, st * 0.5 + 0.6, y + s * 0.5, 4.3);
+        m.box(st - 0.8, st + 1.6, y - 0.6, y + 0.6, 0, 0.7, M.dark); m.box(st + 1.2, st + 1.8, y - 0.5, y + 0.5, 0, 0.4, M.steel);
+      }
+      joint(0, 0, 7.2, 1.1);
+      m.fill(-2, 2, -2.2, 2.2, 7, 12.6, M.teamB, (x, y, z) => (x / 2) ** 2 + (y / 2.2) ** 2 + ((z - 9.8) / 2.9) ** 2 <= 1);
+      m.paint(-2.1, 2.1, -2.3, 2.3, 9.4, 9.8, glow);
+      m.paint(-2.1, 2.1, -2.3, 2.3, 7, 12.6, M.dark, (x, y, z) => Math.abs(y) < 0.2 && x > 0);
+      m.box(1.6, 2.1, 0.6, 1.6, 10.6, 11.4, M.white); m.box(1.7, 2.1, 0.8, 1.4, 10.8, 11.2, M.dark);       // nishon/raqam
+      m.box(-3, -1.6, -1.3, 1.3, 8.5, 11.8, M.steel); vent(-3.1, -2.9, -1, 1, 9, 11.4);                         // batareya ranglari
+      cable([[-2.8, 1, 11.6], [-2, 1.8, 12.6], [-0.6, 1.2, 13]]);
+      m.rod(0, 0, 12.4, 0, 0, 13, 0.5, M.dark);
+      ball(0.2, 0, 14.8, 2.3, M.white); m.paint(-2.2, 2.6, -2.4, 2.4, 14.6, 14.9, M.steel);
+      ball(2, 0, 15, 0.9, M.dark); ball(2.3, 0, 15, 0.6, glow);
+      for (const s of [1, -1]) m.box(-0.6, 0.6, s * 2.2, s * 2.6, 14.3, 15.6, M.steel);                       // quloq sensorlari
+      m.rod(-1, -1.2, 16.6, -1.6, -1.6, 18.6, 0.15, M.steel); ball(-1.6, -1.6, 18.8, 0.3, glow);
+      if (sh) {
+        // Soya: qora korpus, uzun antenna, yelkada niqob nurlatgichlari
+        m.paint(-2.1, 2.1, -2.3, 2.3, 7, 12.6, M.dark, (x, y, z) => Math.abs(z - 9.6) > 0.3);
+        for (const s of [1, -1]) m.rod(-1.6, s * 1.8, 12, -2.6, s * 2.8, 14.2, 0.2, M.steel);
+        m.rod(-1.4, 1, 15.6, -2.4, 1.6, 20, 0.12, M.steel); ball(-2.4, 1.6, 20.2, 0.3, glow);
+      }
+      if (gr) {
+        // Granatachi: orqada minomyot trubasi, oldida barabanli granatomyot
+        m.rod(-3, 0, 9.5, -1.4, 0, 16.5, 0.8, M.olive); m.rod(-1.5, 0, 16, -1.2, 0, 17.2, 0.6, M.dark);
+        if (aim) ball(-1.2, 0, 17.8, 0.7, M.fire);
+      }
+      const zz = aim ? 10.6 : 9.6, len = sh ? 8.4 : gr ? 6 : 7.6;
+      m.rod(0, 2.3, 11.8, 0.6, 2.4, 10.2, 0.45, M.white); joint(0.6, 2.4, 10.2, 0.5); m.rod(0.6, 2.4, 10.2, 3.2, 1, zz, 0.4, M.white);
+      m.rod(0, -2.3, 11.8, 3.8, 0.4, zz, 0.4, M.white);
+      m.box(1.5, 4.5, 0.4, 1.4, zz - 0.6, zz + 0.4, M.dark);
+      if (gr) { m.fill(2, 4, 0.1, 1.7, zz - 2, zz - 0.4, M.olive, (x, y, z) => (y - 0.9) ** 2 + (z - zz + 1.2) ** 2 <= 0.8); m.rod(4.5, 0.9, zz, len, 0.9, zz, 0.45, M.dark); }
+      else { m.box(2.2, 3, 0.6, 1.2, zz - 1.8, zz - 0.6, M.dark); m.rod(4.5, 0.9, zz, len, 0.9, zz, 0.25, M.steel); }
+      if (sh) m.rod(len - 1.6, 0.9, zz, len, 0.9, zz, 0.4, M.dark);
+      m.box(2, 3.4, 0.7, 1.1, zz + 0.4, zz + 0.8, M.dark); if (!sh) fl(len, 0.9, zz);
+    } else if (kind === 'rocket') {
+      for (const s of [1, -1]) {
+        m.fill(-4.5, 4.5, s * 1.6, s * 3.8, 0, 2.8, M.tread, (x, y, z) => Math.abs(x) <= 4.5 - Math.max(0, 1.4 - z) * 0.8 - Math.max(0, z - 1.4) * 0.8);
+        m.paint(-4.5, 4.5, s * 1.6, s * 3.8, 0, 2.8, M.dark, (x, y, z) => (z > 2.3 || z < 0.4) && Math.floor(x * 2 + 9 + walk) % 2 === 0);
+        for (const x of [-3, -1, 1, 3]) m.box(x - 0.5, x + 0.5, s * 3.8 - (s > 0 ? 0.3 : 0), s * 3.8 + (s > 0 ? 0 : 0.3), 0.8, 1.8, M.steel);
+      }
+      m.box(-3.2, 3.2, -1.8, 1.8, 2, 4.4, M.steel); vent(-3.3, -3.1, -1.2, 1.2, 2.4, 4);
+      m.box(2.6, 3.4, -1, 1, 2.8, 3.6, M.dark); ball(3.4, 0.6, 3.2, 0.3, glow); ball(3.4, -0.6, 3.2, 0.3, glow);
+      joint(0, 0, 4.6, 1.2);
+      m.fill(-2.4, 2.4, -2.4, 2.4, 4.8, 10, M.teamB, (x, y, z) => (x / 2.4) ** 2 + (y / 2.4) ** 2 <= 1.05 - (z - 4.8) * 0.035);
+      m.paint(-2.5, 2.5, -2.5, 2.5, 7.6, 8, glow); m.paint(-2.5, 2.5, -2.5, 2.5, 4.8, 10, M.dark, (x, y) => Math.abs(x) < 0.2 && y > 0);
+      rivets(2.2, -1.5, 1.5, 9.2);
+      ball(0, 0, 11.3, 1.7, M.white); m.box(1.2, 1.9, -1.1, 1.1, 11, 11.7, M.dark); m.box(1.5, 1.95, -0.9, 0.9, 11.1, 11.6, glow);
+      m.rod(-0.8, 0.8, 12.6, -1.2, 1.2, 14, 0.15, M.steel);
+      for (const s of [1, -1]) {
+        m.box(-1, 1, s * 2.4, s * 3.2, 8.6, 10.4, M.steel);
+        m.fill(-2.8, 4.4, s * 2.3, s * 4.5, 9.2, 11.6, M.olive, (x, y, z) => (y - s * 3.4) ** 2 + (z - 10.4) ** 2 <= 1.3);
+        m.paint(-2.8, 4.4, s * 2.3, s * 4.5, 9.2, 11.6, M.lightY, (x) => x > 1.6 && x < 2.1);
+        m.box(4.3, 4.6, s * 3.4 - 0.7, s * 3.4 + 0.7, 9.7, 11.1, M.dark); m.box(-3, -2.7, s * 3.4 - 0.5, s * 3.4 + 0.5, 9.9, 10.9, M.dark);
+        cable([[-1, s * 2.4, 8.8], [-2.4, s * 2.6, 7.2], [-2.6, s * 1.6, 5.4]]);
+        if (aim) { ball(5.2, s * 3.4, 10.4, 0.8, M.fire); m.box(-4.5, -3, s * 3.4 - 0.4, s * 3.4 + 0.4, 10, 10.8, M.lightY); }
+      }
     } else if (kind === 'engineer') {
-      m.box(-2.6, -1.3, -1.4, 1.4, 7, 11, M.steel);
-      m.box(0.5, 3.4, 2, 3.4, 4, 6.5, M.rust);                           // asboblar qutisi
-      m.rod(0, 2.3, 10.5, 0.8, 2.6, 6.5, 0.55, M.team);
-    } else if (kind === 'grenad') {
-      m.box(-2.6, -1.3, -1.5, 1.5, 7, 11, M.khaki);
-      // otishda qo'l yuqoriga, granata bilan
-      if (aim) { m.rod(0, 2.2, 11, -1.5, 2.6, 15, 0.6, M.team); m.sphere(-1.6, 2.6, 15.6, 0.9, M.olive); }
-      else { m.rod(0, 2.3, 10.5, 1, 2.6, 6.5, 0.55, M.team); m.sphere(1.2, 2.8, 6.4, 0.8, M.olive); }
-      m.rod(0, -2.3, 10.5, 1.5, -2.2, 8, 0.55, M.team);
-    } else if (kind === 'medic') {
-      // tibbiy sumka, yengda qizil xoch, oq dubulg'ada xoch
-      m.box(-2.6, -1.3, -1.5, 1.5, 7, 11, M.white);
-      m.box(-2.8, -2.4, -0.4, 0.4, 8, 10, M.lightR); m.box(-2.8, -2.4, -1, 1, 8.7, 9.3, M.lightR);
-      m.box(-0.5, 0.5, 2.3, 2.9, 10, 11.4, M.lightR);
-      m.box(1.6, 2.4, -0.3, 0.3, 15, 16.4, M.lightR);
+      m.fill(-3.6, 3.6, -3.6, 3.6, 0, 7.2, M.lightY, (x, y, z) => x * x + y * y + (z - 3.6) ** 2 <= 13);
+      m.paint(-3.7, 3.7, -3.7, 3.7, 0, 7.3, M.dark, (x, y, z) => Math.abs(z - 3.6 - x * 0.5 * walk) < 0.3 || Math.abs(y - x * 0.4 * walk) < 0.25);
+      m.paint(-3.7, 3.7, -3.7, 3.7, 4.4, 6, M.dark, (x, y, z) => x > 2.6 && Math.floor((y + 4) * 1.5) % 2 === 0);
+      m.box(-0.6, 0.6, -3.7, -3.5, 2.6, 4.2, M.teamB);
+      m.box(-1.6, 1.6, -1.6, 1.6, 6.6, 7.6, M.steel); rivets(1.5, -1.2, 1.2, 7);
+      m.box(-1, 1, -1, 1, 7.6, 8.8, M.teamB); ball(0, 0, 9.4, 0.9, glow); m.box(-0.2, 0.2, -0.2, 0.2, 9.8, 11, M.steel);
+      m.box(-3, -1.8, 1.2, 2.4, 6.8, 9.2, M.steel); m.box(-3.1, -2.9, 1.4, 2.2, 8, 9, glow);                      // asbob qutisi
+      for (const s of [1, -1]) {
+        const zE = aim ? 6.6 : 4.4;
+        joint(1.6, s * 3.2, 5.4, 0.7); m.rod(1.6, s * 3.4, 5.4, 3.6, s * 3, zE + 0.8, 0.35, M.steel); joint(3.6, s * 3, zE + 0.8, 0.5);
+        m.rod(3.6, s * 3, zE + 0.8, 5.4, s * 2.4, zE, 0.3, M.steel); piston(1.8, s * 3.8, 5, 3.4, s * 3.5, zE + 1.2);
+        if (s > 0) { m.box(5.2, 6.4, 2, 2.4, zE - 0.6, zE + 0.6, M.dark); m.box(5.2, 6.4, 2.6, 3, zE - 0.6, zE + 0.6, M.dark); }
+        else { m.rod(5.4, -2.4, zE, 6.6, -2.4, zE, 0.3, M.dark); if (aim) m.box(6.6, 7.4, -2.8, -2, zE - 0.4, zE + 0.4, M.lightB); }
+      }
+    } else if (kind === 'sniper') {
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.09 + walk * 0.2, c = Math.cos(a), s = Math.sin(a);
+        m.rod(c * 1.2, s * 1.2, 11.6, c * 3.6, s * 3.6, 7.5, 0.4, M.dark); joint(c * 3.6, s * 3.6, 7.5, 0.6);
+        piston(c * 1.4, s * 1.4, 11, c * 3.4, s * 3.4, 8.2);
+        m.rod(c * 3.6, s * 3.6, 7.5, c * 5.4, s * 5.4, 0.6, 0.3, M.dark); m.box(c * 5.4 - 0.7, c * 5.4 + 0.7, s * 5.4 - 0.7, s * 5.4 + 0.7, 0, 0.5, M.steel);
+      }
+      m.fill(-1.6, 1.6, -1.6, 1.6, 11, 12.2, M.steel, (x, y) => x * x + y * y <= 2.6);
+      ball(0, 0, 13.6, 2.4, M.teamB);
+      m.paint(-2.5, 2.5, -2.5, 2.5, 13.4, 13.8, glow); m.paint(-2.5, 2.5, -2.5, 2.5, 11, 16, M.dark, (x, y) => Math.abs(y) < 0.2 && x < 0);
+      m.box(1.4, 2.8, -1.2, 1.2, 14, 15.4, M.dark); ball(2.8, -0.5, 14.7, 0.5, glow); ball(2.8, 0.6, 14.7, 0.35, M.lightR); ball(2.6, 0.3, 15.3, 0.25, glow);
+      m.box(-0.6, 0.6, -0.6, 0.6, 15.8, 16.4, M.steel); m.rod(0, 0, 16.4, -1, 0, 18.6, 0.15, M.steel); m.box(-1.6, -0.4, -0.1, 0.1, 18.4, 18.8, M.steel);
+      m.box(-2.8, -2, -1, 1, 12.6, 14.6, M.steel); vent(-2.9, -2.7, -0.8, 0.8, 12.8, 14.4);
+      const zz = aim ? 14.4 : 13.8;
+      m.box(-2, 2, -2.4, -1.4, zz - 0.6, zz + 0.4, M.dark); m.rod(2, -1.9, zz, 11, -1.9, zz, 0.3, M.dark);
+      m.box(9.4, 11, -2.3, -1.5, zz - 0.4, zz + 0.4, M.steel); m.box(0, 4, -2.1, -1.7, zz + 0.4, zz + 1.2, M.white);
+      m.box(0.4, 1, -2.3, -1.5, zz + 1.2, zz + 1.8, M.dark); ball(4.1, -1.9, zz + 0.8, 0.3, M.lightG);
+      for (let x = 4; x < 9; x += 1.2) m.box(x, x + 0.4, -2.2, -1.6, zz - 0.3, zz + 0.3, M.lightG);
+      fl(11, -1.9, zz);
     } else if (kind === 'guard') {
-      // minigun: aylanuvchi stvollar to'plami, qo'llar ostida
-      const zz = 8.6;
-      m.box(-1, 2.5, -0.6, 2.4, zz - 1.2, zz + 1.2, M.dark);
-      for (const [dy, dz] of [[0.4, 0], [1.4, 0], [0.9, 0.9], [0.9, -0.9]]) m.rod(2.5, 0.5 + dy, zz + dz, 8, 0.5 + dy, zz + dz, 0.35, M.steel);
-      m.rod(0, 3, 11.2, 1.5, 2.4, zz, 0.85, M.steel);
-      m.rod(0, -3, 11.2, 2.5, 0.5, zz, 0.85, M.steel);
-      if (aim) m.box(8, 9.5, 0.4, 2.4, zz - 1, zz + 1, M.lightY);
+      for (const s of [1, -1]) {
+        const st = s * walk;
+        m.rod(-0.5, s * 2.2, 5.4, 0.8 + st, s * 2.4, 2.8, 0.9, M.steel); joint(0.8 + st, s * 2.4, 2.8, 1);
+        m.rod(0.8 + st, s * 2.4, 2.8, -0.6 + st, s * 2.4, 0.8, 0.8, M.steel); piston(-1, s * 3, 5, 0.4 + st, s * 3.2, 3);
+        m.box(-2.4 + st, 1.6 + st, s * 2.4 - 1.3, s * 2.4 + 1.3, 0, 0.9, M.dark); m.box(1.2 + st, 1.8 + st, s * 2.4 - 1, s * 2.4 + 1, 0, 0.5, M.steel);
+      }
+      m.fill(-4, 4, -4.5, 4.5, 4.2, 12.4, M.teamB, (x, y, z) => ((x + 0.5) / 4) ** 2 + (y / 4.5) ** 2 + ((z - 9) / 4) ** 2 <= 1);
+      m.paint(-4.1, 4.1, -4.6, 4.6, 10.4, 10.8, glow);
+      m.paint(-4.1, 4.1, -4.6, 4.6, 4, 12.5, M.dark, (x, y, z) => Math.abs(y) < 0.2 || (Math.abs(z - 7.6) < 0.2 && x > 0));
+      m.box(2.6, 3.6, -2, 2, 6, 7.4, M.steel); vent(3.5, 3.7, -1.6, 1.6, 6.2, 7.2); rivets(3.2, -3, 2.6, 8.4);
+      m.box(-5, -3.2, -3, 3, 6.5, 11.5, M.steel); vent(-5.1, -4.9, -2.4, 2.4, 7, 11);
+      for (const s of [1, -1]) { m.rod(-4.6, s * 1.6, 11.5, -4.6, s * 1.6, 13, 0.4, M.dark); if (pose % 2) ball(-4.6, s * 1.6, 13.4, 0.4, M.rock); }
+      ball(3, 0, 10.6, 1.6, M.steel); m.box(4.1, 4.6, -1, 1, 10.3, 11, M.dark); m.box(4.4, 4.7, -0.8, 0.8, 10.4, 10.9, glow);
+      for (const s of [1, -1]) {
+        ball(0, s * 4.6, 10.2, 2.1, M.steel); rivets(-0.4, s > 0 ? 3.6 : -5.6, s > 0 ? 5.6 : -3.6, 12.2);
+        m.box(-1.2, 1.2, s * 5.6, s * 6.8, 9, 11.4, M.teamB);
+        m.rod(0, s * 5, 9, 2, s * 5.2, 5.6, 1, M.steel); joint(2, s * 5.2, 5.6, 0.9);
+        m.fill(2, 6.4, s * 5.2 - 1.3, s * 5.2 + 1.3, 3.4, 6, M.dark, (x, y, z) => (y - s * 5.2) ** 2 + (z - 4.7) ** 2 <= 1.7);
+        for (const [dy, dz] of [[-0.5, 0], [0.5, 0], [0, 0.6], [0, -0.6]]) m.rod(6.4, s * 5.2 + dy, 4.7 + dz, 9, s * 5.2 + dy, 4.7 + dz, 0.22, M.steel);
+        m.box(2.5, 4.5, s * 5.2 - (s > 0 ? -1.2 : 1.8), s * 5.2 + (s > 0 ? 1.8 : -1.2), 4, 5.6, M.olive);
+        cable([[1, s * 6, 5], [-1, s * 6.4, 6.4], [-3.4, s * 3, 8]]);
+        fl(9, s * 5.2, 4.7);
+      }
     } else {
-      // avtomat / snayper miltig'i: ikki qo'l bilan oldinga
-      const len = kind === 'sniper' ? 9 : 6, zz = aim ? 10.6 : 9.2;
-      m.rod(-1, 1.5, zz - 0.6, len, 0.6, zz, 0.55, M.dark);
-      m.rod(0, 2.5, 11.2, 2.5, 1.2, zz - 0.4, 0.75, M.team);
-      m.rod(0, -2.5, 11.2, 3.5, 0.2, zz - 0.2, 0.75, M.team);
-      if (aim) m.box(len, len + 1.5, 0.1, 1.1, zz - 0.5, zz + 0.5, M.lightY); // o'q chaqnashi
+      const h = 8 + (pose % 2) * 0.6;
+      m.fill(-2.6, 2.6, -2.6, 2.6, h, h + 2.4, M.white, (x, y, z) => x * x + y * y + (z - h - 1.2) ** 2 * 2 <= 7);
+      m.paint(-2.7, 2.7, -2.7, 2.7, h + 1, h + 1.3, M.teamB);
+      m.box(1.4, 2.4, -0.25, 0.25, h + 2, h + 2.6, M.lightR); m.box(1.65, 2.15, -0.75, 0.75, h + 2, h + 2.6, M.lightR);
+      m.box(-0.8, 0.8, -0.8, 0.8, h + 2.2, h + 3, M.steel); ball(0, 0, h + 3.2, 0.4, M.lightR);
+      m.box(2.2, 2.8, -0.8, 0.8, h + 0.4, h + 1, M.dark); ball(2.8, 0, h + 0.7, 0.35, glow);
+      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const cx = sx * 4.4, cy = sy * 4.4;
+        m.rod(sx * 1.6, sy * 1.6, h + 1.4, cx, cy, h + 1.8, 0.3, M.steel); m.box(cx - 0.5, cx + 0.5, cy - 0.5, cy + 0.5, h + 1, h + 2.2, M.dark);
+        m.fill(cx - 2.2, cx + 2.2, cy - 2.2, cy + 2.2, h + 1.6, h + 2.4, M.teamB, (x, y) => { const d = Math.hypot(x - cx, y - cy); return d <= 2.2 && d >= 1.8; });
+        const a = (pose * 0.9 + sx + sy * 2); m.rod(cx - Math.cos(a) * 1.7, cy - Math.sin(a) * 1.7, h + 2.3, cx + Math.cos(a) * 1.7, cy + Math.sin(a) * 1.7, h + 2.3, 0.18, M.steel);
+        ball(cx, cy, h + 0.8, 0.3, (sx > 0) ? M.lightG : M.lightR);
+      }
+      m.box(-1.2, 1.2, -1.2, 1.2, h - 1, h, M.steel);
+      joint(0.6, 0, h - 1, 0.5); m.rod(0.6, 0, h - 1, 2.6, 0, h - 2.8, 0.25, M.steel); joint(2.6, 0, h - 2.8, 0.4);
+      m.rod(2.6, 0, h - 2.8, 4, 0, h - 4, 0.2, M.steel); m.box(3.8, 4.6, -0.3, 0.3, h - 4.6, h - 3.8, M.dark);
+      m.rod(-0.6, 0.4, h - 1, -1.4, 1.4, h - 3.6, 0.2, M.steel); m.box(-1.9, -0.9, 0.9, 1.9, h - 4.4, h - 3.6, M.white); m.box(-1.6, -1.2, 1.2, 1.6, h - 4.4, h - 3.6, M.lightR);
+      if (aim || pose % 2) { ball(4.2, 0, h - 4.8, 0.45, M.lightB); spark(4.6, 0.4, h - 5.4); spark(3.6, -0.6, h - 5.6); }
     }
-    return m;
+    return R;
   }
 
   // Keshlangan model (kind + kadr + yuk)

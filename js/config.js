@@ -79,7 +79,7 @@ TB.BUILDINGS = {
     w: 3, h: 3, hp: 900, cost: 2000, sellValue: 600, power: -30, armor: 'building', sight: 5, req: ['power'],
   },
   barracks: {
-    name: 'Kazarma', desc: "Piyoda askarlarni tayyorlaydi.",
+    name: 'Robot zavodi', desc: "Piyoda robotlarni yig'adi.",
     w: 2, h: 2, hp: 550, cost: 400, power: -20, armor: 'building', sight: 5, req: ['power'],
     produces: 'infantry',
   },
@@ -97,7 +97,7 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 800, cost: 800, power: -20, armor: 'building', sight: 5, req: ['factory'],
   },
   hospital: {
-    name: 'Dala gospitali', desc: "Yonidagi (3 katak) piyodalarni bepul davolaydi: soniyasiga 10%.",
+    name: 'Robot ustaxonasi', desc: "Yonidagi (3 katak) piyoda robotlarni bepul ta'mirlaydi: soniyasiga 10%.",
     w: 2, h: 2, hp: 700, cost: 600, power: -15, armor: 'building', sight: 5, req: ['barracks'],
   },
   turret: {
@@ -133,6 +133,10 @@ TB.BUILDINGS = {
     name: 'Kema zavodi', desc: "Suvda quriladi. Harbiy kemalar ishlab chiqaradi.",
     w: 3, h: 3, hp: 1000, cost: 1000, power: -20, armor: 'building', sight: 6, req: ['refinery'], produces: 'naval', naval: true,
   },
+  superradar: {
+    name: 'Super radar', desc: "Mudofaa inshooti: energiya yetarli bo'lsa, butun xaritadagi qorong'u joylarni ochadi va dushman bazasini to'liq ko'rsatadi. Ko'rinmas birliklarni ochmaydi.",
+    w: 2, h: 2, hp: 900, cost: 2500, power: -150, defense: true, armor: 'building', sight: 10, req: ['tech'], revealMap: true,
+  },
   orbital: {
     name: 'Orbital zarba stansiyasi', desc: "Superqurol: har 5 daqiqada xaritaning istalgan nuqtasiga lazer zarbasi.",
     w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 0,
@@ -156,16 +160,16 @@ TB.BUILDINGS = {
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
 TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'hospital', 'factory', 'shipyard', 'depot', 'radar', 'airfield', 'tech'];
-TB.DEFENSE_ORDER = ['turret', 'cannon', 'railgun', 'vortex', 'howitzer', 'orbital', 'missile'];
+TB.DEFENSE_ORDER = ['turret', 'cannon', 'railgun', 'vortex', 'howitzer', 'superradar', 'orbital', 'missile'];
 
 TB.UNITS = {
   rifle: {
-    name: 'Avtomatchi', desc: "Arzon piyoda. Piyodalarga qarshi yaxshi.",
+    name: 'Android', desc: "Arzon piyoda robot. Yengil korpusli robotlarga qarshi yaxshi.",
     cat: 'infantry', cost: 100, hp: 100, speed: 42, armor: 'none', sight: 5, radius: 5, infantry: true,
     weapon: { dmg: 14, range: 4, rate: 0.9, warhead: 'bullet', proj: 'bullet' }, req: [],
   },
   rocket: {
-    name: 'Raketachi', desc: "Texnika va binolarga qarshi samarali. Vertolyotlarga ham otadi.",
+    name: 'Kentavr-raketa', desc: "Texnika va binolarga qarshi samarali. Vertolyotlarga ham otadi.",
     cat: 'infantry', cost: 300, hp: 90, speed: 38, armor: 'none', sight: 6, radius: 5, infantry: true,
     weapon: { dmg: 46, range: 5.5, rate: 2.2, warhead: 'rocket', proj: 'rocket', speed: 280, canAir: true }, req: [],
   },
@@ -201,12 +205,12 @@ TB.UNITS = {
   },
   // --- Fraksiyaga xos birliklar ---
   sniper: {
-    name: 'Snayper', desc: "Juda uzoqdan piyodani bir o'q bilan yo'q qiladi.",
+    name: 'Shtativ-snayper', desc: "Uch oyoqli robot. Juda uzoqdan yengil korpusli robotni bir o'q bilan yo'q qiladi.",
     cat: 'infantry', cost: 600, hp: 80, speed: 36, armor: 'none', sight: 9, radius: 5, infantry: true, faction: 0,
     weapon: { dmg: 125, range: 8, rate: 3, warhead: 'sniper', proj: 'bullet' }, req: ['radar'],
   },
   grenad: {
-    name: 'Granatachi', desc: "Granata otadi, guruhlarga keng zarar.",
+    name: 'Minomyot-android', desc: "Orqasidagi minomyot va granatomyot bilan guruhlarga keng zarar beradi.",
     cat: 'infantry', cost: 250, hp: 115, speed: 36, armor: 'none', sight: 6, radius: 5, infantry: true, faction: 1,
     weapon: { dmg: 42, range: 5, rate: 2, warhead: 'artillery', proj: 'grenade', speed: 170, splash: 0.9 }, req: [],
   },
@@ -224,18 +228,18 @@ TB.UNITS = {
     weapon: { dmg: 20, range: 3.5, rate: 0.3, warhead: 'fire', proj: 'flame', splash: 0.8 }, req: ['tech'],
   },
   shadow: {
-    name: 'Soya razvedkachi', desc: "2 soniya qimirlamasa ko'rinmas bo'ladi (3 katak yaqindagi dushman payqaydi). Uzoqni ko'radi, urgan nishoni 10 soniya 25% ko'proq zarar oladi.",
+    name: 'Soya-android', desc: "2 soniya qimirlamasa ko'rinmas bo'ladi (3 katak yaqindagi dushman payqaydi). Uzoqni ko'radi, urgan nishoni 10 soniya 25% ko'proq zarar oladi.",
     cat: 'infantry', cost: 800, hp: 90, speed: 40, armor: 'none', sight: 11, radius: 5, infantry: true, faction: 0, cloak: true,
     weapon: { dmg: 15, range: 5, rate: 1.1, warhead: 'bullet', proj: 'bullet', mark: 10 }, req: ['tech'],
   },
   guard: {
-    name: 'Temir gvardiyachi', desc: "Og'ir zirhli piyoda minigun bilan: o'qlardan yarim zarar oladi. Snayper, olov va artilleriya unga to'liq ta'sir qiladi.",
+    name: 'Gorilla-mex', desc: "Og'ir zirhli piyoda robot, ikki qo'lida minigun: o'qlardan yarim zarar oladi. Snayper, olov va artilleriya unga to'liq ta'sir qiladi.",
     cat: 'infantry', cost: 550, hp: 280, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, faction: 1,
     weapon: { dmg: 10, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet', splash: 0 }, req: ['tech'],
   },
   // --- Umumiy maxsus birliklar ---
   engineer: {
-    name: 'Muhandis', desc: "Dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi.",
+    name: 'Shar-muhandis', desc: "Dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi.",
     cat: 'infantry', cost: 500, hp: 75, speed: 34, armor: 'none', sight: 4, radius: 5, infantry: true, engineer: true, req: [],
   },
   heli: {
@@ -279,7 +283,7 @@ TB.UNITS = {
     weapon: { dmg: 35, range: 5, rate: 1.5, warhead: 'shell', proj: 'shell', speed: 400 }, req: ['tech'],
   },
   medic: {
-    name: 'Dala shifokori', desc: "Vohalar obyekti. Qurolsiz; 3 katak ichidagi o'z piyodalarini sekundiga 12 HP davolaydi.",
+    name: 'Kvadrokopter', desc: "Vohalar obyekti. Qurolsiz uchar ta'mir droni; 3 katak ichidagi o'z piyoda robotlarini sekundiga 12 HP ta'mirlaydi.",
     cat: 'infantry', cost: 400, hp: 100, speed: 40, armor: 'none', sight: 5, radius: 5, infantry: true, faction: 1, colony: 'oasis',
     healer: { rate: 12, radius: 3 }, req: ['tech'],
   },
