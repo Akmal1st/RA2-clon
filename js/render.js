@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { howitzer: 30, railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -833,7 +833,7 @@ TB.R = (function () {
     full.drawImage(small, 0, 0, 64, 48);
     if (TB.UNITS[kind] && TB.UNITS[kind].infantry) {
       // voksel askar ikonkada 2 baravar kattaroq, ozgina burilgan holda
-      const sp = TB.VX.render(TB.VXM.inf(kind, 4), Math.PI * 0.85, teamOf(owner), 1, { scale: 2.1, noShadow: true });
+      const sp = TB.VX.render(TB.VXM.inf(kind, 4), Math.PI * 0.85, teamOf(owner), 1, { scale: 1.05, noShadow: true });
       full.drawImage(sp.c, 32 - sp.ox, 45 - sp.oy);
     }
     return c;
@@ -918,7 +918,7 @@ TB.R = (function () {
   // 16 yo'nalish, 4 yurish kadri, otish holati
   function infSprite(kind, owner, dir, pose, Z) {
     const q = Math.round(((dir / (Math.PI * 2)) * 16 % 16 + 16)) % 16, team = teamOf(owner);
-    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.95 }));
+    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.475 }));
   }
   function drawInfantry(g, e, x, y, Z) {
     const d = TB.UNITS[e.kind];

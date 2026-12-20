@@ -24,9 +24,9 @@ Hech qanday build kerak emas:
 ## O'yin
 
 **Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
-- **Shimoliy Ittifoq** (ko'k): Snayper; laboratoriyadan keyin Soya razvedkachi (qimirlamasa ko'rinmas, nishonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli to'p minorasi (chiziq bo'ylab teshib otadi), Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Burgut qiruvchisi (2 raketa, Aerodromda qayta qurollanadi); superqurol: Orbital zarba
-- **Qizil Qum Legioni** (qizil): Granatachi; laboratoriyadan keyin Temir gvardiyachi (zirhli piyoda, minigun), Qo'chqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlashtirish), Qum suvosti kemasi (suv ostida ko'rinmas, torpeda), Qarchig'ay bombardimonchisi (6 bomba qatori); superqurol: Ballistik raketa
-- **Koloniyalar** (har fraksiyada 3 ta): doimiy bonus va Tadqiqot markazidan keyin o'z obyekti. Ittifoq: Muzli Shimol — Kriyo tank (sekinlashtiradi va muzlatadi), Osmon porti — Dron to'dasi, Port bandargohi — Amfibiya tanki (suvda va quruqlikda). Legion: Vohalar — Dala shifokori (piyodalarni davolaydi), Tog'li qal'a — Gaubitsa bunkeri (14 katak), Cho'l karvoni — Raketa yuk mashinasi (8 raketa zalpi)
+- **Shimoliy Ittifoq** (ko'k): Shtativ-snayper; laboratoriyadan keyin Soya-android (qimirlamasa ko'rinmas, nishonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli to'p minorasi (chiziq bo'ylab teshib otadi), Radar kreyseri (havoga qarshi, suvosti kemalarini fosh qiladi), Burgut qiruvchisi (2 raketa, Aerodromda qayta qurollanadi); superqurol: Orbital zarba
+- **Qizil Qum Legioni** (qizil): Minomyot-android; laboratoriyadan keyin Gorilla-mex (zirhli piyoda robot, minigun), Qo'chqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlashtirish), Qum suvosti kemasi (suv ostida ko'rinmas, torpeda), Qarchig'ay bombardimonchisi (6 bomba qatori); superqurol: Ballistik raketa
+- **Koloniyalar** (har fraksiyada 3 ta): doimiy bonus va Tadqiqot markazidan keyin o'z obyekti. Ittifoq: Muzli Shimol — Kriyo tank (sekinlashtiradi va muzlatadi), Osmon porti — Dron to'dasi, Port bandargohi — Amfibiya tanki (suvda va quruqlikda). Legion: Vohalar — Kvadrokopter (piyodalarni davolaydi), Tog'li qal'a — Gaubitsa bunkeri (14 katak), Cho'l karvoni — Raketa yuk mashinasi (8 raketa zalpi)
 
 **O'quv mashg'uloti** (Kampaniya menyusining yuqorisida): yangi boshlovchilar uchun. Vazifalar birin-ketin ochiladi va har birining ostida nima qilish kerakligi haqida maslahat chiqadi: shtabni joylashtirish, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlash va hujum.
 
@@ -34,12 +34,12 @@ Hech qanday build kerak emas:
 
 **Tezkor jang:** tasodifiy xaritada AI'ga qarshi. Maqsad: dushmanning barcha binolarini va ko'chma shtabini yo'q qilish.
 
-**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Kazarma, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Aerodrom, Kema zavodi (suvda), Tadqiqot markazi, superqurol. Xaritada neytral fuqaro binolari ham bor.
+**Binolar:** Shtab, Elektr stansiyasi, Ruda zavodi, Robot zavodi, Texnika zavodi, Radar, Pulemyot minorasi, To'p minorasi, Aerodrom, Kema zavodi (suvda), Tadqiqot markazi, superqurol. Xaritada neytral fuqaro binolari ham bor.
 
-**Birliklar:** Avtomatchi, Raketachi, Muhandis, Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab, Hujumchi vertolyot, Patrul kemasi, Esminets va fraksiyaga xos birliklar.
+**Birliklar:** piyoda robotlar (Android, Kentavr-raketa, Shar-muhandis),  Razvedka mashinasi, Yengil tank, Og'ir tank, Artilleriya, Ruda yig'uvchi, Ko'chma shtab, Hujumchi vertolyot, Patrul kemasi, Esminets va fraksiyaga xos birliklar.
 
 **Maxsus mexanikalar:**
-- Muhandis dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi
+- Shar-muhandis dushman binosini egallaydi yoki o'z binosini to'liq ta'mirlaydi
 - Piyodalar fuqaro binolariga kirib, ichidan o'q uzadi (5 tagacha)
 - Superqurollar har 5 daqiqada zaryadlanadi; raqib ogohlantiriladi
 - Vertolyotlarga faqat zenit qurollari (raketachi, pulemyotlar) ura oladi; kemalar faqat suvda yuradi
@@ -47,14 +47,14 @@ Hech qanday build kerak emas:
 
 **Imkoniyatlar:**
 - **Klassik RTS piksel-art grafika:** texnika, binolar, piyodalar, daraxt va qoyalar kichik voksel modellaridan har bir yo'nalish uchun piksel sprite'ga render qilinadi (90-yillar izometrik strategiyalaridagi kabi): 32 yo'nalish, aylanadigan minoralar, zanjir animatsiyasi, otishda tepki, qurilish iskalasi va shikast holatlari, qora kontur, metall yaltirashi va soyalar. Yer to'g'ridan-to'g'ri piksel-art sifatida yaratiladi, suv yuzasi jonli. HUD harbiy po'lat panel uslubida, piksel kursorlar bilan. Hammasi bir marta render qilinib keshga olinadi, shuning uchun o'yin 60 kadr/soniyada ishlaydi. Zoom 1x va 2x.
-- Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
+- Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, piyoda robotlar yurganda oyoqlari, g'ildiraklari yoki vintlari harakatlanadi, portlash joylarida kuygan izlar qoladi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
 - Zirh/kallak tizimi: har bir qurol har xil nishonga har xil samarali
 - 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum to'lqinlari yuboradi, bazasini himoya qiladi, binolarini ta'mirlaydi va og'ir shikastlangan texnikani ta'mirga olib qaytadi
 - **Dala ta'miri:** texnika zavodi yonida to'xtab turgan texnika sekin tiklanadi (narxi binolar ta'miri kabi)
-- **Ta'mirlash ustaxonasi** (Texnika zavodidan keyin): yonidagi texnika va vertolyotlar sekundiga 12% tiklanadi; **Dala gospitali** (Kazarmadan keyin): askarlar sekundiga 10% bepul davolanadi
+- **Ta'mirlash ustaxonasi** (Texnika zavodidan keyin): yonidagi texnika va vertolyotlar sekundiga 12% tiklanadi; **Robot ustaxonasi** (Robot zavodidan keyin): piyoda robotlar sekundiga 10% bepul ta'mirlanadi
 - Guruhlar (Ctrl+1..9), hujumkor yurish, yig'ilish nuqtasi, ta'mirlash, sotish, veteranlik yulduzlari
 - WebAudio bilan sintezlangan ovoz effektlari va fon musiqasi
 

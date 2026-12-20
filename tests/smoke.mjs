@@ -167,6 +167,27 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (!(r.spent > 0)) fail("ustaxona ta'miri pul olmadi: " + JSON.stringify(r));
 }
 
+// Super radar: energiya yetarli bo'lsa butun xaritani ochadi, yetmasa ochmaydi
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E;
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    const frac = () => S.visible.reduce((a, v) => a + v, 0) / S.visible.length;
+    G.computeVisibility(S); const before = frac();
+    for (let i = 0; i < 4; i++) E.createBuilding(S, 0, 'power', 4 + i * 3, 14, true);
+    E.createBuilding(S, 0, 'superradar', 6, 6, true);
+    for (let i = 0; i < 10; i++) G.step(S, 0.05);
+    G.computeVisibility(S); const on = frac(), explored = S.explored.every((v) => v), enemySeen = S.entities.filter((e) => e.t === 'b' && e.owner === 1).every((e) => e.seen);
+    S.entities.filter((e) => e.kind === 'power' && e.owner === 0).forEach((e) => { e.dead = true; });
+    for (let i = 0; i < 10; i++) G.step(S, 0.05);
+    G.computeVisibility(S); const lowPower = S.players[0].lowPower, off = frac();
+    return { before, on, explored, enemySeen, lowPower, off, inDefense: TB.DEFENSE_ORDER.includes('superradar') };
+  });
+  if (!(r.before < 0.5 && r.on === 1 && r.explored && r.enemySeen)) fail('super radar xaritani ochmadi: ' + JSON.stringify(r));
+  if (!(r.lowPower && r.off < 1)) fail('super radar energiyasiz ham ishladi: ' + JSON.stringify(r));
+  if (!r.inDefense) fail("super radar mudofaa bo'limida yo'q");
+}
+
 // Laboratoriya obyektlari: qalqon, taran, ko'rinmaslik, belgi, zirhli piyoda, relsli to'p, qum girdobi
 {
   const r = await page.evaluate(() => {

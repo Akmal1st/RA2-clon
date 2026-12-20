@@ -136,9 +136,19 @@ TB.Game = (function () {
   }
 
   // ---------- Ko'rinish ----------
+  // Super radar ishlayaptimi (qurilgan, energiya yetarli)
+  function mapRevealed(S, owner = 0) {
+    return !S.players[owner].lowPower && S.entities.some((e) => !e.dead && e.owner === owner && e.t === 'b' && e.built >= 1 && TB.BUILDINGS[e.kind].revealMap);
+  }
   function computeVisibility(S) {
-    S.visible.fill(0);
     const W = S.W, H = S.H;
+    if (mapRevealed(S)) {
+      // butun xarita ochiq: qorong'ulik ham, tuman ham yo'q
+      S.visible.fill(1); S.explored.fill(1);
+      for (const e of S.entities) if (!e.dead && e.t === 'b' && e.owner !== 0) e.seen = true;
+      return;
+    }
+    S.visible.fill(0);
     for (const e of S.entities) {
       if (e.dead || e.owner !== 0) continue;
       const r = TB.E.sightOf(S, e);
