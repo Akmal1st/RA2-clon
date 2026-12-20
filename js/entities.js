@@ -817,8 +817,15 @@ TB.E = (function () {
       const q = p.queues[cat];
       if (!q) continue;
       if (!q.list.length || q.ready) continue;
+      // Navbat boshidagi birlikning talab binosi yo'qolgan bo'lsa (masalan Tadqiqot markazi portlatilgan),
+      // butun navbat to'xtab qolmasligi uchun boshlanmagan bo'lsa keyingi mavjudini oldinga o'tkazamiz
+      if (!E.available(S, owner, q.list[0]).ok) {
+        if (cat === 'building' || q.progress > 0) continue;
+        const i = q.list.findIndex((k) => E.available(S, owner, k).ok);
+        if (i < 0) continue;
+        q.list.unshift(q.list.splice(i, 1)[0]);
+      }
       const kind = q.list[0];
-      if (!E.available(S, owner, kind).ok) continue;
       const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
       const rate = def.cost / E.buildTime(S, owner, kind);
       const spend = Math.min(rate * dt, def.cost - q.progress, p.credits);

@@ -587,7 +587,7 @@ TB.UI = (function () {
       const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
       const av = E.available(S, 0, kind);
       b.el.classList.toggle('locked', !av.ok);
-      b.el.title = `${def.name} — $${def.cost}\n${def.desc}${av.ok ? '' : '\n' + av.reason}`;
+      b.el.title = `${def.name} — $${def.cost}\n${def.desc}${unlocksText(kind)}${av.ok ? '' : '\n' + av.reason}`;
       const n = q.list.filter((k) => k === kind).length;
       const head = q.list[0] === kind;
       b.prog.style.height = head ? (100 - (q.progress / def.cost) * 100) + '%' : '0%';
@@ -635,6 +635,20 @@ TB.UI = (function () {
         `<div class="sbtns"><button data-act="stop">To'xta (S)</button><button data-act="amove">Hujumkor yurish (A)</button></div>`;
     }
     box.querySelectorAll('button').forEach((b) => { b.onclick = () => selAction(b.dataset.act); });
+  }
+
+  // Bino nimalarni ochishini config'dagi req ro'yxatidan hisoblaydi (qo'lda yozilgan ro'yxat eskirmasligi uchun)
+  const unlockCache = {};
+  function unlocksText(kind) {
+    if (!TB.BUILDINGS[kind]) return '';
+    const fac = S.players[0].faction, ck = kind + fac;
+    if (unlockCache[ck] !== undefined) return unlockCache[ck];
+    const names = [];
+    for (const src of [TB.BUILDINGS, TB.UNITS]) for (const k in src) {
+      const d = src[k];
+      if (d.req && d.req.includes(kind) && d.buildable !== false && (d.faction === undefined || d.faction === fac)) names.push(d.name);
+    }
+    return (unlockCache[ck] = names.length ? '\nOchadi: ' + names.join(', ') : '');
   }
 
   function sellSelected() {
