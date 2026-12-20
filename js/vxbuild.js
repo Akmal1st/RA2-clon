@@ -157,24 +157,6 @@ TB.VXB = (function () {
       m.box(-2, 2, -2, 2, 28, 30, light(on, M.lightG));
       return { body: m, h: 30 };
     },
-    // Dala gospitali: oq bino, tomida jamoa rangidagi "+" belgisi, kirish soyabon va zambil
-    hospital(on) {
-      const m = VX.model(64, 64, 40);
-      base(m, 32, 32);
-      m.box(-24, 20, -24, 18, 2, 20, M.white);
-      m.box(-24, 20, -24, 18, 18, 20, M.concrete);
-      windowsY(m, -20, 18, 18, 8, 14, 6);
-      windowsX(m, 20, -20, 14, 8, 14, 6);
-      m.box(-12, 8, -14, 6, 20, 21, M.white);               // tomdagi belgi
-      m.box(-4, 0, -12, 4, 21, 22, M.teamB); m.box(-10, 6, -6, -2, 21, 22, M.teamB);
-      m.box(20, 28, -6, 6, 2, 12, M.white);                 // kirish
-      m.box(20, 30, -8, 8, 12, 14, M.team);
-      m.box(27.5, 28.6, -3, 3, 2, 10, M.dark);
-      m.box(-22, -12, 20, 26, 2, 6, M.olive);               // chodir
-      m.slope(-22, -12, 20, 26, 6, 10, 6, M.olive);
-      m.box(14, 18, -22, -18, 20, 22, light(on, M.lightG));
-      return { body: m, h: 30 };
-    },
     // Radar: boshqaruv bloki va panjara ustun (likopcha alohida aylanadi)
     radar(on) {
       const m = VX.model(64, 64, 40);

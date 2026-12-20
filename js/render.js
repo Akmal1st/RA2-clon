@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -918,7 +918,8 @@ TB.R = (function () {
   // 16 yo'nalish, 4 yurish kadri, otish holati
   function infSprite(kind, owner, dir, pose, Z) {
     const q = Math.round(((dir / (Math.PI * 2)) * 16 % 16 + 16)) % 16, team = teamOf(owner);
-    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.475 }));
+    const lift = pose === 5 ? 0 : TB.alt(TB.UNITS[kind]);   // past uchadigan dron (vayronasi yerda)
+    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.475, lift }));
   }
   function drawInfantry(g, e, x, y, Z) {
     const d = TB.UNITS[e.kind];
@@ -1267,7 +1268,7 @@ TB.R = (function () {
         } else {
           // Tanlangan birlik ustida burchak qavslari (yerdagi halqa tank ostida ko'rinmay qoladi)
           if (isSel && !d.infantry) {
-            const [ux, uy] = L(e.x, e.y, d.air ? 40 : 0), r = Math.round((d.radius + 3) * Z);
+            const [ux, uy] = L(e.x, e.y, TB.alt(d)), r = Math.round((d.radius + 3) * Z);
             const x0 = ux - r, x1 = ux + r, y0 = Math.round(uy - r * 1.3), y1 = Math.round(uy + r * 0.5);
             g.fillStyle = e.owner === 0 ? '#9cff9c' : '#ec6a50';
             for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
@@ -1276,7 +1277,7 @@ TB.R = (function () {
           }
           if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
           if (!isSel && !hover && e.owner !== 0) continue;
-          const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + (d.air ? 40 : 0);
+          const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + TB.alt(d);
           const [x, y] = L(e.x, e.y, h);
           const w = Math.round((d.infantry ? 12 : d.radius * 2.4) * Z);
           hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
@@ -1310,7 +1311,7 @@ TB.R = (function () {
       } else {
         if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
         if (!isSel && !hover && e.owner !== 0) continue;
-        const h = (d.infantry ? 22 : 20 + d.radius * 0.4) + (d.air ? 40 : 0);
+        const h = (d.infantry ? 22 : 20 + d.radius * 0.4) + TB.alt(d);
         const [x, y] = P(e.x, e.y, h);
         const w = d.infantry ? 16 : d.radius * 2.4;
         hpBar(g, x - w / 2, y, w, e.hp / d.hp);

@@ -6,7 +6,7 @@ TB.AI = (function () {
   const PLAN = [
     ['power', 1], ['refinery', 1], ['barracks', 1], ['power', 2], ['factory', 1], ['turret', 1],
     ['refinery', 2], ['depot', 1], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
-    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['howitzer', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2], ['hospital', 1],
+    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['howitzer', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2],
     ['power', 7], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 8],
   ];
 
@@ -240,7 +240,7 @@ TB.AI = (function () {
       ai.garT = 20;
       const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < TB.BUILDINGS.house.garrison && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
       if (house) {
-        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !e.wave && e.order.type === 'idle').slice(0, Math.min(2, TB.BUILDINGS.house.garrison - house.garrison.length));
+        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !TB.UNITS[e.kind].big && !e.wave && e.order.type === 'idle').slice(0, Math.min(2, TB.BUILDINGS.house.garrison - house.garrison.length));
         for (const u of inf) { u.garrisoning = true; E().orderEnter(S, u, house); }
       }
     }
@@ -249,9 +249,9 @@ TB.AI = (function () {
     const gx = base.x + (playerBase.x - base.x) * 0.22, gy = base.y + (playerBase.y - base.y) * 0.22;
     ai.gather = { x: gx, y: gy };
 
-    // Og'ir shikastlanganlarni chekintirish: texnika ustaxonaga (yo'q bo'lsa zavodga), piyoda gospitalga
+    // Og'ir shikastlanganlarni chekintirish: texnika ustaxonaga (yo'q bo'lsa zavodga), piyoda ham ustaxonaga
     const mine = (k) => S.entities.find((e) => !e.dead && e.owner === 1 && e.kind === k && e.built >= 1);
-    const depot = mine('depot') || mine('factory'), hosp = mine('hospital');
+    const depot = mine('depot') || mine('factory'), hosp = mine('depot');
     for (const u of army) {
       const d = TB.UNITS[u.kind];
       if (d.air || d.naval) continue;

@@ -131,7 +131,7 @@ TB.UI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
       const d = TB.UNITS[e.kind];
-      const [cx, cy] = toCanvas(e.x, e.y, d.air ? 44 : d.infantry ? 9 : 7);
+      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d) + 4 : d.infantry ? 9 : 7);
       const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
       const dist = Math.hypot((mx - cx) * 0.8, my - cy);
       if (dist < r && dist < bd) { bd = dist; best = e; }
@@ -190,7 +190,7 @@ TB.UI = (function () {
     }
     if (target && target.t === 'b') {
       const engs = units.filter((u) => TB.UNITS[u.kind].engineer);
-      const inf = units.filter((u) => TB.UNITS[u.kind].infantry && TB.UNITS[u.kind].weapon);
+      const inf = units.filter((u) => TB.UNITS[u.kind].infantry && TB.UNITS[u.kind].weapon && !TB.UNITS[u.kind].big);
       const maxHp = TB.BUILDINGS[target.kind].hp;
       // Piyoda — neytral yoki o'z binosiga kiradi
       if (target.kind === 'house' && (target.owner === 2 || target.owner === 0) && inf.length) {
@@ -406,7 +406,7 @@ TB.UI = (function () {
     if (!add) ui.selected.clear();
     const inBox = S.entities.filter((u) => {
       if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
-      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
+      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? TB.alt(TB.UNITS[u.kind]) + 4 : 6);
       return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
     });
     const combat = inBox.filter((u) => u.kind !== 'harvester');
@@ -1094,11 +1094,11 @@ TB.UI = (function () {
           <tr><td>Delete</td><td>Tanlangan binoni sotiş</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
-        <p><b>Fraksiyalar:</b> Şimoliy Ittifoq — Ştativ-snayper, Soya-android (körinmas), Qalqon tanki, Relsli töp minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qöçqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Şimoliy Ittifoqda Radar kreyseri (havoga qarşi, suvosti kemalarini foş qiladi), Legionda Qum suvosti kemasi (körinmas, torpedasi kemalar va qirğoqdagi binolarga). Samolyotlar (Burgut qiruvçisi va Qarçiğay bombardimonçisi) faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uçadi. Laboratoriya birliklari Tadqiqot markazidan keyin oçiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Fraksiyalar:</b> Şimoliy Ittifoq — Ştativ-snayper, Soya-android (körinmas), Qalqon tanki, Relsli töp minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qöçqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Şimoliy Ittifoqda Radar kreyseri (havoga qarşi, suvosti kemalarini foş qiladi), Legionda Legion suvosti kemasi (körinmas, torpedasi kemalar va qirğoqdagi binolarga). Samolyotlar (Burgut qiruvçisi va Qarçiğay bombardimonçisi) faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uçadi. Laboratoriya birliklari Tadqiqot markazidan keyin oçiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
         <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun öyin davomida bonus beradi va Tadqiqot markazidan keyin öz obyektini oçadi (Kriyo tank, Dron tödasi, Amfibiya tanki, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk maşinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosiş — tanlaş yoki buyruq (yerga — yuriş, duşmanga — hujum). Bir barmoq bilan suriş — kamera, ikki barmoq — zoom, uzoq bosib suriş — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qiliş). Quriş panelida uzoq bosiş — bekor qiliş.</p>
-        <p><b>Havo hujumi:</b> vertolyotga faqat Kentavr-raketa, razvedka maşinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
-        <p><b>Ta'mir va davolaş:</b> Ta'mirlaş ustaxonasi yonidagi texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), Texnika zavodi yonida esa sekinroq. Robot ustaxonasi yonidagi piyoda robotlar bepul ta'mirlanadi. Binolarni "Ta'mirlaş" tugmasi yoki Şar-muhandis bilan tiklang.</p>
+        <p><b>Havo hujumi:</b> vertolyot, samolyot va Kvadrokopterga faqat havoga otadigan qurollar ura oladi: Kentavr-raketa, razvedka maşinasi, pulemyot minorasi, patrul kemasi, Dron tödasi, Raketa yuk maşinasi va Radar kreyseri.</p>
+        <p><b>Ta'mir va davolaş:</b> Ta'mirlaş ustaxonasi yonidagi piyoda robotlar, texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), texnika Texnika zavodi yonida ham sekinroq tiklanadi. Robotlar metall korpusli: öq va raketaga çidamliroq, elektromagnit zarbaga ojiz. Binolarni "Ta'mirlaş" tugmasi yoki Şar-muhandis bilan tiklang.</p>
         <p><b>Sotiş:</b> bino narxining yarmi (şikastiga qarab) qaytadi. Katta binodan bitta avtomatçi çiqadi, uning narxi qaytimdan uşlanadi. Fuqaro binolarini sotib bölmaydi.</p>
         <p><b>Veteranlik:</b> 3 ta yöq qiliş — veteran ★ (+25% zarar, 10% kam zarar oladi), 7 ta — elita ★★ (+50% zarar, 20% kam zarar oladi, özini tiklaydi).</p>
         <p>Quriş panelida: çap tugma — navbatga qöşiş (Shift — 5 ta), öng tugma — bekor qiliş. Bino tayyor bölgaç, uni bosib xaritaga joylang.</p>

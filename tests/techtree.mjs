@@ -38,11 +38,11 @@ const st = await p.evaluate(() => {
 });
 if (st.bad.length) fail(st.bad.join('; '));
 const D = st.depth;
-for (const [a, bb] of [['power', 'refinery'], ['refinery', 'factory'], ['barracks', 'factory'], ['factory', 'radar'], ['radar', 'tech'], ['tech', 'orbital'], ['tech', 'missile'], ['radar', 'arty'], ['tech', 'htank']]) {
+for (const [a, bb] of [['power', 'refinery'], ['refinery', 'factory'], ['barracks', 'factory'], ['factory', 'radar'], ['radar', 'tech'], ['tech', 'orbital'], ['tech', 'missile'], ['radar', 'arty'], ['radar', 'htank'], ['factory', 'shipyard'], ['tech', 'superradar']]) {
   if (!(D[a] < D[bb])) fail(`${a} (${D[a]}) ${bb} (${D[bb]}) dan oldin oçilişi kerak`);
 }
 
-// 2. O'yinda: Tadqiqot markazi portlasa, Og'ir tankdan keyingi Yengil tank baribir ishlab chiqariladi
+// 2. O'yinda: Radar portlasa, Og'ir tankdan keyingi Yengil tank baribir ishlab chiqariladi
 await p.click('text=Tezkor jang');
 await p.fill('#ng-seed', '4242');
 await p.click('text=Boşlaş', { noWaitAfter: true });
@@ -64,8 +64,8 @@ const r = await p.evaluate(() => {
   out.errs = ['power', 'power', 'refinery', 'barracks', 'factory', 'radar', 'tech'].map(build).filter(Boolean);
   step(2); // talablar keshi yangilanishi uchun
   out.queued = E.enqueue(S, 0, 'htank') && E.enqueue(S, 0, 'ltank');
-  const tech = S.entities.find((e) => e.owner === 0 && e.kind === 'tech');
-  tech.hp = 0; tech.dead = true; // Og'ir tank boshlanmasidan oldin Tadqiqot markazi yo'qoladi
+  const radar = S.entities.find((e) => e.owner === 0 && e.kind === 'radar');
+  radar.hp = 0; radar.dead = true; // Og'ir tank boshlanmasidan oldin Radar yo'qoladi
   step(2);
   const before = S.entities.filter((e) => e.owner === 0 && e.kind === 'ltank').length;
   step(60 * 30);

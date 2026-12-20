@@ -35,7 +35,7 @@ Natijalar va saqlangan öyinlar brauzer xotirasida (localStorage) saqlanadi; ör
 
 **Fraksiyalar** (öyin boşida tanlanadi, raqib ikkinçisini oladi):
 - **Şimoliy Ittifoq** (kök): Ştativ-snayper; laboratoriyadan keyin Soya-android (qimirlamasa körinmas, nişonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli töp minorasi (çiziq böylab teşib otadi), Radar kreyseri (havoga qarşi, suvosti kemalarini foş qiladi), Burgut qiruvçisi (2 raketa, Aerodromda qayta qurollanadi); superqurol: Orbital zarba
-- **Qizil Qum Legioni** (qizil): Minomyot-android; laboratoriyadan keyin Gorilla-mex (zirhli piyoda robot, minigun), Qöçqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlaştiriş), Qum suvosti kemasi (suv ostida körinmas, torpeda), Qarçiğay bombardimonçisi (6 bomba qatori); superqurol: Ballistik raketa
+- **Qizil Qum Legioni** (qizil): Minomyot-android; laboratoriyadan keyin Gorilla-mex (zirhli piyoda robot, minigun), Qöçqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlaştiriş), Legion suvosti kemasi (suv ostida körinmas, torpeda), Qarçiğay bombardimonçisi (6 bomba qatori); superqurol: Ballistik raketa
 - **Koloniyalar** (har fraksiyada 3 ta): doimiy bonus va Tadqiqot markazidan keyin öz obyekti. Ittifoq: Muzli Şimol — Kriyo tank (sekinlaştiradi va muzlatadi), Osmon porti — Dron tödasi, Port bandargohi — Amfibiya tanki (suvda va quruqlikda). Legion: Vohalar — Kvadrokopter (piyodalarni davolaydi), Toğli qal'a — Gaubitsa bunkeri (14 katak), Çöl karvoni — Raketa yuk maşinasi (8 raketa zalpi)
 
 **Öquv maşğuloti** (Kampaniya menyusining yuqorisida): yangi boşlovçilar uçun. Vazifalar birin-ketin oçiladi va har birining ostida nima qiliş kerakligi haqida maslahat çiqadi: ştabni joylaştiriş, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlaş va hujum.
@@ -64,7 +64,7 @@ Natijalar va saqlangan öyinlar brauzer xotirasida (localStorage) saqlanadi; ör
 - Zirh/kallak tizimi: har bir qurol har xil nişonga har xil samarali
 - 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum tölqinlari yuboradi, bazasini himoya qiladi, binolarini ta'mirlaydi va oğir şikastlangan texnikani ta'mirga olib qaytadi
 - **Dala ta'miri:** texnika zavodi yonida töxtab turgan texnika sekin tiklanadi (narxi binolar ta'miri kabi)
-- **Ta'mirlaş ustaxonasi** (Texnika zavodidan keyin): yonidagi texnika va vertolyotlar sekundiga 12% tiklanadi; **Robot ustaxonasi** (Robot zavodidan keyin): piyoda robotlar sekundiga 10% bepul ta'mirlanadi
+- **Ta'mirlaş ustaxonasi** (Robot zavodidan keyin): yonidagi piyoda robotlar, texnika va vertolyotlar sekundiga 12% tiklanadi, narxi birlik narxining 15% igacha
 - Guruhlar (Ctrl+1..9), hujumkor yuriş, yiğiliş nuqtasi, ta'mirlaş, sotiş, veteranlik yulduzlari
 - WebAudio bilan sintezlangan ovoz effektlari va fon musiqasi
 

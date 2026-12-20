@@ -149,22 +149,42 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (c.fallback !== 'arctic') fail("noma'lum koloniya birinçisiga tuşmadi: " + c.fallback);
 }
 
-// Ta'mirlash ustaxonasi va dala gospitali
+// Ta'mirlash ustaxonasi: texnika ham, piyoda robotlar ham
 {
   const r = await page.evaluate(() => {
     const G = TB.Game, E = TB.E;
     const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
     const T = TB.TILE, p = S.players[0]; p.credits = 5000;
-    const d = E.createBuilding(S, 0, 'depot', 6, 6, true), h = E.createBuilding(S, 0, 'hospital', 12, 6, true);
+    const d = E.createBuilding(S, 0, 'depot', 6, 6, true);
     const tank = E.createUnit(S, 0, 'ltank', (d.tx + 1) * T, (d.ty + d.h + 1) * T); tank.hp = 50;
-    const inf = E.createUnit(S, 0, 'rifle', (h.tx + 1) * T, (h.ty + h.h + 1) * T); inf.hp = 10;
+    const inf = E.createUnit(S, 0, 'rifle', (d.tx + 2) * T, (d.ty + d.h + 1) * T); inf.hp = 10;
     const c0 = p.credits;
     for (let i = 0; i < 60; i++) G.step(S, 0.05);
     return { tank: tank.hp, inf: inf.hp, spent: c0 - p.credits };
   });
   if (!(r.tank > 120)) fail("ustaxona texnikani ta'mirlamadi: " + JSON.stringify(r));
-  if (!(r.inf > 20)) fail('gospital askarni davolamadi: ' + JSON.stringify(r));
+  if (!(r.inf > 20)) fail('ustaxona robotni ta\'mirlamadi: ' + JSON.stringify(r));
   if (!(r.spent > 0)) fail("ustaxona ta'miri pul olmadi: " + JSON.stringify(r));
+}
+
+// Robot qoidalari: Kvadrokopter havoda, Gorilla-mex uyga sig'maydi, robot korpusi
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E;
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    const T = TB.TILE;
+    const m = E.createUnit(S, 1, 'medic', 10 * T, 10 * T), rifle = E.createUnit(S, 0, 'rifle', 11 * T, 10 * T), rk = E.createUnit(S, 0, 'rocket', 11 * T, 11 * T);
+    const house = E.createBuilding(S, 2, 'house', 20, 20, true);
+    const g = E.createUnit(S, 1, 'guard', 20 * T - 10, 20.5 * T), a = E.createUnit(S, 1, 'rifle', 20 * T - 10, 21.5 * T);
+    E.orderEnter(S, g, house); E.orderEnter(S, a, house);
+    for (let i = 0; i < 40; i++) G.step(S, 0.05);
+    return { air: E.isAir(m), rifleCan: E.canHit(TB.UNITS.rifle.weapon, m), rocketCan: E.canHit(TB.UNITS.rocket.weapon, m),
+      gIn: house.garrison.some((x) => x.kind === 'guard'), aIn: house.garrison.some((x) => x.kind === 'rifle'),
+      snipe: TB.UNITS.sniper.weapon.dmg * TB.WARHEAD.sniper.robot };
+  });
+  if (!(r.air && !r.rifleCan && r.rocketCan)) fail('Kvadrokopter havo birligi emas: ' + JSON.stringify(r));
+  if (r.gIn || !r.aIn) fail("Gorilla-mex uyga kirdi yoki Android kira olmadi: " + JSON.stringify(r));
+  if (!(r.snipe >= 100 && r.snipe < 120)) fail('snayper robot korpusiga mos emas: ' + JSON.stringify(r));
 }
 
 // Super radar: energiya yetarli bo'lsa butun xaritani ochadi, yetmasa ochmaydi
@@ -181,11 +201,11 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     S.entities.filter((e) => e.kind === 'power' && e.owner === 0).forEach((e) => { e.dead = true; });
     for (let i = 0; i < 10; i++) G.step(S, 0.05);
     G.computeVisibility(S); const lowPower = S.players[0].lowPower, off = frac();
-    return { before, on, explored, enemySeen, lowPower, off, inDefense: TB.DEFENSE_ORDER.includes('superradar') };
+    return { before, on, explored, enemySeen, lowPower, off, inBuildings: TB.BUILD_ORDER.includes('superradar') && !TB.DEFENSE_ORDER.includes('superradar') };
   });
   if (!(r.before < 0.5 && r.on === 1 && r.explored && r.enemySeen)) fail('super radar xaritani oçmadi: ' + JSON.stringify(r));
   if (!(r.lowPower && r.off < 1)) fail('super radar energiyasiz ham işladi: ' + JSON.stringify(r));
-  if (!r.inDefense) fail("super radar mudofaa bölimida yöq");
+  if (!r.inBuildings) fail("super radar binolar bölimida emas");
 }
 
 // Laboratoriya obyektlari: qalqon, taran, ko'rinmaslik, belgi, zirhli piyoda, relsli to'p, qum girdobi
@@ -316,6 +336,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     for (let i = 1; i <= 9; i++) { S.time += 0.4; E.fire(S, cr, v, TB.UNITS.cryo.weapon); }
     out.frozen = v.frozenT > S.time && E.speedMult(S, v) === 0;
     // Dron: uchta o'q
+    // 30 o'q zarari, robot korpusi 0.85 → 26
     const dr = E.createUnit(S, 0, 'drone', 20 * T, 20 * T), inf = E.createUnit(S, 1, 'rifle', 21 * T, 20 * T);
     E.fire(S, dr, inf, TB.UNITS.drone.weapon); out.drone = [Math.round(100 - inf.hp), dr.ammo];
     // Amfibiya: suv ham, quruqlik ham o'tiladi
@@ -340,7 +361,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   });
   if (JSON.stringify(r.gate) !== '[true,false,false]') fail('koloniya obyekti çeklovi: ' + JSON.stringify(r));
   if (Math.abs(r.slow - 0.5) > 1e-6 || !r.frozen) fail('kriyo: ' + JSON.stringify(r));
-  if (JSON.stringify(r.drone) !== '[30,3]') fail('dron: ' + JSON.stringify(r));
+  if (JSON.stringify(r.drone) !== '[26,3]') fail('dron: ' + JSON.stringify(r));
   if (JSON.stringify(r.amphib) !== '[true,true,"amphib"]') fail('amfibiya: ' + JSON.stringify(r));
   if (!(r.heal >= 10)) fail('şifokor: ' + JSON.stringify(r));
   if (!r.howTarget) fail('gaubitsa yaqin nişonni tanladi: ' + JSON.stringify(r));

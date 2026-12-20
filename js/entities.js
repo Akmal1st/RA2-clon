@@ -287,7 +287,7 @@ TB.E = (function () {
     const r = src.t === 'b' ? 12 : d.radius + 2;
     const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
     const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
-    const mz = E.isAir(src) ? 38 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? 40 : 6;
+    const mz = E.isAir(src) ? TB.alt(E.def(src)) - 2 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? TB.alt(TB.UNITS[tgt.kind]) : 6;
     src.firedT = S.time;
     if (src.t === 'u' && d.ammo) src.ammo = Math.max(0, (src.ammo ?? d.ammo) - 1);
     S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
@@ -544,7 +544,7 @@ TB.E = (function () {
     const b = S.byId.get(u.order.target);
     const eng = TB.UNITS[u.kind].engineer;
     const bad = !b || b.dead || b.t !== 'b' ||
-      (u.order.type === 'enter' && (!b.garrison || b.garrison.length >= TB.BUILDINGS[b.kind].garrison || (b.owner !== 2 && b.owner !== u.owner))) ||
+      (u.order.type === 'enter' && (!b.garrison || TB.UNITS[u.kind].big || TB.UNITS[u.kind].air || b.garrison.length >= TB.BUILDINGS[b.kind].garrison || (b.owner !== 2 && b.owner !== u.owner))) ||
       (u.order.type === 'capture' && (b.kind === 'house' || (b.owner === u.owner && b.hp >= TB.BUILDINGS[b.kind].hp)));
     if (bad) { u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; u.path = null; return; }
     if (E.distTo(u, b) < T * 0.7) {
