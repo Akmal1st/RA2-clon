@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; background: #000; color: #d6e2d0; font-fam
 }
 #logo { font-weight: 800; letter-spacing: 2px; color: #e3b52b; text-align: center; font-size: 15px; }
 #difftag { font-size: 10px; color: #8fa184; letter-spacing: 0; margin-left: 4px; }
-#minimap { width: 220px; height: 220px; border: 2px solid #3d4a36; background: #050805; image-rendering: pixelated; cursor: pointer; }
+#minimap { width: 220px; height: 110px; border: 2px solid #3d4a36; background: #050805; image-rendering: pixelated; cursor: pointer; }
 #res { display: flex; justify-content: space-between; align-items: center; }
 #credits { font-size: 20px; font-weight: 700; color: #ffd84a; font-family: monospace; }
 #gametime { color: #8fa184; font-family: monospace; }
@@ -179,7 +179,7 @@ body.touch .bbtn { -webkit-touch-callout: none; }
 @media (max-height: 820px) and (min-width: 761px) {
   #sidebar { padding: 6px; gap: 4px; }
   #logo { font-size: 13px; }
-  #minimap { width: 176px; height: 176px; align-self: center; }
+  #minimap { width: 220px; height: 110px; align-self: center; }
   #credits { font-size: 18px; }
   #powerbar { height: 24px; }
   .bbtn { height: 58px; }
@@ -188,7 +188,7 @@ body.touch .bbtn { -webkit-touch-callout: none; }
   #btn-menu { padding: 5px 4px; }
 }
 @media (max-height: 700px) and (min-width: 761px) {
-  #minimap { width: 150px; height: 150px; }
+  #minimap { width: 200px; height: 100px; }
 }
 /* Telefon (tik holat): yon panel pastga o'tadi */
 @media (max-width: 760px) and (orientation: portrait) {
@@ -199,7 +199,7 @@ body.touch .bbtn { -webkit-touch-callout: none; }
     grid-template-areas: "mini tabs" "mini grid" "res grid" "power grid" "super grid" "menu sel";
   }
   #logo { display: none; }
-  #minimap { grid-area: mini; width: 108px; height: 108px; }
+  #minimap { grid-area: mini; width: 108px; height: 54px; }
   #res { grid-area: res; flex-direction: column; align-items: flex-start; }
   #credits { font-size: 16px; }
   #powerrow { grid-area: power; }
@@ -221,7 +221,7 @@ body.touch .bbtn { -webkit-touch-callout: none; }
 @media (max-height: 520px) and (orientation: landscape) {
   #sidebar { width: 190px; padding: 5px; gap: 4px; overflow-y: auto; }
   #logo { display: none; }
-  #minimap { width: 120px; height: 120px; align-self: center; }
+  #minimap { width: 170px; height: 85px; align-self: center; }
   #credits { font-size: 16px; }
   .bbtn { height: 54px; }
   .bbtn canvas { height: 38px; }

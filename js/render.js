@@ -13,6 +13,8 @@ TB.R = (function () {
   const M = 64; // yer rasmining yuqori zaxirasi (qoyalar uchun)
   let OX = 0, OY = 0;
   let terrainPx = null;
+  // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
+  let TOX = 0, TOY = 0;
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
@@ -325,7 +327,11 @@ TB.R = (function () {
   function buildTerrain(S) {
     if (!treeSprites.length) makeSprites();
     const W = S.W, Hh = S.H;
-    const cw = (W + Hh) * T, ch = ((W + Hh) * T) / 2 + M;
+    const RB = S.rect || { x0: -Hh * T, x1: W * T, y0: 0, y1: ((W + Hh) * T) / 2 };
+    const isRect = S.shape === 'rect';
+    // Romb xaritada tepada qoyalar uchun zaxira; to'rtburchak xaritada qirralar tekis kesiladi
+    TOX = RB.x0; TOY = isRect ? RB.y0 : RB.y0 - M;
+    const cw = RB.x1 - RB.x0, ch = RB.y1 - TOY;
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d');
     const img = g.createImageData(cw, ch);
@@ -368,16 +374,19 @@ TB.R = (function () {
     const typeAt = (wx, wy, px, py, amp) => {
       const k = (py & 255) * N + (px & 255);
       const ox = (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
-      return tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
+      const t = tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
+      // chegara katagi (to'rtburchakdan tashqari) qirra yonida siljishsiz katakka almashtiriladi
+      return t === 5 ? tAt(Math.floor(wx / T), Math.floor(wy / T)) : t;
     };
     for (let py = 0; py < ch; py++) {
-      const sy = py - M;
+      const sy = py + TOY;
       for (let px = 0; px < cw; px++) {
-        const sx = px - HT;
+        const sx = px + TOX;
         const wx = sy + sx / 2, wy = sy - sx / 2;
         if (wx < 0 || wy < 0 || wx >= W * T || wy >= Hh * T) continue;
         const k = (py & 255) * N + (px & 255);
         let t = typeAt(wx, wy, px, py, 18);
+        if (t === 5) continue;
         const isW = t === 2;
         let col;
         const bay = BAY[(py & 3) * 4 + (px & 3)] / 16 - 0.5;
@@ -428,7 +437,7 @@ TB.R = (function () {
     for (const [x, y] of order) {
       for (let k = 0; k < 2; k++) {
         const wx = (x + 0.3 + H(x, y, 30 + k) * 0.5) * T, wy = (y + 0.3 + H(x, y, 40 + k) * 0.5) * T;
-        const sx = Math.round(wx - wy + HT), sy = Math.round((wx + wy) / 2 + M);
+        const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY);
         const v = Math.floor(H(x, y, 50 + k) * 6);
         const sc = Math.round((0.9 + H(x, y, 60 + k) * 0.5) * 4) / 4;
         const sp = TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
@@ -450,7 +459,7 @@ TB.R = (function () {
     // Mini-xarita
     const m = document.createElement('canvas'); m.width = W; m.height = Hh;
     const mg = m.getContext('2d');
-    const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220'];
+    const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805'];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MC[S.terrain[y * W + x]]; mg.fillRect(x, y, 1, 1); }
     miniBase = m;
 
@@ -1012,17 +1021,16 @@ TB.R = (function () {
     g.setTransform(zoom, 0, 0, zoom, 0, 0);
     const VW = vw / zoom, VH = vh / zoom;
     OX = -cam.x; OY = -cam.y;
-    const HT = S.H * T;
     // Yer
-    const sx0 = Math.max(0, cam.x + HT), sy0 = Math.max(0, cam.y + M);
-    const sx1 = Math.min(terrain.width, cam.x + HT + VW), sy1 = Math.min(terrain.height, cam.y + M + VH);
+    const sx0 = Math.max(0, cam.x - TOX), sy0 = Math.max(0, cam.y - TOY);
+    const sx1 = Math.min(terrain.width, cam.x - TOX + VW), sy1 = Math.min(terrain.height, cam.y - TOY + VH);
     if (PXM && terrainPx) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-      g.drawImage(terrainPx, Math.round((-HT - cam.x) * Z), Math.round((-M - cam.y) * Z));
+      g.drawImage(terrainPx, Math.round((TOX - cam.x) * Z), Math.round((TOY - cam.y) * Z));
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else if (sx1 > sx0 && sy1 > sy0) {
       g.imageSmoothingEnabled = zoom < 1;
-      g.drawImage(terrain, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0 - HT - cam.x, sy0 - M - cam.y, sx1 - sx0, sy1 - sy0);
+      g.drawImage(terrain, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0 + TOX - cam.x, sy0 + TOY - cam.y, sx1 - sx0, sy1 - sy0);
     }
     // Ko'rinadigan dunyo hududi (kesish uchun)
     const corners = [[0, 0], [VW, 0], [0, VH], [VW, VH]].map(([x, y]) => TB.Iso.toWorld(x + cam.x, y + cam.y));
@@ -1477,7 +1485,7 @@ TB.R = (function () {
     const FW = S.W + 4;
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
-      fd[((y + 2) * FW + x + 2) * 4 + 3] = !S.explored[i] ? 255 : !S.visible[i] ? 120 : 0;
+      fd[((y + 2) * FW + x + 2) * 4 + 3] = S.terrain[i] === 5 ? 0 : !S.explored[i] ? 255 : !S.visible[i] ? 120 : 0;
     }
     fogCtx.putImageData(fogImg, 0, 0);
     g.save();
@@ -1608,39 +1616,54 @@ TB.R = (function () {
     g.fillRect(x, y, w * f, 3);
   }
 
+  // Mini-xarita xaritaning ekrandagi to'rtburchagini (S.rect) ko'rsatadi: RA2'dagidek ekranga parallel
+  function miniRect(S) { return S.rect || { x0: -S.H * T, x1: S.W * T, y0: 0, y1: ((S.W + S.H) * T) / 2 }; }
+  // Mini-xaritadagi nisbiy nuqta (0..1) -> dunyo koordinatasi
+  function miniToWorld(S, fx, fy) {
+    const R = miniRect(S);
+    return TB.Iso.toWorld(R.x0 + fx * (R.x1 - R.x0), R.y0 + fy * (R.y1 - R.y0));
+  }
   function drawMinimap(g, S, cam, VW, VH, hasRadar) {
     const W = g.canvas.width, Hh = g.canvas.height;
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#050805'; g.fillRect(0, 0, W, Hh);
     if (!hasRadar) {
-      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 12, '#4a6e4a', 2, true);
-      TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 4, '#33483a', 1, true);
+      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 8, '#4a6e4a', 2, true);
+      TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 8, '#33483a', 1, true);
       return;
     }
-    const s = W / S.W;
+    const R = miniRect(S), kx = W / (R.x1 - R.x0), ky = Hh / (R.y1 - R.y0);
+    // katak (x, y) -> mini-xarita: izometrik proyeksiya, keyin to'rtburchakka masshtab
+    g.setTransform(kx * T, ky * T / 2, -kx * T, ky * T / 2, -R.x0 * kx, -R.y0 * ky);
     g.imageSmoothingEnabled = false;
-    g.drawImage(miniBase, 0, 0, W, Hh);
+    g.drawImage(miniBase, 0, 0);
+    g.fillStyle = '#d4b030';
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
-      if (S.ore[i] > 0 && S.explored[i]) { g.fillStyle = '#d4b030'; g.fillRect(x * s, y * s, s, s); }
+      if (S.ore[i] > 0 && S.explored[i]) g.fillRect(x, y, 1, 1);
     }
     for (const e of S.entities) {
-      if (e.dead || !TB.E.visibleToPlayer(S, e)) continue;
+      if (e.dead || e.t !== 'b' || !TB.E.visibleToPlayer(S, e)) continue;
       g.fillStyle = TB.TEAMS[e.owner].mini;
-      if (e.t === 'b') g.fillRect(e.tx * s, e.ty * s, e.w * s, e.h * s);
-      else g.fillRect((e.x / T) * s - 1, (e.y / T) * s - 1, 2.5, 2.5);
+      g.fillRect(e.tx, e.ty, e.w, e.h);
     }
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
-      if (!S.explored[i]) { g.fillStyle = '#000'; g.fillRect(x * s, y * s, s + 0.5, s + 0.5); }
-      else if (!S.visible[i]) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x * s, y * s, s + 0.5, s + 0.5); }
+      if (S.terrain[i] === 5) continue;
+      if (!S.explored[i]) { g.fillStyle = '#000'; g.fillRect(x - 0.05, y - 0.05, 1.1, 1.1); }
+      else if (!S.visible[i]) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, y, 1, 1); }
     }
-    // Kamera ko'rinishi (izometrik romb)
-    const pts = [[0, 0], [VW, 0], [VW, VH], [0, VH]].map(([x, y]) => TB.Iso.toWorld(cam.x + x, cam.y + y));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const toM = (wx, wy) => { const [sx, sy] = TB.Iso.toScreen(wx, wy); return [(sx - R.x0) * kx, (sy - R.y0) * ky]; };
+    for (const e of S.entities) {
+      if (e.dead || e.t === 'b' || !TB.E.visibleToPlayer(S, e)) continue;
+      const [mx, my] = toM(e.x, e.y);
+      g.fillStyle = TB.TEAMS[e.owner].mini; g.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+    }
+    // Kamera ko'rinishi: ekran to'rtburchagi
     g.strokeStyle = '#fff'; g.lineWidth = 1;
-    g.beginPath();
-    pts.forEach(([x, y], i) => (i ? g.lineTo((x / T) * s, (y / T) * s) : g.moveTo((x / T) * s, (y / T) * s)));
-    g.closePath(); g.stroke();
+    g.strokeRect(Math.round((cam.x - R.x0) * kx) + 0.5, Math.round((cam.y - R.y0) * ky) + 0.5, Math.round(VW * kx), Math.round(VH * ky));
   }
 
-  return { buildTerrain, draw, drawMinimap, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC };
+  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC };
 })();

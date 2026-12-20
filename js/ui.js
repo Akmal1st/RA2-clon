@@ -43,8 +43,10 @@ TB.UI = (function () {
     return sx >= cam.x - m && sy >= cam.y - m && sx <= cam.x + VW() + m && sy <= cam.y + VH() + m;
   }
   function clampCam() {
-    const minX = -S.H * T, maxX = S.W * T - VW();
-    const minY = -80, maxY = ((S.W + S.H) * T) / 2 - VH();
+    // Kamera xaritaning ekrandagi to'rtburchagidan chiqmaydi (romb xaritada tepada biroz zaxira)
+    const R = TB.R.miniRect(S), top = S.shape === 'rect' ? 0 : 80;
+    const minX = R.x0, maxX = R.x1 - VW();
+    const minY = R.y0 - top, maxY = R.y1 - VH();
     cam.x = maxX < minX ? (minX + maxX) / 2 : TB.U.clamp(cam.x, minX, maxX);
     cam.y = maxY < minY ? (minY + maxY) / 2 : TB.U.clamp(cam.y, minY, maxY);
   }
@@ -274,13 +276,13 @@ TB.UI = (function () {
       e.preventDefault();
       if (!S || !hasRadar()) return;
       const r = mini.getBoundingClientRect(), tc = e.touches[0];
-      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+      centerOn(...TB.R.miniToWorld(S, (tc.clientX - r.left) / r.width, (tc.clientY - r.top) / r.height));
     }, { passive: false });
     mini.addEventListener('touchmove', (e) => {
       e.preventDefault();
       if (!S || !hasRadar()) return;
       const r = mini.getBoundingClientRect(), tc = e.touches[0];
-      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+      centerOn(...TB.R.miniToWorld(S, (tc.clientX - r.left) / r.width, (tc.clientY - r.top) / r.height));
     }, { passive: false });
 
     bar.querySelectorAll('button').forEach((b) => {
@@ -435,7 +437,7 @@ TB.UI = (function () {
     let miniDrag = false;
     const miniPos = (e) => {
       const r = mini.getBoundingClientRect();
-      return [((e.clientX - r.left) / r.width) * S.W * T, ((e.clientY - r.top) / r.height) * S.H * T];
+      return TB.R.miniToWorld(S, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     };
     mini.addEventListener('contextmenu', (e) => e.preventDefault());
     mini.addEventListener('mousedown', (e) => {
