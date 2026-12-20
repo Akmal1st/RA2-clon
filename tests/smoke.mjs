@@ -55,12 +55,22 @@ const res = await page.evaluate(() => {
     tk.hp = 50; st(30 * 6);
     repaired = tk.hp > 80;
   }
-  return { placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
+  // Xarita shakli: yangi o'yin izometrik to'rtburchak, kamera undan chiqmaydi; eski (v1) saqlash romb xaritada ochiladi
+  const R = S.rect, cam = TB.UI.cam;
+  const old = JSON.parse(json); old.v = 1; delete old.shape;
+  const S3 = TB.Game.deserialize(old);
+  const shape = { shape: S.shape, rectW: R.x1 - R.x0, rectH: R.y1 - R.y0, edgeOk: S.terrain[0] === TB.T.EDGE && S.terrain[S.starts[0].y * S.W + S.starts[0].x] !== TB.T.EDGE, oldShape: S3.shape, oldW: S3.W, size: S.size, reloadShape: S2.shape };
+  return { shape, placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
 });
 console.log(res);
 if (res.placed.includes(false)) fail('bino joylashmadi');
 if (res.units < 4) fail('birliklar ishlab chiqarilmadi');
 if (res.loadedEntities < 5) fail('saqlash/yuklash');
+{ const m = res.shape;
+  if (m.shape !== 'rect' || m.reloadShape !== 'rect') fail("xarita to'rtburchak emas: " + JSON.stringify(m));
+  if (Math.abs(m.rectW / m.rectH - 2) > 0.05) fail("to'rtburchak nisbati 2:1 emas: " + JSON.stringify(m));
+  if (!m.edgeOk) fail("chegara kataklari noto'g'ri");
+  if (m.oldShape !== 'diamond' || m.oldW !== m.size) fail("eski saqlash romb xaritada ochilmadi: " + JSON.stringify(m)); }
 if (!res.repaired) fail("dala ta'miri ishlamadi");
 
 await page.keyboard.press('h');

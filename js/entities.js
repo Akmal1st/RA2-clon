@@ -89,6 +89,11 @@ TB.E = (function () {
     const gx = U.clamp(Math.floor(px / T), 0, S.W - 1), gy = U.clamp(Math.floor(py / T), 0, S.H - 1);
     const mode = E.moveMode(u.kind);
     if (mode === 'air') {
+      // to'rtburchak xaritadan tashqariga uchmaydi: eng yaqin ichki katakka
+      if (S.terrain[gy * S.W + gx] === TB.T.EDGE) {
+        const n = TB.Path.nearestFree(S, gx, gy, gx, gy, 40, 'air');
+        if (n) { px = n[0] * T + T / 2; py = n[1] * T + T / 2; }
+      }
       u.path = [{ x: U.clamp(px, 4, S.W * T - 4), y: U.clamp(py, 4, S.H * T - 4) }]; u.pi = 0;
       return true;
     }

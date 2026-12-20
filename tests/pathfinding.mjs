@@ -16,8 +16,10 @@ const r = await p.evaluate(() => {
   const T = TB.TILE;
   // 1. tezlik: 200 ta tasodifiy yo'l
   const R = TB.U.rng(5); let t0 = performance.now(), ok = 0, len = 0, pts = 0;
+  // xarita ichidagi (to'rtburchakdan tashqari EDGE emas) tasodifiy nuqtalar
+  const inMap = () => { for (;;) { const x = Math.floor(R() * S.W), y = Math.floor(R() * S.H); if (S.terrain[y * S.W + x] !== TB.T.EDGE) return [x, y]; } };
   for (let k = 0; k < 200; k++) {
-    const sx = Math.floor(R() * S.W), sy = Math.floor(R() * S.H), gx = Math.floor(R() * S.W), gy = Math.floor(R() * S.H);
+    const [sx, sy] = inMap(), [gx, gy] = inMap();
     if (!TB.Path.passable(S, sy * S.W + sx, 'land')) continue;
     const path = TB.Path.find(S, sx, sy, gx, gy, S.W * S.H, 'land');
     if (path) { ok++; len += path.length; }
@@ -31,8 +33,9 @@ const r = await p.evaluate(() => {
   out.unreach50ms = Math.round(performance.now() - t0);
   // 3. tekislash: tank uchun nuqtalar soni
   const u = TB.E.createUnit(S, 0, 'ltank', hq.x + 120, hq.y + 120);
-  TB.E.orderMove(S, u, (S.W - 10) * T, 10 * T);
-  out.tilePath = TB.Path.find(S, Math.floor(u.x / T), Math.floor(u.y / T), S.W - 10, 10, S.W * S.H, 'land').length;
+  const far = S.starts[1];
+  TB.E.orderMove(S, u, far.x * T, far.y * T);
+  out.tilePath = TB.Path.find(S, Math.floor(u.x / T), Math.floor(u.y / T), far.x, far.y, S.W * S.H, 'land').length;
   out.smoothPts = u.path.length;
   // 4. olomon: 24 ta tank bitta nuqtaga, 60 soniya
   const tanks = [];

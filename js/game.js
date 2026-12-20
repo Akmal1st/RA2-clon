@@ -28,10 +28,10 @@ TB.Game = (function () {
     };
   }
 
-  function baseState(seed, size, difficulty, faction = 0) {
-    const m = TB.Map.generate(seed, size);
+  function baseState(seed, size, difficulty, faction = 0, shape = 'rect') {
+    const m = TB.Map.generate(seed, size, shape);
     return {
-      seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts,
+      seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
       time: 0, players: [mkPlayer(0, difficulty, faction), mkPlayer(1, difficulty, 1 - faction), mkPlayer(2, difficulty, 2)],
@@ -94,7 +94,7 @@ TB.Game = (function () {
     let explored = '';
     for (let i = 0; i < S.explored.length; i++) explored += S.explored[i] ? '1' : '0';
     return {
-      v: 1, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
+      v: 2, shape: S.shape, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
@@ -103,7 +103,8 @@ TB.Game = (function () {
   function deserialize(d) {
     const faction = (d.players[0] && d.players[0].faction) || 0;
     TB.setFactions(faction);
-    const S = baseState(d.seed, d.size, d.difficulty, faction);
+    // v1 saqlashlar romb xaritada o'ynalgan: o'sha shakl qayta yaratiladi
+    const S = baseState(d.seed, d.size, d.difficulty, faction, d.shape || 'diamond');
     S.time = d.time; S.nextId = d.nextId; S.lastAlert = d.lastAlert || -99;
     S.ore = Uint16Array.from(d.ore);
     for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;

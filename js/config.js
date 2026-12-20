@@ -7,8 +7,9 @@ TB.TILE = 32;
 TB.TICK = 1 / 30;
 
 // Yer turlari
-TB.T = { GRASS: 0, SAND: 1, WATER: 2, ROCK: 3, TREE: 4 };
-TB.PASSABLE = [true, true, false, false, false];
+TB.T = { GRASS: 0, SAND: 1, WATER: 2, ROCK: 3, TREE: 4, EDGE: 5 };
+// EDGE: izometrik to'rtburchak xaritadan tashqaridagi kataklar
+TB.PASSABLE = [true, true, false, false, false, false];
 TB.BUILDABLE = [true, true, false, false, false];
 
 // Fraksiyalar (o'yinchi ulardan birini tanlaydi). TB.TEAMS — egasi bo'yicha ranglar (0: o'yinchi, 1: AI, 2: neytral)

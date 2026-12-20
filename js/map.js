@@ -28,9 +28,16 @@ TB.Map = (function () {
     return out;
   }
 
-  function generate(seed, size) {
+  // shape: 'rect' (standart) — o'ynaladigan maydon ekranga parallel izometrik to'rtburchak, qolgani EDGE;
+  // 'diamond' — eski romb shakli (eski saqlashlarni ochish uchun)
+  function generate(seed, size, shape = 'rect') {
     const R = TB.U.rng(seed);
-    const W = size, H = size;
+    const rect = shape === 'rect';
+    // To'rtburchak maydoni (taxminan 2a²) eski romb maydoniga (size²) teng bo'lishi uchun
+    const a = rect ? Math.round(size / Math.SQRT2) : 0;
+    const W = rect ? 2 * a + 1 : size, H = W;
+    // To'rtburchak ichidagi nuqta: fu — chapdan o'ngga (-1..1), fv — yuqoridan pastga (-1..1)
+    const P = (fu, fv) => { const u = fu * a, v = (W - 1) + fv * a; return [(v + u) / 2, (v - u) / 2]; };
     const terrain = new Uint8Array(W * H);
     const ore = new Uint16Array(W * H);
     const hN = fbm(R, W, H, 14), rN = fbm(R, W, H, 10), tN = fbm(R, W, H, 7), sN = fbm(R, W, H, 9);
@@ -44,7 +51,12 @@ TB.Map = (function () {
       terrain[i] = t;
     }
 
-    const starts = [{ x: 9, y: H - 10 }, { x: W - 10, y: 9 }];
+    let starts = [{ x: 9, y: H - 10 }, { x: W - 10, y: 9 }];
+    if (rect) {
+      // Bazalar to'rtburchakning chap va o'ng chetida, o'rtada
+      const [sx, sy] = P(-1 + 12 / a, 0);
+      starts = [{ x: Math.round(sx), y: Math.round(sy) }, { x: W - 1 - Math.round(sx), y: H - 1 - Math.round(sy) }];
+    }
     const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) terrain[y * W + x] = t; };
     const get = (x, y) => terrain[y * W + x];
 
@@ -76,8 +88,15 @@ TB.Map = (function () {
     }
     const c = { x: W / 2, y: H / 2 };
     carve(starts[0].x, starts[0].y, c.x, c.y, 1.6);
-    carve(starts[0].x, starts[0].y, W * 0.75, H * 0.75, 1.2);
-    carve(starts[0].x, starts[0].y, W * 0.25, H * 0.25, 1.2);
+    if (rect) {
+      // yuqori va pastki aylanma yo'llar
+      const t1 = P(0.15, 0.65), t2 = P(-0.15, -0.65);
+      carve(starts[0].x, starts[0].y, t1[0], t1[1], 1.2);
+      carve(starts[0].x, starts[0].y, t2[0], t2[1], 1.2);
+    } else {
+      carve(starts[0].x, starts[0].y, W * 0.75, H * 0.75, 1.2);
+      carve(starts[0].x, starts[0].y, W * 0.25, H * 0.25, 1.2);
+    }
 
     // Ruda konlari
     const wells = [];
@@ -109,9 +128,16 @@ TB.Map = (function () {
     }
     oreField(b.x + 8, b.y - 3, 3, false);
     oreField(b.x + 2, b.y - 11, 2.5, false);
-    oreField(W * 0.5 - 6, H * 0.5 + 5, 3.5, true);
-    oreField(W * 0.3, H * 0.35, 3, true);
-    if (size >= 64) oreField(W * 0.78, H * 0.78, 2.5, false);
+    if (rect) {
+      const c1 = P(-0.12, 0.12), c2 = P(0.05, -0.62), c3 = P(-0.45, 0.6);
+      oreField(c1[0], c1[1], 3.5, true);
+      oreField(c2[0], c2[1], 3, true);
+      if (size >= 64) oreField(c3[0], c3[1], 2.5, false);
+    } else {
+      oreField(W * 0.5 - 6, H * 0.5 + 5, 3.5, true);
+      oreField(W * 0.3, H * 0.35, 3, true);
+      if (size >= 64) oreField(W * 0.78, H * 0.78, 2.5, false);
+    }
 
     // 180° simmetriya: xaritaning yarmini ikkinchisiga ko'chirish
     for (let i = 0; i < W * H; i++) {
@@ -120,9 +146,17 @@ TB.Map = (function () {
     }
     const allWells = [];
     for (const w of wells) { allWells.push(w); allWells.push(W * H - 1 - w); }
+    // To'rtburchakdan tashqari kataklar: chegara (yurib, uchib bo'lmaydi, chizilmaydi)
+    if (rect) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (Math.abs(x - y) > a || Math.abs(x + y - (W - 1)) > a) terrain[y * W + x] = TB.T.EDGE;
+    }
     for (let i = 0; i < W * H; i++) if (!TB.PASSABLE[terrain[i]]) ore[i] = 0;
+    const T = TB.TILE;
+    // Ekrandagi o'ynaladigan to'rtburchak (Iso.toScreen koordinatalarida)
+    const box = rect ? { x0: -a * T, x1: a * T, y0: ((W - a) * T) / 2, y1: ((W + a) * T) / 2 }
+      : { x0: -H * T, x1: W * T, y0: 0, y1: ((W + H) * T) / 2 };
 
-    return { W, H, terrain, ore, wells: allWells, starts };
+    return { W, H, terrain, ore, wells: allWells.filter((w) => terrain[w] !== TB.T.EDGE), starts, shape, rect: box };
   }
 
   return { generate };
