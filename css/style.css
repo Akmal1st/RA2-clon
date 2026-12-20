@@ -235,3 +235,65 @@ body.touch .bbtn { -webkit-touch-callout: none; }
 #tabs { gap: 2px; }
 #tabs button { font-size: 9px; letter-spacing: -0.3px; padding: 5px 0; border-width: 1px; }
 @media (max-width: 760px) and (orientation: portrait) { #tabs button { font-size: 10px; letter-spacing: -0.3px; padding: 8px 0; } }
+
+/* ===================== Menyular (RA2 uslubidagi po'lat interfeys) ===================== */
+#overlay {
+  background: linear-gradient(rgba(4, 6, 4, 0.55), rgba(4, 6, 4, 0.72)), radial-gradient(ellipse at 40% 45%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.85) 100%), var(--menu-bg, none) center / cover no-repeat, #050705;
+  image-rendering: pixelated; animation: menupan 60s ease-in-out infinite alternate;
+}
+#overlay::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px); }
+#overlay.ingame { background: rgba(3, 5, 3, 0.72); animation: none; }
+@keyframes menupan { from { background-position: 0 0, 0 0, 30% 40%, 0 0; } to { background-position: 0 0, 0 0, 70% 60%, 0 0; } }
+.panel {
+  position: relative; z-index: 1; padding: 0 26px 22px; max-width: min(820px, 96vw);
+  background: #22251f url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAEqklEQVR4nM1YTa9UNww1cy292ReooL8D9CT4/1skxA+oqgItFSDe6o6UK7Hw5OTk2Bm9DVKzGN3Jh+PYx8dOnty/fW3/p+Zm9uXf/8ysteN8vjOz1pq74zeG3Df8RWvtMLPz+S4m89rHa8DCv339fmLRrbWuwfh1d/fthsR9v/Dk1lprRwi8Hto9elo74ju076MblpvZCb2yKyRiKj7cHRKxyt33/dLVmkSFxtjYfcsmhMDJQvdvXr3844XslFeGIWE53knOLX+zTHePTQsLmdlff/79/t0HMXhXQg0mo5jA7rAOkfJsIQ2bTgpF+/Tx89Pnv2W5cvqsmfsWAZE1Lq3CH7Eplp94BqIGbu5gP1ZCWzs4AlaNJXBIwrQDoGa275cIPD5i/A2odgQ4h9LKAKwBFqJTYiovB4Z4D6jfelAc1oMla2wJNzaHLW/PcCztdzJiNmIjAfWWF4d++35h/pxXebfKBEfApRsCZjuuCoU4uMYWjghB8AIimflT9paP1H/s++V8vgulQ+CIMqa4rE2AKQtNQX7LumBURE93zqDKKewXB7pucD7flbo+xr8iHNCeucMLhfgEIqgMbFAUbDNnMUlHtV15VBXiXXs63MpRjpceaxtSd+brWayebWJqlptEA8KOXC22mY9e+MJ6QPB3SjjbcBnL7ZnZxTCAXq+ZDnZQ6YJsEjCcEZiEkCeXuXsEIdi9kg5Bmzii1IzPJh4vwTe5jEOAg3yeMxzHO0lOyGpJD1whMAVTH31YswzvHYs59/G0jGWoKMcjgQOIgxiFUiXd5LIrnCUcGAjb9wuHCGNWilojIE6Kyq4xFdV+Ou4BncpCTEKhrCGFTcT7J+pyZHWE200WngomZPKcYoVso97qp9rEFiPsJbBv1NRV50D0mp2LWMvL61yGmiEl8KOX98PX+U7DtmE6KOsT6S8VOiIJS3E5a9yIuwfp2QSAQae4CfFhuG5RhXK8WAoNSxgKCoBagKfPl1cKhXGFgpGkuOOL4uQa0WBVBXTKHugRbaxCD1gx89NwGdcGuTjvwNr630HcNiNd0s4CPYMM/doo7KUxeubLA0sZxJ2VyLUle5+IoMGJaiEJZqFzKdRlGkN71TKMWF1uXFP7ytQBXpuwNW4UfKvkcr08YQYNK20UZU1Ml1PVvLhFrRLXIJ4jLNCtsrz7yhZ10S6gKdXKZkcCsdkXSGqCfUo4CUOrXavRkbDKl40bJRFFycRDrGhBjBLSuT73/tYh2gjfSI3LXEWhNz3VmbwPMdX2BZMNVgmyz5fsMQoVmV9CKvAuUcYl6VQQ3i7jZRWXoJzscgJAw0W+YOrV31zy4biSidt0e5zetcqDtf4AbPnWkaeWQ4yS20GQlhS+Y8CwhcaFUmybXc6j+ZvKKU1kq5SA7+L1o9y4TffUIiSxX2CRGZklz/1ahBi/MXp/oWURpcskJHkUoEFwrUwCh9y/efX892eYcOpSjtZfaJNt6roRd2qMSjYkgNekEHEnb9FP7t++/vTxn9JfJRFL8/4qytUSjvGY5Qzchx8P02ODKQA3Wla/D1Oe0qc+vHIsjnp9AJYAcjP79vX77XP8ivbwo+7/CQbrIcCxL+3IAAAAAElFTkSuQmCC") repeat; image-rendering: pixelated;
+  border: 3px solid; border-color: #6c7362 #121411 #121411 #6c7362; outline: 2px solid #000;
+  box-shadow: 0 0 0 1px #3a3f35 inset, 0 18px 60px rgba(0, 0, 0, 0.9);
+  font-family: 'Courier New', monospace;
+}
+.panel > h2:first-child, .panel > .brief-head:first-child { margin: 0 -26px 16px; padding: 12px 26px 10px; background: linear-gradient(#2c2f27, #171913); border-bottom: 2px solid #000; box-shadow: 0 1px 0 #4b5045; }
+.panel > h2:first-child::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; background: #f0c040; box-shadow: 0 0 6px #f0c040; vertical-align: 1px; }
+.panel > .menu.row:last-child { margin: 16px -26px -22px; padding: 12px 26px 14px; bottom: -22px; background: #1d201a; border-top: 2px solid #121411; box-shadow: 0 1px 0 #4b5045 inset; }
+.panel p, .panel li, .panel .muted, .form label, .tbl, .fdesc, .help p { font-family: 'Segoe UI', Tahoma, sans-serif; }
+.panel .muted { color: #8c9581; }
+.form input[type=number] { background: #0c0e0a; border: 2px solid; border-color: #070806 #464b40 #464b40 #070806; color: #ffd860; font-family: 'Courier New', monospace; font-weight: 700; font-size: 15px; }
+.faction, .stat, .mission, .chapter .mission { background: rgba(10, 12, 9, 0.85) !important; border: 2px solid !important; border-color: #070806 #464b40 #464b40 #070806 !important; }
+.faction:has(input:checked) { border-color: #f0c040 !important; box-shadow: 0 0 10px rgba(240, 192, 64, 0.35) inset; }
+.radios label { padding: 4px 10px; background: rgba(10, 12, 9, 0.7); border: 2px solid; border-color: #070806 #464b40 #464b40 #070806; }
+.radios label:has(input:checked) { color: #ffd860; border-color: #a07c1c; }
+.menu button { position: relative; padding: 11px 18px; font-size: 14px; letter-spacing: 1.5px; transition: background 0.12s, color 0.12s; }
+.menu button:hover { background: #4f5646; color: #ffe9a0; box-shadow: 0 0 10px rgba(240, 192, 64, 0.25) inset; }
+.menu button.primary, button.primary { background: linear-gradient(#8a6a14, #5e4609) !important; border-color: #f3cf5a #3a2a04 #3a2a04 #f3cf5a !important; color: #fff4cc !important; text-shadow: 1px 1px 0 #2a1d02; }
+.menu button.primary:hover { background: linear-gradient(#a8821c, #725611) !important; }
+button.danger { background: linear-gradient(#6a2620, #461612) !important; border-color: #b0564a #260a08 #260a08 #b0564a !important; }
+
+/* Bosh menyu: chapda nom va gerb, o'ngda po'lat buyruq ustuni */
+#overlay .panel.mainmenu { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; padding: 0; width: min(980px, 96vw); max-width: none; min-height: min(520px, 90vh); background: none; border: 0; outline: 0; box-shadow: none; }
+.mainmenu .mm-brand { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 30px 40px 30px 10px; }
+.mainmenu .title { font-family: 'Courier New', monospace; font-weight: 900; font-size: clamp(40px, 6vw, 76px); letter-spacing: 6px; text-align: left; line-height: 0.95; color: #f3c845; text-shadow: 3px 3px 0 #5a3f05, 6px 6px 0 rgba(0, 0, 0, 0.6), 0 0 40px rgba(243, 200, 69, 0.35); }
+.mainmenu .subtitle { text-align: left; color: #e8dcb0; letter-spacing: 8px; text-transform: uppercase; font-size: 14px; margin: 10px 0 18px; text-shadow: 1px 1px 0 #000; }
+.mm-tag { color: #c9d1bd; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 14px; max-width: 420px; text-shadow: 1px 1px 2px #000; padding-left: 10px; border-left: 3px solid #a0443a; }
+.mm-record { margin-top: 14px; color: #9fb48f; font-size: 13px; text-shadow: 1px 1px 0 #000; }
+.mm-record b { color: #ffd860; }
+.mm-emblem { width: 64px; height: 64px; margin-bottom: 14px; background: #a0443a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); display: grid; place-items: center; box-shadow: 0 0 0 3px #000; }
+.mm-emblem span { width: 44px; height: 44px; background: linear-gradient(135deg, #f3c845 0 46%, #1b1d17 46% 54%, #3b6fb8 54%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.mm-column { align-self: center; background: #22251f url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAEqklEQVR4nM1YTa9UNww1cy292ReooL8D9CT4/1skxA+oqgItFSDe6o6UK7Hw5OTk2Bm9DVKzGN3Jh+PYx8dOnty/fW3/p+Zm9uXf/8ysteN8vjOz1pq74zeG3Df8RWvtMLPz+S4m89rHa8DCv339fmLRrbWuwfh1d/fthsR9v/Dk1lprRwi8Hto9elo74ju076MblpvZCb2yKyRiKj7cHRKxyt33/dLVmkSFxtjYfcsmhMDJQvdvXr3844XslFeGIWE53knOLX+zTHePTQsLmdlff/79/t0HMXhXQg0mo5jA7rAOkfJsIQ2bTgpF+/Tx89Pnv2W5cvqsmfsWAZE1Lq3CH7Eplp94BqIGbu5gP1ZCWzs4AlaNJXBIwrQDoGa275cIPD5i/A2odgQ4h9LKAKwBFqJTYiovB4Z4D6jfelAc1oMla2wJNzaHLW/PcCztdzJiNmIjAfWWF4d++35h/pxXebfKBEfApRsCZjuuCoU4uMYWjghB8AIimflT9paP1H/s++V8vgulQ+CIMqa4rE2AKQtNQX7LumBURE93zqDKKewXB7pucD7flbo+xr8iHNCeucMLhfgEIqgMbFAUbDNnMUlHtV15VBXiXXs63MpRjpceaxtSd+brWayebWJqlptEA8KOXC22mY9e+MJ6QPB3SjjbcBnL7ZnZxTCAXq+ZDnZQ6YJsEjCcEZiEkCeXuXsEIdi9kg5Bmzii1IzPJh4vwTe5jEOAg3yeMxzHO0lOyGpJD1whMAVTH31YswzvHYs59/G0jGWoKMcjgQOIgxiFUiXd5LIrnCUcGAjb9wuHCGNWilojIE6Kyq4xFdV+Ou4BncpCTEKhrCGFTcT7J+pyZHWE200WngomZPKcYoVso97qp9rEFiPsJbBv1NRV50D0mp2LWMvL61yGmiEl8KOX98PX+U7DtmE6KOsT6S8VOiIJS3E5a9yIuwfp2QSAQae4CfFhuG5RhXK8WAoNSxgKCoBagKfPl1cKhXGFgpGkuOOL4uQa0WBVBXTKHugRbaxCD1gx89NwGdcGuTjvwNr630HcNiNd0s4CPYMM/doo7KUxeubLA0sZxJ2VyLUle5+IoMGJaiEJZqFzKdRlGkN71TKMWF1uXFP7ytQBXpuwNW4UfKvkcr08YQYNK20UZU1Ml1PVvLhFrRLXIJ4jLNCtsrz7yhZ10S6gKdXKZkcCsdkXSGqCfUo4CUOrXavRkbDKl40bJRFFycRDrGhBjBLSuT73/tYh2gjfSI3LXEWhNz3VmbwPMdX2BZMNVgmyz5fsMQoVmV9CKvAuUcYl6VQQ3i7jZRWXoJzscgJAw0W+YOrV31zy4biSidt0e5zetcqDtf4AbPnWkaeWQ4yS20GQlhS+Y8CwhcaFUmybXc6j+ZvKKU1kq5SA7+L1o9y4TffUIiSxX2CRGZklz/1ahBi/MXp/oWURpcskJHkUoEFwrUwCh9y/efX892eYcOpSjtZfaJNt6roRd2qMSjYkgNekEHEnb9FP7t++/vTxn9JfJRFL8/4qytUSjvGY5Qzchx8P02ODKQA3Wla/D1Oe0qc+vHIsjnp9AJYAcjP79vX77XP8ivbwo+7/CQbrIcCxL+3IAAAAAElFTkSuQmCC") repeat; image-rendering: pixelated; border: 3px solid; border-color: #6c7362 #121411 #121411 #6c7362; outline: 2px solid #000; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.9); padding: 0 16px 14px; }
+.mm-head { margin: 0 -16px 12px; padding: 10px 16px; background: linear-gradient(#2c2f27, #171913); border-bottom: 2px solid #000; color: #f0c040; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; font-size: 13px; text-align: center; }
+.mm-column .menu { margin-top: 0; gap: 7px; }
+.mm-column .menu button { text-align: left; padding-left: 34px; }
+.mm-column .menu button::before { content: ''; position: absolute; left: 12px; top: 50%; width: 8px; height: 8px; margin-top: -4px; background: #59614f; box-shadow: 0 0 0 1px #000; }
+.mm-column .menu button:hover::before, .mm-column .menu button.primary::before { background: #ffd860; box-shadow: 0 0 6px #ffd860; }
+.mm-column .foot { margin-top: 12px; color: #6f7866; }
+@media (max-width: 760px) {
+  #overlay .panel.mainmenu { grid-template-columns: 1fr; min-height: 0; }
+  .mainmenu .mm-brand { align-items: center; text-align: center; padding: 10px; }
+  .mainmenu .title, .mainmenu .subtitle { text-align: center; }
+  .mm-tag { border-left: 0; padding: 0; text-align: center; }
+  .mm-emblem { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #overlay .panel.mainmenu { grid-template-columns: 1fr 260px; min-height: 0; }
+  .mainmenu .title { font-size: 38px; }
+  .mm-emblem, .mm-tag { display: none; }
+  .mm-column .menu button { padding-top: 7px; padding-bottom: 7px; }
+}
