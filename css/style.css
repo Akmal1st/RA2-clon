@@ -330,3 +330,10 @@ button.danger { background: linear-gradient(#6a2620, #461612) !important; border
 #selinfo .chip { display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 0 0; }
 #selinfo .chip canvas { width: 32px; height: 24px; image-rendering: pixelated; }
 @media (max-width: 760px) and (orientation: portrait) { #tabs button { height: 34px; } #tabs button canvas { width: 46px; height: 34px; } }
+/* Umumiy belgilar (tablar va amal tugmalari) */
+canvas.picto { image-rendering: pixelated; pointer-events: none; }
+#tabs button canvas.picto { width: 24px; height: 24px; filter: none; }
+#tabs button:not(.active) canvas.picto { opacity: 0.6; filter: none; }
+#tabs button.active canvas.picto { filter: drop-shadow(0 0 2px #ffd860); }
+#selinfo .sbtns button.ico { display: flex; align-items: center; justify-content: center; padding: 3px 0; min-height: 30px; }
+#selinfo .sbtns button.ico canvas.picto { width: 24px; height: 24px; }
