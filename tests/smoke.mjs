@@ -12,18 +12,18 @@ const OUTDIR = resolve(ROOT, 'tests/output');
 mkdirSync(OUTDIR, { recursive: true });
 
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+page.setDefaultTimeout(120000); // CI serveri sekin bo'lishi mumkin
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 
 await page.goto(URL);
-await page.waitForFunction(() => window.TB && (TB.R3.ready || TB.R3.failed), null, { timeout: 60000 });
-console.log('3D renderer:', await page.evaluate(() => (TB.R3.ready ? 'tayyor' : 'WebGL yo\'q, 2D ishlatiladi')));
+await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
 
 await page.click('text=Tezkor jang');
 await page.fill('#ng-seed', '4242');
-await page.click('text=Boshlash');
+await page.click('text=Boshlash', { noWaitAfter: true });
 await page.mouse.move(600, 430);
 
 const res = await page.evaluate(() => {
@@ -46,18 +46,25 @@ const res = await page.evaluate(() => {
   const S2 = TB.Game.deserialize(JSON.parse(json));
   for (let i = 0; i < 300; i++) TB.Game.step(S2, TB.TICK);
   const mine = S.entities.filter((e) => e.owner === 0 && !e.dead);
-  return { placed, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
+  // Dala ta'miri: zavod yonida turgan shikastlangan tank tiklanadi
+  const fac = S.entities.find((e) => e.owner === 0 && e.kind === 'factory' && !e.dead);
+  let repaired = false;
+  if (fac) {
+    const tk = E.createUnit(S, 0, 'ltank', (fac.tx + fac.w / 2) * TB.TILE, (fac.ty + fac.h + 1) * TB.TILE);
+    tk.hp = 50; st(30 * 6);
+    repaired = tk.hp > 80;
+  }
+  return { placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
 });
 console.log(res);
 if (res.placed.includes(false)) fail('bino joylashmadi');
 if (res.units < 4) fail('birliklar ishlab chiqarilmadi');
 if (res.loadedEntities < 5) fail('saqlash/yuklash');
+if (!res.repaired) fail("dala ta'miri ishlamadi");
 
 await page.keyboard.press('h');
 await page.waitForTimeout(1000);
 await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
-for (let i = 0; i < 2; i++) { await page.keyboard.press('g'); await page.waitForTimeout(500); }
-await page.screenshot({ path: resolve(OUTDIR, 'smoke-pixel.png') });
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();

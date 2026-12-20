@@ -13,8 +13,8 @@ Bu fayl OpenCode (va boshqa AI kod agentlari) loyihada ishni davom ettirishi uch
 ## Qat'iy qoidalar
 
 1. **Originallik.** Red Alert 2 / Westwood / EA nomlari, fraksiyalari, birlik nomlari, grafikasi, ovozlari, musiqasi va xaritalaridan foydalanmang. RA2 fayllari va modlaridan ham foydalanmang. Mexanikalar (garnizon, muhandis, superqurol va h.k.) mumkin, lekin o'z nomlari va grafikasi bilan bo'lsin.
-2. **Faqat CC0 yoki ruxsat berilgan litsenziyali assetlar.** Hozir Kenney (CC0) va three.js (MIT) ishlatilgan. Yangi asset qo'shsangiz, litsenziyasini `lib/` ga va README'dagi "Grafika manbalari" bo'limiga yozing.
-3. **Internetsiz ishlash.** Assetlar JS fayllarga base64 ko'rinishida joylanadi (`js/assets3d.js`, `js/assetsfx.js`), chunki `file://` da `fetch` ishlamaydi. CDN ulamang.
+2. **Faqat CC0 yoki ruxsat berilgan litsenziyali assetlar.** Hozir faqat Kenney Smoke Particles (CC0) ishlatilgan, qolgan grafika kod bilan chiziladi. Yangi asset qo'shsangiz, litsenziyasini `lib/` ga va README'dagi "Grafika manbalari" bo'limiga yozing.
+3. **Internetsiz ishlash va tezlik.** Assetlar JS fayllarga base64 ko'rinishida joylanadi (`js/assetsfx.js`), chunki `file://` da `fetch` ishlamaydi. CDN ulamang. Foydalanuvchi eng yuqori FPS'ni talab qildi: 3D/WebGL uslublar olib tashlangan, ularni qaytarmang.
 4. **Eski saqlashlar buzilmasin.** `TB.Game.deserialize` yangi maydonlarni standart qiymat bilan to'ldirishi kerak.
 5. Simulyatsiya (`entities.js`, `game.js`, `ai.js`) renderdan mustaqil. Grafika kodi o'yin holatini o'zgartirmasin.
 
@@ -35,7 +35,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring. Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (uchala sinov: `tests/smoke.mjs`, `tests/campaign.mjs`, `tests/touch.mjs`; bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -53,38 +53,31 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis. `ai.mode`: `'off'` (faqat turgan joyida himoyalanadi), `'defend'` (quradi, hujum qilmaydi), boshqa qiymat yoki yo'q bo'lsa odatiy |
 | `js/campaign.js` | `TB.Campaign`: missiyalar (`MISSIONS`), joylashtirish (`setup`), vazifalarni tekshirish (`check`, har soniyada `game.js` dan), HUD matni, progress (`temirboron.campaign`) |
 | `js/assetsfx.js` | Kenney Smoke Particles atlasi (`TB.FX_ATLAS`), `tools/build-fx.py` yaratadi |
-| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish (`real`, `pixel` uslublari), 3D ustidagi qatlam (HP, tanlash, tuman, effektlar), mini-xarita |
-| `lib/three.min.js`, `lib/GLTFLoader.js` | three.js r147 (klassik global `THREE`) |
-| `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi |
-| `js/assetsq.js` | Quaternius CC0 GLB modellari (`TB.QMODELS`: tanklar, shahar binolari), `tools/build-quaternius.mjs` yaratadi. `render3d.js` dagi `QSPEC`/`QHOUSES` faqat `realistic` uslubda ishlatadi, qolganlari `TB.MIL` modellari |
-| `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
-| `js/render3d.js` | `TB.R3`: WebGL renderer, yer, suv, soyalar; `'kenney'` va `'sketch'` uslublari; eskiz post-effekti (`renderSketch`) |
+| `js/pixel.js` | `TB.PX`: piksel-art palitrasi (`PAL`), `quantize` (palitraga keltirish, qora kontur, bir xil shaffof soyalar), sprite keshi `cached`, qo'lda chizilgan askarlar `soldier`, piksel chiziq/ellips/belgilar |
+| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish, HP, tanlash, tuman, effektlar, mini-xarita. Binolar, texnika, daraxtlar va ruda bir marta vektor bilan `PSC` (0.5) masshtabida chizilib `TB.PX` keshiga olinadi (`buildingSprite`, `unitSprite`, `treeSprite`, `oreSprite`), har kadrda faqat ko'chiriladi |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
-| `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, yon panel, menyular, asosiy tsikl, avtomatik saqlash |
+| `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, sensorli boshqaruv (`setupTouch`, `tapAt`, `#touchbar`), yon panel, menyular, asosiy tsikl, avtomatik saqlash. Telefonda (`body.touch`) chekka bo'ylab kamera siljishi o'chiriladi |
 
 ### Muhim tafsilotlar
 
 - **Koordinatalar:** dunyo piksellarda, x sharqqa, y janubga, z yuqoriga. Bitta katak `TB.TILE = 32`. Izometrik proyeksiya: `TB.Iso.toScreen(x, y, z) = [x - y, (x + y) / 2 - z]`.
-- **3D proyeksiya** (`render3d.js`, `setCamera`) xuddi shu formulani affin matritsa sifatida ishlatadi. Shuning uchun 2D ustki qatlam (HP, tuman, tanlash) va sichqoncha bilan tanlash 3D bilan mos tushadi. Dunyo chap qo'lli bo'lgani uchun sahna `world.scale.y = -1` bilan ko'zgulangan. Buni o'zgartirmang, aks holda yuzalar ichidan ko'rinadi.
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
-- **Grafika uslubi** `settings.gfx`: `'realistic'` (standart, PBR), `'sketch'` (qo'lda chizilgan), `'3d'` (Kenney), `'real'`, `'pixel'`. `realistic` va `sketch` bir xil `TB.MIL` modellaridan foydalanadi; material rejimi `TB.MIL.setMode('pbr'|'toon')`.
-- **Kamera:** `render3d.js` da haqiqiy `OrthographicCamera` (30° balandlik, z o'qi sqrt(2/3) ga siqilgan ko'rinish matritsasi), shuning uchun PBR akslari to'g'ri. Proyeksiya baribir `TB.Iso` bilan aynan mos. `G` tugmasi almashtiradi. WebGL bo'lmasa avtomatik 2D ga o'tiladi.
+- **Grafika:** faqat piksel-art. `ui.js` dunyoni `TB.R.PSC` masshtabidagi kichik canvasga chizadi va butun songa (1x/2x/3x) qirrali kattalashtiradi, shuning uchun `zoom` faqat 0.5, 1, 1.5 (`ZOOMS`). Yangi rang kerak bo'lsa `TB.PX.PAL` ga qo'shing. Sprite kaliti animatsiya kadri, yo'nalish (16), qurilish darajasi va h.k. ni o'z ichiga oladi; yangi holat qo'shsangiz kalitga ham qo'shing. Grafika sozlamalari va `G` tugmasi yo'q.
 - **Yangi bino yoki birlik qo'shish:**
   1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham).
   2. 2D ko'rinish uchun `render.js` dagi `drawBuilding` / `UNIT_LAYERS` ga qo'shing.
-  3. Eskiz uslubi uchun `models-mil.js` dagi `building()` / `vehicle()` / `soldier()` ga model yozing (o'lchamlar pikselda, birlik +X ga qaraydi, minora `turret` guruhida). Kenney uslubi uchun `render3d.js` dagi `BSPEC` / `USPEC` ga qo'shing; model `tools/build-models.cjs` ro'yxatida bo'lishi kerak.
-  4. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
-- **Jamoa rangi:** Kenney Space modellaridagi `metalRed` materiali jamoa rangi bilan almashtiriladi.
-- **Yangi missiya qo'shish:** `campaign.js` dagi `MISSIONS` ga yozing. Bino koordinatalari start nuqtasiga nisbatan, musbat yo'nalish xarita markaziga (dushmanga) qarab; joy band bo'lsa eng yaqin bo'sh joy olinadi. Vazifa turlari: `build`, `destroyAll`, `destroyKind`, `destroyTag`, `survive`, `protect`, `capture`, `harvest`. `tag` bino ob'ektiga yoziladi va saqlashda saqlanadi. `lose`: `'base'` yoki `'units'`. Keyin `node tests/campaign.mjs` ni ishga tushiring: u har bir missiyada barcha bino va birliklar joylashganini tekshiradi.
+  3. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
+- **PWA:** `manifest.webmanifest`, `icons/`, `sw.js` (avval tarmoq, keyin kesh). Yangi JS fayl qo'shsangiz uni `sw.js` dagi `FILES` ro'yxatiga yozing va `VERSION` ni oshiring. Service worker faqat http(s) da ro'yxatdan o'tadi.
+- **Dala ta'miri** (`game.js`, `fieldRepair`): texnika zavodi yonida to'xtagan texnika har soniyada 4% tiklanadi. AI (`ai.js`) 30% dan past texnikani `u.retreat` bilan zavodga chekintiradi.
+- **Saqlash:** `storage.js` dagi `set()` xotira to'lganda tarixni qisqartiradi va eski slotlarni o'chirib qayta urinadi; nima o'chirilgani `TB.Storage.freed` da.
+- **Yangi missiya qo'shish:** `campaign.js` dagi `MISSIONS` ga yozing. Bino koordinatalari start nuqtasiga nisbatan, musbat yo'nalish xarita markaziga (dushmanga) qarab; joy band bo'lsa eng yaqin bo'sh joy olinadi. Vazifa turlari: `build`, `destroyAll`, `destroyKind`, `destroyTag`, `survive`, `protect`, `capture`, `harvest`, `train` (`kind`, `n`). `seq: true` bo'lsa vazifalar ketma-ket ochiladi va joriy vazifaning `hint` matni ko'rsatiladi (o'quv missiyasi). `tutorial: true` bob kampaniya menyusida alohida tugma bo'lib chiqadi. `tag` bino ob'ektiga yoziladi va saqlashda saqlanadi. `lose`: `'base'` yoki `'units'`. Keyin `node tests/campaign.mjs` ni ishga tushiring: u har bir missiyada barcha bino va birliklar joylashganini tekshiradi.
 - **Effektlar** `S.effects` ga `{type, x, y, z, t, dur, r}` ko'rinishida qo'shiladi (`exp`, `smoke`, `fire`, `dust`, `flash`, `scorch`, `tracer`, `beam`, `flame`, `shock`, `spark`). `render.js` dagi `drawFx` sprite bilan chizadi.
 
 ## Assetlarni qayta yig'ish
 
 ```sh
 npm run fetch-assets   # Kenney kutubxonasini .kenney/ ga yuklaydi (git sparse checkout)
-npm run build-models   # -> js/assets3d.js
 npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
-npm run build-quaternius  # -> js/assetsq.js (avval: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions)
 ```
 
 ## Git
@@ -94,7 +87,6 @@ npm run build-quaternius  # -> js/assetsq.js (avval: npm i --no-save @gltf-trans
 
 ## Keyingi g'oyalar
 
-- Eskiz modellariga ko'proq detal (quvurlar, narvonlar, yozuvlar), binolarning shikastlangan holati
+- Binolarning shikastlangan holati uchun 2D ko'rinishlar
 - Ko'proq kampaniya missiyalari, missiya ichidagi skript voqealar (qo'shimcha kuchlar, dialoglar), ko'p o'yinchi rejimi (WebRTC)
 - Xarita muharriri, ko'proq xarita turlari (qishki, cho'l)
-- Mobil qurilmalar uchun sensorli boshqaruv

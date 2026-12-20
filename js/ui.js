@@ -26,9 +26,11 @@ TB.UI = (function () {
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
   let zoom = 1;
-  const GFX_NEXT = { realistic: 'sketch', sketch: '3d', '3d': 'real', real: 'pixel', pixel: 'realistic' };
-  const GFX_NAME = { realistic: 'realistik 3D', sketch: "qo'lda chizilgan", '3d': 'Kenney 3D', real: 'chizilgan 2D', pixel: 'pikselli' };
-  const GFX_3D = { realistic: 'realistic', sketch: 'sketch', '3d': 'kenney' };
+  // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (0.5) masshtabida kichik canvasga
+  // tayyor sprite'lar bilan chiziladi va butun songa (1x, 2x, 3x) qirrali kattalashtiriladi.
+  // Shuning uchun zoom faqat 0.5, 1 va 1.5 qiymatlarini oladi: har bir piksel teng kattalikda.
+  const ZOOMS = [0.5, 1, 1.5];
+  const snapZoom = (z) => ZOOMS.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
     const [sx, sy] = TB.Iso.toScreen(x, y);
@@ -184,10 +186,174 @@ TB.UI = (function () {
     }
   }
 
+  // ---------- Sensorli ekran (telefon, planshet) ----------
+  // Bir barmoq: bosish = tanlash / yurish / hujum, surish = kamerani siljitish,
+  // uzoq bosib surish yoki "Ramka" = ramka bilan tanlash. Ikki barmoq: yaqinlashtirish va siljitish.
+  let touchUntil = 0;
+  const isTouch = () => performance.now() < touchUntil;
+  function setupTouch() {
+    const bar = $('#touchbar');
+    let t = null; // joriy imo-ishora
+    let lastTap = { t: 0, id: 0 };
+    let longT = 0;
+    const LONG_PRESS = 450;
+    const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    const markTouch = () => { touchUntil = performance.now() + 1500; if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } };
+    document.addEventListener('touchstart', markTouch, { passive: true, capture: true });
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      TB.Audio.init(); TB.Audio.startMusic();
+      ui.mouse.inside = false;
+      if (!S || paused) return;
+      clearTimeout(longT);
+      if (e.touches.length >= 2) {
+        const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
+        t = { mode: 'pinch', d0: Math.hypot(ax - bx, ay - by) || 1, z0: zoom, mx: (ax + bx) / 2, my: (ay + by) / 2 };
+        ui.drag = null;
+        return;
+      }
+      const [x, y] = pos(e.touches[0]);
+      t = { mode: ui.boxMode ? 'box' : 'tap', x0: x, y0: y, x, y, cx: cam.x, cy: cam.y, ts: e.timeStamp };
+      ui.mouse.x = x; ui.mouse.y = y;
+      if (t.mode === 'box') ui.drag = { x0: x, y0: y, x1: x, y1: y, active: true };
+      // Uzoq bosish = ramka. Taymer faqat belgi beradi; qaror birinchi surishda hodisa vaqti bo'yicha
+      // qabul qilinadi, chunki sekin qurilmada surish hodisalari kechikib kelishi mumkin.
+      else longT = setTimeout(() => { if (t && t.mode === 'tap') { t.long = true; ui.drag = { x0: t.x0, y0: t.y0, x1: t.x, y1: t.y, active: true }; if (navigator.vibrate) navigator.vibrate(20); } }, LONG_PRESS);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!S || !t) return;
+      if (t.mode === 'pinch' && e.touches.length >= 2) {
+        const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const [wx, wy] = toWorld(t.mx, t.my);
+        t.raw = TB.U.clamp((t.raw || zoom) * Math.hypot(ax - bx, ay - by) / t.d0, 0.45, 1.6);
+        zoom = snapZoom(t.raw);
+        const [sx, sy] = TB.Iso.toScreen(wx, wy);
+        cam.x = sx - mx / zoom; cam.y = sy - my / zoom;
+        t.mx = mx; t.my = my; t.z0 = zoom; t.d0 = Math.hypot(ax - bx, ay - by) || 1;
+        clampCam();
+        return;
+      }
+      const [x, y] = pos(e.touches[0]);
+      t.x = x; t.y = y; ui.mouse.x = x; ui.mouse.y = y;
+      if (t.mode === 'tap' && Math.hypot(x - t.x0, y - t.y0) > 12) {
+        clearTimeout(longT);
+        if (e.timeStamp - t.ts >= LONG_PRESS) { t.mode = 'box'; ui.drag = { x0: t.x0, y0: t.y0, x1: x, y1: y, active: true }; }
+        else { t.mode = 'pan'; t.long = false; ui.drag = null; }
+      }
+      if (t.mode === 'pan') { cam.x = t.cx - (x - t.x0) / zoom; cam.y = t.cy - (y - t.y0) / zoom; clampCam(); }
+      else if (t.mode === 'box' && ui.drag) { ui.drag.x1 = x; ui.drag.y1 = y; }
+    }, { passive: false });
+
+    const end = (e) => {
+      e.preventDefault();
+      clearTimeout(longT);
+      if (!S || !t) return;
+      if (e.touches.length) { if (t.mode === 'pinch') t = { mode: 'none' }; return; }
+      const g = t; t = null;
+      if (g.mode === 'box') { boxSelect(ui.drag || { x0: g.x0, y0: g.y0, x1: g.x, y1: g.y }, false); ui.drag = null; ui.boxMode = false; updateTouchBar(); return; }
+      if (g.mode === 'tap' && g.long) { ui.drag = null; return; }
+      if (g.mode !== 'tap' || paused) return;
+      tapAt(g.x0, g.y0, lastTap);
+    };
+    canvas.addEventListener('touchend', end, { passive: false });
+    canvas.addEventListener('touchcancel', (e) => { clearTimeout(longT); t = null; ui.drag = null; e.preventDefault(); }, { passive: false });
+
+    // Mini-xarita: bosib kamerani ko'chirish
+    mini.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (!S || !hasRadar()) return;
+      const r = mini.getBoundingClientRect(), tc = e.touches[0];
+      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+    }, { passive: false });
+    mini.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!S || !hasRadar()) return;
+      const r = mini.getBoundingClientRect(), tc = e.touches[0];
+      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+    }, { passive: false });
+
+    bar.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!S || paused) return;
+        TB.Audio.play('click');
+        const a = b.dataset.tact;
+        if (a === 'all') {
+          ui.selected.clear();
+          for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && TB.UNITS[u.kind].weapon && onScreen(u.x, u.y)) ui.selected.add(u.id);
+          if (!ui.selected.size) for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && TB.UNITS[u.kind].weapon) ui.selected.add(u.id);
+          refreshSelInfo();
+        } else if (a === 'box') ui.boxMode = !ui.boxMode;
+        else if (a === 'amove') { if (ownUnitsSelected().length) ui.attackMove = !ui.attackMove; else notify('Avval birliklarni tanlang', 'warn'); }
+        else if (a === 'clear') { ui.placing = null; ui.superTarget = 0; ui.attackMove = false; ui.boxMode = false; ui.selected.clear(); refreshSelInfo(); }
+        updateTouchBar();
+      });
+    });
+  }
+  function updateTouchBar() {
+    const bar = $('#touchbar');
+    bar.querySelector('[data-tact=box]').classList.toggle('on', !!ui.boxMode);
+    bar.querySelector('[data-tact=amove]').classList.toggle('on', !!ui.attackMove);
+  }
+  // Bitta bosish: joylashtirish, superqurol, tanlash yoki buyruq
+  function tapAt(x, y, lastTap) {
+    const [wx, wy] = toWorld(x, y);
+    if (ui.placing) { ui.mouse.x = x; ui.mouse.y = y; ui.mouseWorld = [wx, wy]; tryPlace(); return; }
+    if (ui.superTarget) {
+      const b = S.byId.get(ui.superTarget);
+      ui.superTarget = 0;
+      if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uchirildi!', 'alert');
+      return;
+    }
+    const h = pick(x, y);
+    if (ui.attackMove) { command(wx, wy, true, h); ui.attackMove = false; updateTouchBar(); return; }
+    const now = performance.now();
+    if (h && h.owner === 0) {
+      // Ikki marta bosish: ekrandagi shu turdagi barcha birliklar
+      if (h.t === 'u' && lastTap.id === h.id && now - lastTap.t < 350) {
+        for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && u.kind === h.kind && onScreen(u.x, u.y)) ui.selected.add(u.id);
+      } else if (h.t === 'b' && ownUnitsSelected().length) {
+        // O'z binosiga: garnizon, ta'mir yoki ruda topshirish buyrug'i
+        command(wx, wy, false, h);
+        lastTap.t = now; lastTap.id = h.id;
+        return;
+      } else {
+        ui.selected.clear(); ui.selected.add(h.id);
+      }
+      TB.Audio.play('select');
+      lastTap.t = now; lastTap.id = h.id;
+      refreshSelInfo();
+      return;
+    }
+    if (h && !ownUnitsSelected().length) { ui.selected.clear(); ui.selected.add(h.id); refreshSelInfo(); return; }
+    if (ownUnitsSelected().length || selectedEntities().some((e) => e.t === 'b' && e.owner === 0)) { command(wx, wy, false, h); return; }
+    ui.selected.clear(); refreshSelInfo();
+  }
+  // Ramka ichidagi o'z birliklarini tanlash (sichqoncha va sensor uchun umumiy)
+  function boxSelect(d, add) {
+    const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
+    const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
+    if (!add) ui.selected.clear();
+    const inBox = S.entities.filter((u) => {
+      if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
+      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
+      return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+    });
+    const combat = inBox.filter((u) => u.kind !== 'harvester');
+    for (const u of (combat.length ? combat : inBox)) ui.selected.add(u.id);
+    if (inBox.length) TB.Audio.play('select');
+    refreshSelInfo();
+  }
+
   // ---------- Sichqoncha ----------
   function setupInput() {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousemove', (e) => {
+      if (isTouch()) return;
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
       if (ui.drag) {
@@ -200,17 +366,19 @@ TB.UI = (function () {
       e.preventDefault();
       if (!S) return;
       const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
-      zoom = TB.U.clamp(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.45, 1.6);
+      zoom = ZOOMS[TB.U.clamp(ZOOMS.indexOf(zoom) + (e.deltaY < 0 ? 1 : -1), 0, ZOOMS.length - 1)];
       // Sichqoncha ostidagi nuqta joyida qolsin
       const [sx, sy] = TB.Iso.toScreen(wx, wy);
       cam.x = sx - ui.mouse.x / zoom; cam.y = sy - ui.mouse.y / zoom;
       clampCam();
     }, { passive: false });
     canvas.addEventListener('mouseenter', (e) => {
+      if (isTouch()) return;
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
     });
     canvas.addEventListener('mousedown', (e) => {
+      if (isTouch()) return;
       TB.Audio.init(); TB.Audio.startMusic();
       if (!S || paused) return;
       const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
@@ -235,18 +403,8 @@ TB.UI = (function () {
       if (e.button !== 0 || !ui.drag || !S) return;
       const d = ui.drag; ui.drag = null;
       if (d.active) {
-        const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
-        const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
-        if (!d.shift) ui.selected.clear();
-        let any = false;
-        const inBox = S.entities.filter((u) => {
-          if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
-          const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
-          return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
-        });
-        const combat = inBox.filter((u) => u.kind !== 'harvester');
-        for (const u of (combat.length ? combat : inBox)) { ui.selected.add(u.id); any = true; }
-        if (any) TB.Audio.play('select');
+        boxSelect(d, d.shift);
+        return;
       } else {
         const t = pick(d.x0, d.y0);
         if (!d.shift) ui.selected.clear();
@@ -282,6 +440,8 @@ TB.UI = (function () {
     });
     window.addEventListener('mousemove', (e) => { if (miniDrag && S) { const [x, y] = miniPos(e); centerOn(x, y); } });
     window.addEventListener('mouseup', () => { miniDrag = false; });
+
+    setupTouch();
 
     // Klaviatura
     window.addEventListener('keydown', (e) => {
@@ -327,11 +487,7 @@ TB.UI = (function () {
         const sel = selectedEntities();
         if (sel.length) centerOn(sel[0].x, sel[0].y);
       } else if (k === 'p') showPause();
-      else if (k === 'g') {
-        settings.gfx = GFX_NEXT[settings.gfx] || '3d';
-        TB.Storage.saveSettings(settings);
-        notify('Grafika: ' + GFX_NAME[settings.gfx]);
-      } else if (k === 'q') setTab('building');
+      else if (k === 'q') setTab('building');
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
       else if (e.key === 'Delete') sellSelected();
@@ -365,7 +521,11 @@ TB.UI = (function () {
         el.insertAdjacentHTML('beforeend',
           `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
-        el.addEventListener('contextmenu', (e) => e.preventDefault());
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          // Telefonda uzoq bosish = navbatdan bekor qilish (sichqonchada o'ng tugma buni bajaradi)
+          if (isTouch() && S && !paused) { if (ui.placing === kind) ui.placing = null; if (E.cancel(S, 0, kind)) { TB.Audio.play('click'); notify(def.name + ' bekor qilindi'); } }
+        });
         grid.appendChild(el);
         buttons[kind] = { el, prog: el.querySelector('.prog'), badge: el.querySelector('.badge'), state: el.querySelector('.state') };
       }
@@ -439,7 +599,7 @@ TB.UI = (function () {
     const box = $('#selinfo');
     if (!S) { box.innerHTML = ''; return; }
     const sel = selectedEntities();
-    if (!sel.length) { box.innerHTML = '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'; return; }
+    if (!sel.length) { box.innerHTML = (isTouch() || document.body.classList.contains('touch') ? '<div class="hint">Birlikni bosing yoki "Ramka"/"Hammasi" bilan tanlang. Keyin yerni bosing: yurish, dushmanni bosing: hujum</div>' : '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'); return; }
     if (sel.length === 1) {
       const e = sel[0], d = E.def(e);
       let html = `<div class="sname" style="color:${TB.TEAMS[e.owner].light}">${TB.U.esc(d.name)}</div>`;
@@ -558,7 +718,9 @@ TB.UI = (function () {
   function starsHtml(n) { return '<span class="stars">' + [1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('') + '</span>'; }
   function showCampaign() {
     const C = TB.Campaign, p = C.progress();
-    const cols = C.CHAPTERS.map((ch) => {
+    const tut = C.CHAPTERS.filter((ch) => ch.tutorial).map((ch) => C.chapterMissions(ch.id).map((m) =>
+      `<button class="mission tutorial" data-go="briefing" data-arg="${m.id}"><span class="mnum">?</span><span class="mname">${ch.name}: ${m.title}<small>Yangi boshlovchilar uchun: baza, iqtisod, qo'shin va hujum</small></span>${starsHtml(p.stars[m.id] || 0)}</button>`).join('')).join('');
+    const cols = C.CHAPTERS.filter((ch) => !ch.tutorial).map((ch) => {
       const f = TB.FACTIONS[ch.faction];
       const rows = C.chapterMissions(ch.id).map((m, i) => {
         const open = C.unlocked(m.id, p);
@@ -573,6 +735,7 @@ TB.UI = (function () {
       <div class="radios" id="camp-diff">
         ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="cdiff" value="${k}" ${k === campDiff ? 'checked' : ''}> ${d.name}</label>`).join('')}
       </div>
+      ${tut}
       <div class="chapters">${cols}</div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     document.querySelectorAll('input[name=cdiff]').forEach((r) => { r.onchange = () => { campDiff = r.value; }; });
@@ -585,7 +748,7 @@ TB.UI = (function () {
       <div class="brief-head" style="border-color:${f.color}"><div class="muted">${f.name} · ${m.place}</div><h2>${m.title}</h2></div>
       <div class="briefing">${m.briefing.map((t) => `<p>${t}</p>`).join('')}</div>
       <h3>Vazifalar</h3>
-      <ul class="objlist">${m.objectives.map((o) => `<li>${o.text}</li>`).join('')}</ul>
+      <ul class="objlist">${(m.seq ? m.objectives.slice(0, 1) : m.objectives).map((o) => `<li>${o.text}</li>`).join('')}${m.seq ? '<li class="muted">Keyingi vazifalar birin-ketin ochiladi</li>' : ''}</ul>
       <div class="muted">Qiyinlik: ${TB.DIFFICULTY[campDiff].name}</div>
       <div class="menu row"><button data-go="campaign">Orqaga</button><button data-go="startMission" data-arg="${m.id}" class="primary">Boshlash</button></div>`);
     ui.back = showCampaign;
@@ -596,7 +759,7 @@ TB.UI = (function () {
     el.style.display = 'block';
     const m = TB.Campaign.get(S.mission.id);
     el.innerHTML = `<div class="ot">${m.title}</div>` + TB.Campaign.hud(S).map((o) =>
-      `<div class="oi ${o.state}">${o.state === 'done' ? '✓' : o.state === 'fail' ? '✕' : '○'} ${o.text}</div>`).join('');
+      `<div class="oi ${o.state}">${o.state === 'done' ? '✓' : o.state === 'fail' ? '✕' : '○'} ${o.text}</div>` + (o.hint ? `<div class="ohint">${o.hint}</div>` : '')).join('');
   }
 
   function showLoad() {
@@ -609,6 +772,7 @@ TB.UI = (function () {
     }).join('');
     overlay(`<h2>Saqlangan o'yinlar</h2>
       <table class="tbl"><tr><th>Slot</th><th>Sana</th><th>Qiyinlik</th><th>O'yin vaqti</th><th></th></tr>${rows}</table>
+      <div class="muted">Brauzer xotirasida band: ${(TB.Storage.usage() / 1024).toFixed(0)} KB (odatda 5 MB gacha ruxsat). Xotira to'lsa, eng eski saqlashlar avtomatik o'chiriladi.</div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
   }
 
@@ -647,23 +811,12 @@ TB.UI = (function () {
     const o = overlay(`<h2>Sozlamalar</h2>
       <div class="form">
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
-        <label>Yorqinlik (3D)</label><input type="range" id="set-bright" min="0.4" max="1.6" step="0.05" value="${settings.bright || 1}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
-        <label>Grafika uslubi</label>
-        <div class="radios">
-          <label><input type="radio" name="gfx" value="realistic" ${settings.gfx === 'realistic' ? 'checked' : ''}> Realistik 3D</label>
-          <label><input type="radio" name="gfx" value="sketch" ${settings.gfx === 'sketch' ? 'checked' : ''}> Qo'lda chizilgan (eskiz)</label>
-          <label><input type="radio" name="gfx" value="3d" ${settings.gfx === '3d' ? 'checked' : ''}> 3D modellar (Kenney)</label>
-          <label><input type="radio" name="gfx" value="real" ${settings.gfx === 'real' ? 'checked' : ''}> Chizilgan 2D</label>
-          <label><input type="radio" name="gfx" value="pixel" ${settings.gfx === 'pixel' ? 'checked' : ''}> Pikselli (retro)</label>
-        </div>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
-    o.querySelector('#set-bright').oninput = (e) => { settings.bright = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
-    o.querySelectorAll('input[name=gfx]').forEach((r) => { r.onchange = () => { settings.gfx = r.value; TB.Storage.saveSettings(settings); }; });
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
   }
 
@@ -681,7 +834,6 @@ TB.UI = (function () {
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Yaqinlashtirish / uzoqlashtirish</td></tr>
-          <tr><td>G</td><td>Grafika: realistik 3D / qo'lda chizilgan / Kenney 3D / chizilgan 2D / pikselli</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
@@ -757,7 +909,7 @@ TB.UI = (function () {
       const m = TB.Campaign.get(id);
       startGame(TB.Game.newMission(m, campDiff));
       notify(`Missiya: ${m.title}`);
-      m.objectives.forEach((o) => notify('Vazifa: ' + o.text));
+      (m.seq ? m.objectives.slice(0, 1) : m.objectives).forEach((o) => notify('Vazifa: ' + o.text));
     },
     retryMission: (id) => ACTIONS.startMission(id),
     load: showLoad,
@@ -789,7 +941,8 @@ TB.UI = (function () {
     delSlot: (slot) => { if (confirm("Ushbu saqlashni o'chirasizmi?")) { TB.Storage.remove(slot); showLoad(); } },
     saveSlot: (slot) => {
       const ok = TB.Storage.save(slot, TB.Game.serialize(S, cam));
-      notify(ok ? `Slot ${slot} ga saqlandi` : 'Saqlab bo\'lmadi (xotira to\'lgan?)', ok ? '' : 'warn');
+      notify(ok ? `Slot ${slot} ga saqlandi` : "Saqlab bo'lmadi: brauzer xotirasi to'lgan", ok ? '' : 'warn');
+      if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
       showPause();
     },
     clearStats: () => { if (confirm("Barcha statistika va tarix o'chiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
@@ -816,7 +969,10 @@ TB.UI = (function () {
   }
 
   function autosave() {
-    if (S && !S.over) TB.Storage.save('auto', TB.Game.serialize(S, cam));
+    if (!S || S.over) return;
+    const ok = TB.Storage.save('auto', TB.Game.serialize(S, cam));
+    if (!ok && !autosave.warned) { autosave.warned = true; notify("Avtosaqlash ishlamadi: brauzer xotirasi to'lgan", 'warn'); }
+    if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
   }
 
   function endGame() {
@@ -863,7 +1019,7 @@ TB.UI = (function () {
         const sp = (900 * settings.scroll * dt) / zoom;
         if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
         if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
-        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag) {
+        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag && !isTouch() && !document.body.classList.contains('touch')) {
           const m = 14;
           if (ui.mouse.x < m) cam.x -= sp; else if (ui.mouse.x > canvas.width - m) cam.x += sp;
           if (ui.mouse.y < m) cam.y -= sp; else if (ui.mouse.y > canvas.height - m) cam.y += sp;
@@ -889,24 +1045,17 @@ TB.UI = (function () {
       const dcam = { x: cam.x, y: cam.y };
       if (shakeAmt > 0.3) { dcam.x += (Math.random() - 0.5) * shakeAmt; dcam.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.pow(0.05, dt); } else shakeAmt = 0;
       if (ui.superTarget) canvas.style.cursor = 'crosshair';
-      const use3d = !!GFX_3D[settings.gfx] && TB.R3.ready;
-      if (!use3d) TB.R3.hide();
-      if (use3d) {
-        TB.R3.render(S, dcam, zoom, realTime, ui, canvas.width, canvas.height, GFX_3D[settings.gfx], settings.bright || 1);
-        TB.R.draw(g, S, dcam, ui, realTime, zoom, 1, true);
-      } else if (settings.gfx === 'pixel') {
-        // Piksel-art: sahnani 3 marta kichik chizib, keyin "qirrali" kattalashtirish
-        const PX = 3;
-        const pw = Math.ceil(canvas.width / PX), ph = Math.ceil(canvas.height / PX);
-        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d', { willReadFrequently: true }); }
+      {
+        const U = Math.round(zoom / TB.R.PSC);
+        const pw = Math.ceil(canvas.width / U), ph = Math.ceil(canvas.height / U);
+        if (!pixCanvas) { pixCanvas = document.createElement('canvas'); pixCtx = pixCanvas.getContext('2d'); }
         if (pixCanvas.width !== pw || pixCanvas.height !== ph) { pixCanvas.width = pw; pixCanvas.height = ph; }
-        TB.R.draw(pixCtx, S, dcam, ui, realTime, zoom / PX, PX);
-        TB.R.pixelate(pixCtx);
+        TB.R.draw(pixCtx, S, dcam, ui, realTime, TB.R.PSC, U);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.imageSmoothingEnabled = false;
-        g.drawImage(pixCanvas, 0, 0, pw * PX, ph * PX);
+        g.drawImage(pixCanvas, 0, 0, pw * U, ph * U);
         TB.R.drawDragBox(g, ui);
-      } else TB.R.draw(g, S, dcam, ui, realTime, zoom);
+      }
       uiT -= dt;
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;
@@ -930,7 +1079,6 @@ TB.UI = (function () {
 
   function init() {
     canvas = $('#game'); g = canvas.getContext('2d');
-    TB.R3.init($('#viewport'));
     mini = $('#minimap'); mg = mini.getContext('2d');
     TB.Audio.setVolume(settings.volume);
     TB.Audio.setMusic(settings.music);
@@ -953,7 +1101,7 @@ TB.UI = (function () {
     requestAnimationFrame(frame);
   }
 
-  return { init, onScreen, notify, shake, get state() { return S; }, cam, ui, ACTIONS, startGame };
+  return { init, onScreen, notify, shake, get state() { return S; }, get zoom() { return zoom; }, get settings() { return settings; }, cam, ui, ACTIONS, startGame };
 })();
 
 window.addEventListener('load', () => TB.UI.init());

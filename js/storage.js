@@ -13,14 +13,38 @@ TB.Storage = (function () {
       return def;
     }
   }
+  // Xotira to'lganda joy bo'shatish: avval tarixni qisqartiramiz, keyin eng eski saqlashlarni
+  // (yozilayotgan kalitdan tashqari) o'chiramiz. Har qadamdan keyin qayta urinamiz.
+  let lastFreed = [];
+  function freeSpace(exceptKey) {
+    const steps = [];
+    const h = get(KEYS.history, []);
+    if (h.length > 10) steps.push(() => { localStorage.setItem(KEYS.history, JSON.stringify(h.slice(0, 10))); return "o'yinlar tarixi qisqartirildi"; });
+    const saves = SLOTS.map((s) => ({ s, key: KEYS.save + s, m: (get(KEYS.save + s, null) || {}).meta }))
+      .filter((x) => x.m && x.key !== exceptKey)
+      .sort((a, b) => (a.s === 'auto' ? -1 : b.s === 'auto' ? 1 : a.m.time - b.m.time));
+    for (const x of saves) steps.push(() => { localStorage.removeItem(x.key); return (x.s === 'auto' ? 'avtosaqlash' : 'slot ' + x.s) + " o'chirildi"; });
+    return steps;
+  }
   function set(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-      return true;
-    } catch (e) {
-      console.warn('Saqlab bo\'lmadi', e);
-      return false;
+    const str = JSON.stringify(val);
+    lastFreed = [];
+    try { localStorage.setItem(key, str); return true; } catch (e) { /* pastda joy bo'shatamiz */ }
+    for (const step of freeSpace(key)) {
+      try { lastFreed.push(step()); } catch (e) { /* e'tiborsiz */ }
+      try { localStorage.setItem(key, str); return true; } catch (e) { /* yana urinamiz */ }
     }
+    console.warn("Saqlab bo'lmadi: brauzer xotirasi to'lgan");
+    return false;
+  }
+  // Brauzer xotirasidan qancha joy band (taxminiy, baytlarda)
+  function usage() {
+    let n = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(P)) n += (k.length + (localStorage.getItem(k) || '').length) * 2;
+    }
+    return n;
   }
 
   function emptyProfile() {
@@ -34,13 +58,15 @@ TB.Storage = (function () {
   }
 
   return {
-    SLOTS,
+    SLOTS, usage,
+    // Oxirgi saqlashda joy bo'shatish uchun nima o'chirilgani (foydalanuvchiga aytish uchun)
+    get freed() { return lastFreed.slice(); },
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
     settings() {
-      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, gfx: 'realistic', bright: 1 }, get(KEYS.settings, {}));
-      // 4-versiya: realistik 3D grafika standart bo'ldi
-      if (!s.gfxV || s.gfxV < 4) { s.gfx = 'realistic'; s.gfxV = 4; }
+      const s = Object.assign({ volume: 0.6, scroll: 1, music: true }, get(KEYS.settings, {}));
+      // Eski grafika sozlamalari endi ishlatilmaydi (faqat bitta, eng tez uslub qoldi)
+      delete s.gfx; delete s.gfxV; delete s.bright; delete s.quality;
       return s;
     },
     saveSettings(s) { set(KEYS.settings, s); },

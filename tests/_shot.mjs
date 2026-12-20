@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 });
+await p.goto('file:///home/user/RA2-clon/index.html');
+await p.evaluate(() => localStorage.setItem('temirboron.settings', JSON.stringify({ volume: 0, music: false, gfx: 'realistic', gfxV: 4, quality: 'high', scroll: 1, bright: 1 })));
+await p.reload();
+await p.waitForFunction(() => TB.R3.ready || TB.R3.failed, null, { timeout: 60000 });
+await p.click('text=Kampaniya'); await p.waitForTimeout(400);
+await p.screenshot({ path: '/tmp/tbtest/s-menu.png' });
+await p.click('.mission.tutorial'); await p.waitForTimeout(300);
+await p.click('text=Boshlash'); await p.mouse.move(640, 400);
+await p.evaluate(() => { const S = TB.UI.state; const m = S.entities.find(e => e.kind === 'mcv'); TB.E.deploy(S, m); });
+await p.waitForTimeout(5000);
+await p.screenshot({ path: '/tmp/tbtest/s-tut.png' });
+await b.close();
