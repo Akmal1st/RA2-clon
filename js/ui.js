@@ -1033,7 +1033,7 @@ TB.UI = (function () {
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
-        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, lazer tanki, orbital zarba. Qizil Qum Legioni — granatachi, olovli tank, ballistik raketa. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
+        <p><b>Fraksiyalar:</b> Shimoliy Ittifoq — snayper, Soya razvedkachi (ko'rinmas), Qalqon tanki, Relsli to'p minorasi, orbital zarba. Qizil Qum Legioni — granatachi, Temir gvardiyachi (zirhli piyoda), Qo'chqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya birliklari Tadqiqot markazidan keyin ochiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
         <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun o'yin davomida bonus beradi. ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosish — tanlash yoki buyruq (yerga — yurish, dushmanga — hujum). Bir barmoq bilan surish — kamera, ikki barmoq — zoom, uzoq bosib surish — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qilish). Qurish panelida uzoq bosish — bekor qilish.</p>
         <p><b>Havo hujumi:</b> vertolyotga faqat raketachi, razvedka mashinasi, pulemyot minorasi va patrul kemasi ura oladi.</p>
@@ -1319,7 +1319,7 @@ TB.UI = (function () {
     requestAnimationFrame(frame);
   }
 
-  return { init, onScreen, notify, shake, get state() { return S; }, get zoom() { return zoom; }, get settings() { return settings; }, cam, ui, ACTIONS, startGame };
+  return { init, onScreen, notify, shake, centerOn, get state() { return S; }, get zoom() { return zoom; }, get settings() { return settings; }, cam, ui, ACTIONS, startGame };
 })();
 
 window.addEventListener('load', () => TB.UI.init());

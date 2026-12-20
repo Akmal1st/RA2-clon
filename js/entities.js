@@ -43,6 +43,7 @@ TB.E = (function () {
       scanT: Math.random() * 0.5, target: 0, gx: x, gy: y, kills: 0, anim: Math.random() * 10,
       cargo: 0, hs: kind === 'harvester' ? 'seek' : null, htimer: 0, prefTile: -1, oreTile: -1, refId: 0, tries: 0,
     };
+    if (d.shield) u.shield = d.shield.max;
     S.entities.push(u); S.byId.set(u.id, u);
     return u;
   };
@@ -62,7 +63,7 @@ TB.E = (function () {
     const r = rangeTiles * T;
     for (const e of S.entities) {
       if (e.dead || !E.isEnemy(e.owner, src.owner)) continue;
-      if (src.owner === 0 && !E.visibleToPlayer(S, e)) continue;
+      if (src.owner === 0 ? !E.visibleToPlayer(S, e) : E.cloakedFrom(e, src.owner)) continue;
       if (w && !E.canHit(w, e)) continue;
       const d = E.distTo(src, e);
       if (d > r) continue;
@@ -74,9 +75,13 @@ TB.E = (function () {
     return best;
   };
 
+  // Ko'rinmas (Soya razvedkachi): yaqinda dushman bo'lmasa ko'rinmaydi
+  E.cloakedFrom = (e, viewer) => !!e.cloaked && e.owner !== viewer && !(e.rev && e.rev[viewer]);
+  E.seenBy = (S, viewer, e) => (viewer === 0 ? E.visibleToPlayer(S, e) : !E.cloakedFrom(e, viewer));
   E.visibleToPlayer = function (S, e) {
     if (e.owner === 0) return true;
     if (e.t === 'b') return e.seen;
+    if (E.cloakedFrom(e, 0)) return false;
     const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T);
     return S.visible[ty * S.W + tx] === 1;
   };
@@ -230,10 +235,20 @@ TB.E = (function () {
     }
   }
 
+  // Taran uchun nishon: yerdagi dushman texnikasi
+  const rammable = (e) => e.t === 'u' && !TB.UNITS[e.kind].infantry && !TB.UNITS[e.kind].air && !TB.UNITS[e.kind].naval;
   function engage(S, u, tgt, dt) {
-    const w = TB.UNITS[u.kind].weapon;
+    const ud = TB.UNITS[u.kind], w = ud.weapon;
     const dist = E.distTo(u, tgt);
     const inRange = dist <= w.range * T && (!w.minRange || dist >= w.minRange * T);
+    // Qo'chqor: taran tayyor bo'lsa, texnikaga urilguncha yaqinlashadi (yo'l-yo'lakay olov sochadi)
+    if (ud.ram && rammable(tgt) && S.time >= (u.ramT || 0) && dist > 4) {
+      if (inRange) aimAndFire(S, u, tgt, dt, w);
+      u.repathT -= dt;
+      if (u.repathT <= 0 || !u.path) { u.repathT = 0.5; setPath(S, u, tgt.x, tgt.y); }
+      moveAlong(S, u, dt);
+      return inRange;
+    }
     if (inRange) {
       u.path = null;
       aimAndFire(S, u, tgt, dt, w);
@@ -259,7 +274,23 @@ TB.E = (function () {
     const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
     const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
     const mz = E.isAir(src) ? 38 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? 40 : 6;
+    src.firedT = S.time;
     S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
+    if (w.proj === 'rail') {
+      // Relsli to'p: o'q to'liq masofagacha chiziq bo'ylab uchadi va yo'lidagi hamma dushmanni teshadi
+      const a = Math.atan2(tgt.y - my, tgt.x - mx), L = w.range * T + T;
+      const ex = mx + Math.cos(a) * L, ey = my + Math.sin(a) * L;
+      S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: ex, y2: ey, z2: 6, t: 0, dur: 0.5, team: src.owner, wide: 1 });
+      for (const e of S.entities) {
+        if (e.dead || !E.isEnemy(e.owner, src.owner) || E.isAir(e)) continue;
+        const k = U.clamp(((e.x - mx) * (ex - mx) + (e.y - my) * (ey - my)) / (L * L), 0, 1);
+        const px = mx + (ex - mx) * k, py = my + (ey - my) * k;
+        const near = e.t === 'b' ? E.distTo({ x: px, y: py }, e) < 4 : Math.hypot(e.x - px, e.y - py) < TB.UNITS[e.kind].radius + 6;
+        if (near || e === tgt) { E.damage(S, e, w.dmg * ownerMult, w.warhead, src); S.effects.push({ type: 'spark', x: e.x, y: e.y, t: 0, dur: 0.3 }); }
+      }
+      TB.Audio.play('laser', src.x, src.y);
+      return;
+    }
     if (w.proj === 'beam') {
       S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: tgt.x, y2: tgt.y, z2: tz, t: 0, dur: 0.35, team: src.owner });
       S.effects.push({ type: 'spark', x: tgt.x, y: tgt.y, t: 0, dur: 0.3 });
@@ -284,6 +315,7 @@ TB.E = (function () {
       const jx = (Math.random() - 0.5) * 8, jy = (Math.random() - 0.5) * 8;
       S.effects.push({ type: 'tracer', x: mx, y: my, z: mz, x2: tgt.x + jx, y2: tgt.y + jy, z2: tz, t: 0, dur: 0.07 });
       S.effects.push({ type: 'spark', x: tgt.x + jx, y: tgt.y + jy, z: tz, t: 0, dur: 0.15 });
+      if (w.mark && !tgt.dead) tgt.markT = S.time + w.mark;
       E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
       TB.Audio.play('mg', src.x, src.y);
       return;
@@ -361,8 +393,9 @@ TB.E = (function () {
     if (u.owner > 1) return 1;
     const d = TB.UNITS[u.kind];
     if (d.naval) return E.perk(S, u.owner, 'navalSpeed');
-    if (d.air || d.infantry) return 1;
-    return E.perk(S, u.owner, 'vehSpeed') * (u.kind === 'harvester' ? E.perk(S, u.owner, 'harvSpeed') : 1);
+    const slow = u.slowT > S.time ? 1 - (u.slowK || 0) : 1;   // Qum girdobi sekinlashtirishi
+    if (d.air || d.infantry) return slow;
+    return slow * E.perk(S, u.owner, 'vehSpeed') * (u.kind === 'harvester' ? E.perk(S, u.owner, 'harvSpeed') : 1);
   };
   E.sightOf = function (S, e) {
     const s = E.def(e).sight;
@@ -371,9 +404,19 @@ TB.E = (function () {
 
   E.damage = function (S, tgt, raw, warhead, src) {
     if (tgt.dead) return;
-    const armor = E.def(tgt).armor;
-    let amt = raw * (TB.WARHEAD[warhead][armor] || 1) / E.toughness(S, tgt);
+    const td = E.def(tgt), armor = td.armor, wm = TB.WARHEAD[warhead][armor];
+    let amt = raw * (wm === undefined ? 1 : wm) / E.toughness(S, tgt);
+    if (amt <= 0) return;
     if (tgt.t === 'u') amt *= 1 - 0.1 * TB.rank(tgt.kills || 0);
+    if (tgt.markT > S.time) amt *= 1.25;                       // Soya razvedkachi belgisi
+    // Qo'chqor: old tomondan kelgan zarar kamroq
+    if (td.frontArmor && src && src.x !== undefined && Math.abs(U.angDiff(tgt.dir, Math.atan2(src.y - tgt.y, src.x - tgt.x))) < 1.1) amt *= td.frontArmor;
+    // Qalqon tanki: zarar avval qalqonga tushadi
+    if (td.shield && tgt.shield > 0) {
+      const ab = Math.min(tgt.shield, amt);
+      tgt.shield -= ab; amt -= ab;
+      if (!tgt.bubT || S.time - tgt.bubT > 0.25) { tgt.bubT = S.time; S.effects.push({ type: 'bubble', x: tgt.x, y: tgt.y, r: td.radius + 5, t: 0, dur: 0.35, team: tgt.owner }); }
+    }
     tgt.hp -= amt;
     tgt.hitT = S.time;
     if (src && src.owner !== tgt.owner) {
@@ -539,7 +582,7 @@ TB.E = (function () {
     const d = TB.UNITS[u.kind], w = d.weapon, o = u.order;
     if (o.type === 'attack') {
       const t = S.byId.get(o.target);
-      if (!t || t.dead || !E.canHit(w, t) || (u.owner === 0 && !E.visibleToPlayer(S, t))) {
+      if (!t || t.dead || !E.canHit(w, t) || !E.seenBy(S, u.owner, t)) {
         u.order = { type: 'idle' }; u.target = 0; u.gx = u.x; u.gy = u.y; u.path = null;
         return;
       }
@@ -547,7 +590,7 @@ TB.E = (function () {
       return;
     }
     let t = u.target ? S.byId.get(u.target) : null;
-    if (t && (t.dead || !E.isEnemy(t.owner, u.owner) || !E.canHit(w, t) || E.distTo(u, t) > (d.sight + 2) * T || (u.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; u.target = 0; }
+    if (t && (t.dead || !E.isEnemy(t.owner, u.owner) || !E.canHit(w, t) || E.distTo(u, t) > (d.sight + 2) * T || !E.seenBy(S, u.owner, t))) { t = null; u.target = 0; }
     u.scanT -= dt;
     if (!t && u.scanT <= 0) {
       u.scanT = 0.35 + Math.random() * 0.25;
@@ -721,11 +764,43 @@ TB.E = (function () {
     }
   }
 
+  // Ko'rinmaslik: 2 soniya qimirlamay va otmay tursa; 3 katak ichidagi dushman payqaydi
+  function updateCloak(S, u) {
+    if (u.lx === undefined || Math.abs(u.x - u.lx) + Math.abs(u.y - u.ly) > 0.3) u.stillT = S.time;
+    u.lx = u.x; u.ly = u.y;
+    u.cloaked = S.time - (u.stillT ?? S.time) >= 2 && S.time - (u.firedT ?? -99) >= 2;
+    if (!u.cloaked) { u.rev = null; return; }
+    const rev = [false, false];
+    for (const e of S.entities) {
+      if (e.dead || e.owner > 1 || e.owner === u.owner) continue;
+      if (E.distTo(u, e) < 3 * T) rev[e.owner] = true;
+    }
+    u.rev = rev;
+  }
+  // Taran: tegib turgan dushman texnikasiga zarba
+  function tryRam(S, u, d) {
+    for (const e of S.entities) {
+      if (e.dead || !E.isEnemy(e.owner, u.owner) || !rammable(e)) continue;
+      if (Math.hypot(e.x - u.x, e.y - u.y) > d.radius + TB.UNITS[e.kind].radius + 6) continue;
+      u.ramT = S.time + d.ram.cd;
+      const a = Math.atan2(e.y - u.y, e.x - u.x);
+      S.effects.push({ type: 'exp', x: (u.x + e.x) / 2, y: (u.y + e.y) / 2, t: 0, dur: 0.4, r: 14 });
+      S.effects.push({ type: 'shock', x: e.x, y: e.y, t: 0, dur: 0.4, r: T * 0.8 });
+      TB.Audio.play('boom', e.x, e.y);
+      E.damage(S, e, d.ram.dmg, 'ram', u);
+      if (!e.dead) { e.x += Math.cos(a) * 6; e.y += Math.sin(a) * 6; }
+      return;
+    }
+  }
+
   E.updateUnit = function (S, u, dt) {
     if (u.cool > 0) u.cool -= dt;
     const d = TB.UNITS[u.kind];
     // Elita birliklar o'zini tiklaydi
     if (u.kills >= 7 && u.hp < d.hp) u.hp = Math.min(d.hp, u.hp + d.hp * 0.02 * dt);
+    if (d.shield && S.time - (u.hitT ?? -99) >= d.shield.delay) u.shield = Math.min(d.shield.max, (u.shield || 0) + d.shield.regen * dt);
+    if (d.cloak) updateCloak(S, u);
+    if (d.ram && S.time >= (u.ramT || 0)) tryRam(S, u, d);
     if (u.order.type === 'enter' || u.order.type === 'capture') return tryEnterOrCapture(S, u, dt);
     if (u.kind === 'harvester') return updateHarvester(S, u, dt);
     if (!d.weapon) {
@@ -771,10 +846,27 @@ TB.E = (function () {
         if (t.dead) { g.kills = (g.kills || 0) + 1; break; }
       }
     }
+    if (d.pulse && b.owner < 2) {
+      // Qum girdobi: atrofdagi yerdagi dushmanlarga to'lqin
+      b.cool -= dt * (p.lowPower ? 0.35 : 1);
+      if (b.cool <= 0) {
+        const P = d.pulse, r = P.radius * T, hits = [];
+        for (const e of S.entities) {
+          if (e.dead || e.t !== 'u' || !E.isEnemy(e.owner, b.owner) || E.isAir(e) || TB.UNITS[e.kind].naval) continue;
+          if (Math.hypot(e.x - b.x, e.y - b.y) < r) hits.push(e);
+        }
+        if (hits.length) {
+          b.cool = P.rate;
+          S.effects.push({ type: 'pulse', x: b.x, y: b.y, r, t: 0, dur: 0.7 });
+          TB.Audio.play('flame', b.x, b.y);
+          for (const e of hits) { e.slowT = S.time + P.dur; e.slowK = P.slow; E.damage(S, e, P.dmg, 'pulse', b); }
+        } else b.cool = 0.3;
+      }
+    }
     if (d.weapon) {
       if (b.cool > 0) b.cool -= dt * (p.lowPower ? 0.35 : 1);
       let t = b.target ? S.byId.get(b.target) : null;
-      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > d.weapon.range * T || (b.owner === 0 && !E.visibleToPlayer(S, t)))) { t = null; b.target = 0; }
+      if (t && (t.dead || !E.isEnemy(t.owner, b.owner) || E.distTo(b, t) > d.weapon.range * T || !E.seenBy(S, b.owner, t))) { t = null; b.target = 0; }
       b.scanT -= dt;
       if (!t && b.scanT <= 0) {
         b.scanT = 0.4;

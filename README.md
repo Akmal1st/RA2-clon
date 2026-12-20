@@ -24,8 +24,8 @@ Hech qanday build kerak emas:
 ## O'yin
 
 **Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
-- **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
-- **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
+- **Shimoliy Ittifoq** (ko'k): Snayper; laboratoriyadan keyin Soya razvedkachi (qimirlamasa ko'rinmas, nishonni belgilaydi), Qalqon tanki (lazer + tiklanadigan qalqon), Relsli to'p minorasi (chiziq bo'ylab teshib otadi); superqurol: Orbital zarba
+- **Qizil Qum Legioni** (qizil): Granatachi; laboratoriyadan keyin Temir gvardiyachi (zirhli piyoda, minigun), Qo'chqor taran tanki (olov + texnikaga taran zarbasi), Qum girdobi minorasi (atrofga zarar va sekinlashtirish); superqurol: Ballistik raketa
 
 **O'quv mashg'uloti** (Kampaniya menyusining yuqorisida): yangi boshlovchilar uchun. Vazifalar birin-ketin ochiladi va har birining ostida nima qilish kerakligi haqida maslahat chiqadi: shtabni joylashtirish, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlash va hujum.
 

@@ -235,6 +235,36 @@ TB.VXB = (function () {
       m.box(-10, -7, -4, 4, 1, 6, M.dark);
       return m;
     },
+    // Relsli to'p minorasi: sakkiz qirrali zirhli poydevor, ustida uzun qo'sh relsli to'p
+    railgun() {
+      const m = VX.model(32, 32, 14);
+      m.prism([[-14, -6], [-6, -14], [6, -14], [14, -6], [14, 6], [6, 14], [-6, 14], [-14, 6]], 0, 4, M.concrete);
+      m.prism([[-11, -5], [-5, -11], [5, -11], [11, -5], [11, 5], [5, 11], [-5, 11], [-11, 5]], 4, 10, M.steel);
+      hazard(m, -12, 12, -12, 12, 3, 4);
+      for (const [x, y] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) m.cylZ(x, y, 1.4, 4, 11, M.dark);
+      return { body: m, h: 22, turret: 'railgunT', pivot: [0, 0, 11] };
+    },
+    railgunT() {
+      const m = VX.model(48, 16, 9);
+      m.slope(-9, 6, -6, 6, 0, 6, 4, M.team);
+      m.box(-11, -8, -4, 4, 1, 5, M.dark);                         // kondensator bloki
+      m.sbox(2, 22, 1.4, 2.6, 2, 4.4, M.steel);                     // ikki rels
+      for (let x = 4; x <= 18; x += 4) m.box(x, x + 1.4, -3, 3, 1.6, 4.8, M.violet);   // magnit halqalari
+      m.sbox(21, 23, 1.2, 2.8, 2, 4.6, M.dark);
+      m.box(-3, 1, -2, 2, 5.5, 7, M.lightB);
+      return m;
+    },
+    // Qum girdobi minorasi: tosh poydevor, qumli voronka va tepada yonib turgan girdob yadrosi
+    vortex(on) {
+      const m = VX.model(32, 32, 30);
+      m.fill(-14, 14, -14, 14, 0, 4, M.concrete, (x, y) => Math.hypot(x, y) <= 14);
+      m.fill(-11, 11, -11, 11, 4, 14, M.khaki, (x, y, z) => Math.hypot(x, y) <= 11 - (z - 4) * 0.45);
+      for (const z of [6, 9, 12]) m.paint(-11, 11, -11, 11, z, z + 1, M.rust, (x, y) => Math.hypot(x, y) <= 11);
+      m.fill(-9, 9, -9, 9, 14, 22, M.team, (x, y, z) => { const r = Math.hypot(x, y); return r <= 4 + (z - 14) * 0.6 && r >= 2.6 + (z - 14) * 0.6; });
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; m.rod(Math.cos(a) * 8, Math.sin(a) * 8, 4, Math.cos(a) * 6, Math.sin(a) * 6, 20, 0.9, M.steel); }
+      m.sphere(0, 0, 19, 2.6, on ? M.fire : M.rust);
+      return { body: m, h: 30 };
+    },
     // Tadqiqot markazi: shisha gumbaz va antennalar
     tech(on) {
       const m = VX.model(64, 64, 50);

@@ -38,6 +38,9 @@ TB.VXM = (function () {
     m.cylY(cx, r, r * 0.45, y - w / 2 - 0.1, y + w / 2 + 0.1, M.steel);
   }
   // Jamoa gerbi: yuqoridan qaraganda romb ichida nuqta (o'z belgimiz)
+  function hazardStripe(m, x0, x1, y0, y1, z0, z1) {
+    m.paint(x0, x1, y0, y1, z0, z1, M.gold, (x, y) => Math.floor(y + 20) % 3 < 1.5);
+  }
   function emblem(m, cx, cy, z, s) {
     m.fill(cx - s, cx + s, cy - s, cy + s, z - 1, z, M.teamB, (x, y) => Math.abs(x - cx) + Math.abs(y - cy) <= s);
     m.fill(cx - s * 0.45, cx + s * 0.45, cy - s * 0.45, cy + s * 0.45, z - 1, z, M.white, (x, y) => Math.abs(x - cx) + Math.abs(y - cy) <= s * 0.45);
@@ -146,6 +149,8 @@ TB.VXM = (function () {
       m.sbox(-12, 13, 5, 9.6, 4.6, 5.4, M.team);
       m.sbox(-10, 8, 6.6, 7, 5, 6, M.lightB);
       m.box(-13, -10, -5, 5, 3, 6.5, M.dark);
+      // Qalqon generatorlari: korpus chetlarida to'rtta ko'k emitter
+      for (const [x, y] of [[-9, 6.5], [-9, -6.5], [8, 6.5], [8, -6.5]]) { m.cylZ(x, y, 1.1, 6, 8.5, M.steel); m.box(x - 0.6, x + 0.6, y - 0.6, y + 0.6, 8.5, 9.5, M.lightB); }
       return { hull: m, turret: this.laserT(), pivot: [-1, 0, 7] };
     },
     laserT() {
@@ -160,7 +165,7 @@ TB.VXM = (function () {
     },
     // Olovli tank: orqada ikki yoqilg'i bak, qisqa sopla
     flame(f) {
-      const m = VX.model(30, 20, 11);
+      const m = VX.model(42, 20, 11);
       tracks(m, -13, 13, 5, 9, 5, f);
       m.slope(-12, 12, -7, 7, 3, 7, 7, M.team);
       m.slope(8, 14, -7, 7, 3, 7, 4, M.team);
@@ -168,6 +173,10 @@ TB.VXM = (function () {
       m.cylX(-12, -2, 3.3, 9.2, 2.3, M.rust); m.cylX(-12, -2, -3.3, 9.2, 2.3, M.rust);
       m.cylX(-12.5, -11.5, 3.3, 9.2, 2.4, M.dark); m.cylX(-12.5, -11.5, -3.3, 9.2, 2.4, M.dark);
       m.sbox(-12, 12, 6.6, 7, 4.8, 5.6, M.teamB);
+      // Taran: old tomonda pona shaklidagi po'lat tumshuq va tishlar
+      m.fill(13, 18, -8, 8, 1, 6.5, M.steel, (x, y) => Math.abs(y) <= 8 - (x - 13) * 1.2);
+      for (const y of [-5, 0, 5]) m.rod(15, y, 3.5, 19.5, y * 0.6, 3.5, 0.8, M.dark);
+      hazardStripe(m, 13, 14, -7.5, 7.5, 5.5, 6.5);
       return { hull: m, turret: this.flameT(), pivot: [4, 0, 7] };
     },
     flameT() {
@@ -296,12 +305,27 @@ TB.VXM = (function () {
     // tana (jamoa rangida), kamar, yelkalar
     m.fill(-1.5, 1.5, -2.4, 2.4, 6, 12, M.teamB, (x, y, z) => Math.abs(y) <= 1.9 + (z - 6) * 0.08);
     m.box(-1.6, 1.6, -2.1, 2.1, 6, 7, M.dark);
-    const helm = kind === 'engineer' ? M.lightY : kind === 'sniper' ? M.dark : M.olive;
+    const helm = kind === 'engineer' ? M.lightY : kind === 'sniper' || kind === 'shadow' ? M.dark : kind === 'guard' ? M.steel : M.olive;
     m.sphere(0.3, 0, 13.6, 2, M.skin);
     m.fill(-2, 2.6, -2.4, 2.4, 13.6, 16.2, helm, (x, y, z) => (x - 0.2) ** 2 + y * y + (z - 13.6) ** 2 <= 5.6);
     if (!(kind === 'grenad' || kind === 'engineer' || kind === 'rocket')) { /* qo'llar quroldan chiziladi */ }
     else { m.rod(0, 2.6, 11.5, walk * 1.5, 2.8, 7.5, 0.7, M.team); m.rod(0, -2.6, 11.5, -walk * 1.5, -2.8, 7.5, 0.7, M.team); }
     if (kind === 'sniper') m.box(-2, -0.6, -1.6, 1.6, 10, 15, M.olive);  // kapyushon
+    if (kind === 'shadow') {
+      // qora kombinezon, yashil tungi ko'zoynak, orqada antenna
+      m.paint(-1.6, 1.6, -2.5, 2.5, 6, 12, M.dark);
+      m.box(1.8, 2.6, -1.3, 1.3, 13.6, 14.6, M.lightG);
+      m.box(-2.4, -1.4, -1.2, 1.2, 7.5, 11.5, M.dark);
+      m.rod(-2, -1, 11.5, -2.6, -1.2, 17, 0.35, M.steel);
+    }
+    if (kind === 'guard') {
+      // og'ir zirh: keng yelka plitalari, ko'krak plitasi, katta dubulg'a
+      m.fill(-1.9, 1.9, -3.4, 3.4, 9.5, 12.4, M.steel, (x, y) => Math.abs(y) >= 1.6 || x > 1.2);
+      m.box(1.4, 2.1, -1.8, 1.8, 7, 11, M.team);
+      m.fill(-2.4, 3, -2.8, 2.8, 13.4, 16.8, M.steel, (x, y, z) => (x - 0.2) ** 2 + y * y + (z - 13.6) ** 2 <= 8);
+      m.box(2.3, 3, -1.6, 1.6, 13.4, 14.4, M.lightR);
+      m.box(-2.8, -1.6, -1.8, 1.8, 7, 11.5, M.dark);
+    }
     const aim = pose === 4;
     if (kind === 'rocket') {
       m.box(-2.5, -1.3, -1.5, 1.5, 7, 11, M.khaki);                     // ryukzak
@@ -317,6 +341,14 @@ TB.VXM = (function () {
       if (aim) { m.rod(0, 2.2, 11, -1.5, 2.6, 15, 0.6, M.team); m.sphere(-1.6, 2.6, 15.6, 0.9, M.olive); }
       else { m.rod(0, 2.3, 10.5, 1, 2.6, 6.5, 0.55, M.team); m.sphere(1.2, 2.8, 6.4, 0.8, M.olive); }
       m.rod(0, -2.3, 10.5, 1.5, -2.2, 8, 0.55, M.team);
+    } else if (kind === 'guard') {
+      // minigun: aylanuvchi stvollar to'plami, qo'llar ostida
+      const zz = 8.6;
+      m.box(-1, 2.5, -0.6, 2.4, zz - 1.2, zz + 1.2, M.dark);
+      for (const [dy, dz] of [[0.4, 0], [1.4, 0], [0.9, 0.9], [0.9, -0.9]]) m.rod(2.5, 0.5 + dy, zz + dz, 8, 0.5 + dy, zz + dz, 0.35, M.steel);
+      m.rod(0, 3, 11.2, 1.5, 2.4, zz, 0.85, M.steel);
+      m.rod(0, -3, 11.2, 2.5, 0.5, zz, 0.85, M.steel);
+      if (aim) m.box(8, 9.5, 0.4, 2.4, zz - 1, zz + 1, M.lightY);
     } else {
       // avtomat / snayper miltig'i: ikki qo'l bilan oldinga
       const len = kind === 'sniper' ? 9 : 6, zz = aim ? 10.6 : 9.2;
