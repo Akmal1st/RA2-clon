@@ -331,82 +331,108 @@ TB.R = (function () {
     const img = g.createImageData(cw, ch);
     const d = img.data;
 
-    // Har bir katak uchun rang
-    const LR = new Float32Array(W * Hh), LG = new Float32Array(W * Hh), LB = new Float32Array(W * Hh), WT = new Float32Array(W * Hh);
-    const COL = [[84, 116, 50], [176, 156, 106], [128, 116, 84], [112, 106, 94], [62, 90, 38]];
-    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, t = S.terrain[i];
-      const col = COL[t];
-      const v = 0.88 + H(x, y, 7) * 0.22, hue = H(x, y, 8);
-      let r = col[0] * v, gg = col[1] * v, b = col[2] * v;
-      if (t === 0) { r += hue * 22; gg += hue * 8; } // quruq o't dog'lari
-      LR[i] = r; LG[i] = gg; LB[i] = b; WT[i] = t === 2 ? 1 : 0;
-    }
-    // Detal shovqini (takrorlanuvchi)
-    const N = 256, noise = new Float32Array(N * N);
-    const R = TB.U.rng(S.seed + 7);
-    const grid = (cell) => {
+    // ---------- Piksel-art yer: har bir piksel rampadan, chegaralar shovqin bilan buzilgan ----------
+    const hx = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const RAMP = {
+      grass: ['#1d3013', '#28431a', '#355a20', '#447026', '#56862e', '#6d9c3a'].map(hx),
+      dry: ['#3d3d1d', '#535226', '#6a6730', '#827c3b', '#9a9147', '#b0a55a'].map(hx),
+      dirt: ['#33251a', '#463324', '#5b432e', '#715439', '#876644', '#9c7a55'].map(hx),
+      sand: ['#7a6644', '#927b52', '#a99060', '#bea46f', '#cfb67f', '#dec793'].map(hx),
+      gravel: ['#35322c', '#47433b', '#5a554b', '#6d675b', '#80796b', '#958d7d'].map(hx),
+      forest: ['#14230e', '#1c3113', '#253f17', '#2f4d1c', '#3b5d22', '#4a6e2a'].map(hx),
+      deep: ['#0a1a2b', '#0d2235', '#112b41', '#15344d', '#1a3e59', '#204a67'].map(hx),
+      shallow: ['#174566', '#1d5479', '#24638b', '#2f749b', '#3e86aa', '#5199b8'].map(hx),
+    };
+    const FOAM = hx('#cde4ea'), WET = hx('#5e4f36'), EDGE = hx('#15240e');
+    // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
+    const N = 256, R = TB.U.rng(S.seed + 7);
+    const vnoise = (cell) => {
       const gn = N / cell, gv = new Float32Array(gn * gn);
       for (let i = 0; i < gv.length; i++) gv[i] = R();
-      return (x, y) => {
-        const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const out = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy);
+        const tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
         const a = gv[(iy % gn) * gn + (ix % gn)], b2 = gv[(iy % gn) * gn + ((ix + 1) % gn)];
         const c2 = gv[((iy + 1) % gn) * gn + (ix % gn)], d2 = gv[((iy + 1) % gn) * gn + ((ix + 1) % gn)];
-        return a + (b2 - a) * tx + (c2 - a) * ty + (a - b2 - c2 + d2) * tx * ty;
-      };
+        out[y * N + x] = a + (b2 - a) * sx + (c2 - a) * sy + (a - b2 - c2 + d2) * sx * sy;
+      }
+      return out;
     };
-    const n1 = grid(32), n2 = grid(8);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) noise[y * N + x] = n1(x, y) * 0.45 + n2(x, y) * 0.35 + R() * 0.2;
-
-    const sm = (t) => t * t * (3 - 2 * t);
+    const nBig = vnoise(64), nMid = vnoise(16), nSmall = vnoise(4), nWarp = vnoise(8), nWarp2 = vnoise(32);
+    const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const TT = S.terrain;
+    const tAt = (x, y) => TT[(y < 0 ? 0 : y >= Hh ? Hh - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)];
     const HT = Hh * T;
+    // Dunyo nuqtasidagi yer turi (chegara shovqin bilan siljigan)
+    const typeAt = (wx, wy, px, py, amp) => {
+      const k = (py & 255) * N + (px & 255);
+      const ox = (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
+      return tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
+    };
     for (let py = 0; py < ch; py++) {
       const sy = py - M;
       for (let px = 0; px < cw; px++) {
         const sx = px - HT;
         const wx = sy + sx / 2, wy = sy - sx / 2;
         if (wx < 0 || wy < 0 || wx >= W * T || wy >= Hh * T) continue;
-        let fx = wx / T - 0.5, fy = wy / T - 0.5;
-        let ix = Math.floor(fx), iy = Math.floor(fy);
-        let tx = sm(fx - ix), ty = sm(fy - iy);
-        const x0 = ix < 0 ? 0 : ix, y0 = iy < 0 ? 0 : iy;
-        const x1 = ix + 1 >= W ? W - 1 : ix + 1, y1 = iy + 1 >= Hh ? Hh - 1 : iy + 1;
-        const i00 = y0 * W + x0, i10 = y0 * W + x1, i01 = y1 * W + x0, i11 = y1 * W + x1;
-        const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-        const wt = WT[i00] * w00 + WT[i10] * w10 + WT[i01] * w01 + WT[i11] * w11;
-        const n = noise[(py & 255) * N + (px & 255)];
-        let r, gg, b;
-        if (wt > 0.5) {
-          const k = Math.min(1, (wt - 0.5) * 2.4);
-          r = 58 - k * 34; gg = 112 - k * 52; b = 118 - k * 14;
-          const m = 0.92 + n * 0.16;
-          r *= m; gg *= m; b *= m;
-          if (wt < 0.6) { const f = (0.6 - wt) * 6; r += (220 - r) * f * 0.7; gg += (235 - gg) * f * 0.7; b += (235 - b) * f * 0.7; }
-          if (n > 0.78) { const f = (n - 0.78) * 2.5; r += 60 * f; gg += 70 * f; b += 80 * f; }
+        const k = (py & 255) * N + (px & 255);
+        let t = typeAt(wx, wy, px, py, 18);
+        const isW = t === 2;
+        let col;
+        const bay = BAY[(py & 3) * 4 + (px & 3)] / 16 - 0.5;
+        if (isW) {
+          // suv: chuqurlik qirg'oqdan uzoqlikka qarab, qirg'oqda ko'pik
+          let near = 0;
+          for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-12, 0], [12, 0], [0, -12], [0, 12]]) if (typeAt(wx + dx, wy + dy, px, py, 18) !== 2) near++;
+          const foam = near && typeAt(wx + 3, wy, px, py, 18) !== 2 || typeAt(wx - 3, wy, px, py, 18) !== 2 || typeAt(wx, wy + 3, px, py, 18) !== 2 || typeAt(wx, wy - 3, px, py, 18) !== 2;
+          if (foam && nSmall[k] > 0.35) col = FOAM;
+          else {
+            const ramp = near ? RAMP.shallow : RAMP.deep;
+            const v = nMid[k] * 0.6 + nBig[k] * 0.4 + bay * 0.35 - (near ? 0 : 0.1);
+            col = ramp[Math.max(0, Math.min(5, Math.floor(v * 6)))];
+            if (nSmall[k] > 0.93 && (px + py * 3) % 11 === 0) col = RAMP.shallow[3];
+          }
         } else {
-          const m = 0.82 + n * 0.36;
-          r = (LR[i00] * w00 + LR[i10] * w10 + LR[i01] * w01 + LR[i11] * w11) * m;
-          gg = (LG[i00] * w00 + LG[i10] * w10 + LG[i01] * w01 + LG[i11] * w11) * m;
-          b = (LB[i00] * w00 + LB[i10] * w10 + LB[i01] * w01 + LB[i11] * w11) * m;
-          if (wt > 0.2) { const f = 1 - (wt - 0.2) * 1.4; r *= f; gg *= f; b *= f * 1.05; }
+          let ramp;
+          if (t === 1) ramp = RAMP.sand;
+          else if (t === 3) ramp = RAMP.gravel;
+          else if (t === 4) ramp = RAMP.forest;
+          else {
+            // o't: katta dog'lar quruq o't va tuproqqa aylanadi
+            const b = nBig[k] * 0.7 + nMid[k] * 0.3;
+            ramp = b > 0.72 ? RAMP.dry : b < 0.14 ? RAMP.dirt : RAMP.grass;
+          }
+          const v = nMid[k] * 0.45 + nSmall[k] * 0.35 + nBig[k] * 0.2 + bay * 0.3;
+          let li = Math.max(0, Math.min(5, Math.floor(v * 6)));
+          col = ramp[li];
+          // suv bo'yidagi ho'l qum
+          if (typeAt(wx + 4, wy, px, py, 18) === 2 || typeAt(wx, wy + 4, px, py, 18) === 2 || typeAt(wx - 4, wy, px, py, 18) === 2 || typeAt(wx, wy - 4, px, py, 18) === 2) col = WET;
+          // o't chegarasida to'q chiziq (qum/tuproq ustiga o't qirrasi)
+          else if ((t === 0 || t === 4) && typeAt(wx, wy + 3, px, py, 18) === 1) col = EDGE;
+          // mayda detallar: o't tutamlari, toshchalar
+          const h = H(px, py, 3);
+          if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
+          else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
         }
         const o = (py * cw + px) * 4;
-        d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+        d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
 
-    // Qoyalar (orqadan oldinga)
+    // Qoyalar: voksel tosh to'plamlari (orqadan oldinga)
     const order = [];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (S.terrain[y * W + x] === 3) order.push([x, y]);
     order.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
     for (const [x, y] of order) {
       for (let k = 0; k < 2; k++) {
         const wx = (x + 0.3 + H(x, y, 30 + k) * 0.5) * T, wy = (y + 0.3 + H(x, y, 40 + k) * 0.5) * T;
-        const sx = wx - wy + HT, sy = (wx + wy) / 2 + M;
-        const sp = boulderSprites[Math.floor(H(x, y, 50 + k) * 4)];
-        const s = 0.8 + H(x, y, 60 + k) * 0.5;
-        g.drawImage(sp, sx - 24 * s, sy - 32 * s, 48 * s, 40 * s);
+        const sx = Math.round(wx - wy + HT), sy = Math.round((wx + wy) / 2 + M);
+        const v = Math.floor(H(x, y, 50 + k) * 6);
+        const sc = Math.round((0.9 + H(x, y, 60 + k) * 0.5) * 4) / 4;
+        const sp = TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
+        g.drawImage(sp.c, sx - sp.ox, sy - sp.oy);
       }
     }
     terrain = c;
@@ -434,11 +460,8 @@ TB.R = (function () {
     for (let i = 0; i < fogImg.data.length; i += 4) fogImg.data[i + 3] = 255;
     vignette = null;
     // Piksel-art uchun yerning kichik, palitraga keltirilgan nusxasi
-    terrainPx = TB.PX.canvas(terrain.width * PSC, terrain.height * PSC);
-    const tg = terrainPx.getContext('2d');
-    tg.imageSmoothingQuality = 'high';
-    tg.drawImage(terrain, 0, 0, terrainPx.width, terrainPx.height);
-    TB.PX.quantize(terrainPx, { cut: 128, noShadow: true });
+    // Yer to'g'ridan-to'g'ri piksel-art sifatida yaratiladi (PSC = 1), alohida nusxa kerak emas
+    terrainPx = terrain;
     TB.PX.clear();
   }
 
@@ -749,7 +772,20 @@ TB.R = (function () {
     const small = TB.PX.canvas(32, 24);
     g = small.getContext('2d');
     g.scale(0.5, 0.5);
-    if (TB.BUILDINGS[kind]) {
+    if (TB.VXB.has(kind)) {
+      // Voksel bino: ikonkaga sig'adigan masshtabda
+      const info = TB.VXB.get(kind, 5, 0, 1, 0), mdl = info.body;
+      const zs = Math.min(0.7, 60 / ((mdl.sx + mdl.sy) * 1.02), 44 / ((mdl.sx + mdl.sy) / 2 + info.h));
+      const bs = TB.VX.render(mdl, 0, teamOf(owner), zs, { noShadow: true });
+      full.imageSmoothingEnabled = false;
+      full.drawImage(bs.c, 32 - bs.ox, Math.round(46 - (mdl.sx + mdl.sy) / 4 * zs) - bs.oy);
+      if (info.turretM) {
+        const ts = TB.VX.render(info.turretM, -Math.PI / 4, teamOf(owner), zs, { noShadow: true });
+        full.drawImage(ts.c, 32 - ts.ox, Math.round(46 - (mdl.sx + mdl.sy) / 4 * zs - info.pivot[2] * zs) - ts.oy);
+      }
+      [OX, OY] = saveO;
+      return c;
+    } else if (TB.BUILDINGS[kind]) {
       const d = TB.BUILDINGS[kind];
       const wpx = (d.w + d.h) * T, hpx = ((d.w + d.h) * T) / 2 + B_HEIGHT[kind];
       const s = Math.min(58 / wpx, 44 / hpx);
@@ -787,8 +823,9 @@ TB.R = (function () {
     full.imageSmoothingEnabled = false;
     full.drawImage(small, 0, 0, 64, 48);
     if (TB.UNITS[kind] && TB.UNITS[kind].infantry) {
-      const sp = TB.PX.soldier(kind, tm, 1, false);
-      full.drawImage(sp.c, 32 - sp.ox * 3, 46 - sp.oy * 3, sp.c.width * 3, sp.c.height * 3);
+      // voksel askar ikonkada 2 baravar kattaroq, ozgina burilgan holda
+      const sp = TB.VX.render(TB.VXM.inf(kind, 4), Math.PI * 0.85, teamOf(owner), 1, { scale: 2.1, noShadow: true });
+      full.drawImage(sp.c, 32 - sp.ox, 45 - sp.oy);
     }
     return c;
   }
@@ -866,7 +903,56 @@ TB.R = (function () {
       g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;
     }
   }
+  // ---------- Voksel piyodalar ----------
+  // 16 yo'nalish, 4 yurish kadri, otish holati
+  function infSprite(kind, owner, dir, pose, Z) {
+    const q = Math.round(((dir / (Math.PI * 2)) * 16 % 16 + 16)) % 16, team = teamOf(owner);
+    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.95 }));
+  }
+  function drawInfantry(g, e, x, y, Z) {
+    const d = TB.UNITS[e.kind];
+    const moving = e.path && e.path.length;
+    let pose = moving ? ((Math.floor(e.anim / (Math.PI / 2)) % 4) + 4) % 4 : 0;
+    if (d.weapon && e.cool > d.weapon.rate * 0.78 && e.target) pose = 4;
+    const s = infSprite(e.kind, e.owner, e.dir, pose, Z);
+    g.drawImage(s.c, x - s.ox, y - s.oy);
+  }
+
+  // ---------- Voksel binolar ----------
+  // b = null bo'lsa (joylash sharpasi) butun holatda chiziladi
+  function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
+    const d = TB.BUILDINGS[kind], team = teamOf(owner);
+    const stage = b && b.built < 1 ? Math.min(4, Math.floor(b.built * 5)) : 5;
+    const dmg = b && stage === 5 ? (b.hp < d.hp * 0.25 ? 2 : b.hp < d.hp * 0.5 ? 1 : 0) : 0;
+    const on = Math.floor(time * 1.6 + (b ? b.id * 0.37 : 0)) % 2;
+    const ch = d.superweapon && b ? b.charge / d.superweapon.charge : 0;
+    const ck = ch > 0.99 ? 2 : ch > 0.5 ? 1 : 0;
+    const info = TB.VXB.get(kind, stage, dmg, on, ch);
+    const bs = TB.VX.sprite(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), () => TB.VX.render(info.body, 0, team, Z, { dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }));
+    g.drawImage(bs.c, x - bs.ox, y - bs.oy);
+    if (stage < 5) return;
+    if (info.turretM) {
+      const tq = TB.VX.qdir(b ? b.tdir : -Math.PI / 4), ta = tq / VQ * Math.PI * 2;
+      const ts = TB.VX.sprite(['vbt', kind, team, tq, Z].join('|'), () => TB.VX.render(info.turretM, ta, team, Z, { noShadow: true }));
+      const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
+      const [px, py, pz] = info.pivot;
+      g.drawImage(ts.c, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z) - ts.ox, Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2 - pz) * Z) - ts.oy);
+    }
+    if (info.part) {
+      const fr = Math.floor(time * 5 + (b ? b.id : 0)) % 16;
+      const ps = TB.VX.sprite(['vbp', info.part.kind, fr, team, Z].join('|'), () => TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, { noShadow: true }));
+      const [px, py, pz] = info.part.pivot;
+      g.drawImage(ps.c, Math.round(x + (px - py) * Z) - ps.ox, Math.round(y + ((px + py) / 2 - pz) * Z) - ps.oy);
+    }
+  }
   function treeSprite(v, sc, Z) {
+    const sb = Math.round(sc * 8) / 8;
+    return TB.VX.sprite('vtree|' + v + '|' + sb + '|' + Z, () => TB.VX.render(TB.VXM.nature('tree', v), 0, 2, Z, { scale: sb * 0.95 }));
+  }
+  function oreSprite(n, v, Z) {
+    return TB.VX.sprite('vore|' + n + '|' + v + '|' + Z, () => TB.VX.render(TB.VXM.nature('ore', n * 2 + 1, v), 0, 2, Z));
+  }
+  function treeSpriteOld(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
     return TB.PX.cached('t|' + v + '|' + sb + '|' + Z, 60 * sb * Z, 74 * sb * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
@@ -874,7 +960,7 @@ TB.R = (function () {
       return [(2 + 28 * sb) * Z, (2 + 64 * sb) * Z];
     });
   }
-  function oreSprite(n, v, Z) {
+  function oreSpriteOld(n, v, Z) {
     return TB.PX.cached('o|' + n + '|' + v + '|' + Z, 80 * Z, 56 * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
       const bx = 1000 + v * 3, by = 2000 + v * 5;
@@ -951,12 +1037,40 @@ TB.R = (function () {
 
     // Yer sathidagi effektlar
     for (const f of S.effects) {
-      if (f.type === 'scorch') {
+      if (f.type === 'scorch' && PXM) {
+        // piksel krater: qoraygan yer, chetlari dither bilan, katta portlashda vayronalar
+        const r = Math.max(3, Math.round(f.r * 1.4 / 2) * 2);
+        const sp = TB.VX.sprite('crater|' + r, () => {
+          const w = r * 2 + 4, h = r + 4, c = TB.PX.canvas(w, h), cg = c.getContext('2d');
+          const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+          for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+            const dx = (xx - w / 2) / r, dy = (yy - h / 2) / (r / 2), dd = dx * dx + dy * dy;
+            const th = BAY[(yy & 3) * 4 + (xx & 3)] / 16;
+            if (dd > 1 || dd > 0.45 + th * 0.55) continue;
+            cg.fillStyle = dd < 0.18 ? '#0f0c09' : dd < 0.45 ? '#1f1a14' : '#2e271d';
+            cg.fillRect(xx, yy, 1, 1);
+          }
+          if (r >= 12) for (let k = 0; k < r; k++) {
+            const a = TB.U.hash(r, k, 1) * 6.28, dd = 0.3 + TB.U.hash(r, k, 2) * 0.8;
+            cg.fillStyle = k % 3 ? '#5a554b' : '#80796b';
+            cg.fillRect(Math.round(w / 2 + Math.cos(a) * r * dd), Math.round(h / 2 + Math.sin(a) * r * dd / 2), 2, 1);
+          }
+          return { c, ox: w >> 1, oy: h >> 1 };
+        });
+        const [x, y] = L(f.x, f.y);
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, 2 * (1 - f.t / f.dur));
+        g.drawImage(sp.c, x - sp.ox, y - sp.oy); g.restore();
+      } else if (f.type === 'scorch') {
         const [x, y] = P(f.x, f.y);
         const a = 0.5 * (1 - f.t / f.dur);
         const gr = g.createRadialGradient(x, y, 1, x, y, f.r * 1.4);
         gr.addColorStop(0, `rgba(15,12,8,${a})`); gr.addColorStop(1, 'rgba(15,12,8,0)');
         g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, f.r * 1.4, f.r * 0.7, 0, 0, 7); g.fill();
+      } else if (f.type === 'corpse' && PXM && f.kind && TB.UNITS[f.kind]) {
+        const s2 = infSprite(f.kind, f.team, f.dir || 0, 5, Z);
+        const [x, y] = L(f.x, f.y);
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = f.t > f.dur - 1.5 ? (f.dur - f.t) / 1.5 : 1;
+        g.drawImage(s2.c, x - s2.ox, y - s2.oy); g.restore();
       } else if (f.type === 'corpse') {
         const [x, y] = P(f.x, f.y);
         g.fillStyle = `rgba(70,25,18,${0.6 * (1 - f.t / f.dur)})`;
@@ -973,6 +1087,18 @@ TB.R = (function () {
         const [qx, qy] = L(x * T + T / 2, y * T + T / 2);
         if (qx < -30 || qy < -30 || qx > VW * Z + 30 || qy > VH * Z + 30) continue;
         blit(oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z), qx, qy);
+      }
+      // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
+      for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+        const i = y * S.W + x;
+        if (S.terrain[i] !== 2 || !S.explored[i]) continue;
+        for (let k = 0; k < 2; k++) {
+          const ph = H(x, y, 200 + k), sp = 0.6 + ph * 0.8, life = (time * sp + ph * 5) % 3;
+          if (life > 1.2) continue;
+          const [qx, qy] = L(x * T + ((ph * 97 + time * 6) % T), y * T + H(x, y, 210 + k) * T);
+          g.fillStyle = life < 0.4 || life > 0.8 ? '#3e86aa' : '#8cc4dc';
+          g.fillRect(qx, qy, 3, 1); g.fillRect(qx + 1, qy - 1, 1, 1);
+        }
       }
       for (const w of S.wells) {
         if (!S.explored[w]) continue;
@@ -1066,14 +1192,16 @@ TB.R = (function () {
         }
         const e = it.e;
         if (e.t === 'b') {
-          if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
-          const [x, y] = L(e.tx * T, e.ty * T);
-          blit(buildingSprite(e.kind, e.owner, time + e.id, e, Z), x, y);
-          g.globalAlpha = 1;
+          if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, e.kind, e.owner, e, x, y, time, Z); }
+          else {
+            if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
+            const [x, y] = L(e.tx * T, e.ty * T);
+            blit(buildingSprite(e.kind, e.owner, time + e.id, e, Z), x, y);
+            g.globalAlpha = 1;
+          }
         } else if (TB.UNITS[e.kind].infantry) {
           const [x, y] = L(e.x, e.y);
-          const c = Math.cos(e.dir), s2 = Math.sin(e.dir), st = Math.sin(e.anim);
-          blit(TB.PX.soldier(e.kind, TB.TEAMS[e.owner], st > 0.35 ? 0 : st < -0.35 ? 2 : 1, c - s2 < 0), x, y);
+          drawInfantry(g, e, x, y, Z);
         } else {
           const d = TB.UNITS[e.kind];
           const [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
@@ -1338,7 +1466,8 @@ TB.R = (function () {
         poly(g, pts, ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)');
       }
       g.save(); g.globalAlpha = 0.6;
-      if (PXM) { g.setTransform(1, 0, 0, 1, 0, 0); const [x, y] = L(tx * T, ty * T); blit(buildingSprite(ui.placing, 0, time, null, Z), x, y); }
+      if (PXM && TB.VXB.has(ui.placing)) { g.setTransform(1, 0, 0, 1, 0, 0); const [x, y] = L((tx + d.w / 2) * T, (ty + d.h / 2) * T); drawBuildingVx(g, ui.placing, 0, null, x, y, time, Z); }
+      else if (PXM) { g.setTransform(1, 0, 0, 1, 0, 0); const [x, y] = L(tx * T, ty * T); blit(buildingSprite(ui.placing, 0, time, null, Z), x, y); }
       else drawBuilding(g, ui.placing, TB.TEAMS[0], tx, ty, d.w, d.h, time, null);
       g.restore();
     }

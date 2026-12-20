@@ -45,7 +45,7 @@ Hech qanday build kerak emas:
 - Veteranlik: 3 ta yo'q qilishda veteran (+25% zarar), 7 tada elita (+50% zarar, o'zini tiklaydi)
 
 **Imkoniyatlar:**
-- **Piksel-art grafika:** yagona palitra, har bir bino, texnika, daraxt va ruda aniq piksellarda, qora konturli; askarlar piksellab qo'lda chizilgan (yurish kadrlari bilan). Hammasi bir marta chizilib keshga olinadi, shuning uchun juda tez: telefon ekranida ~970, kompyuterda ~380 kadr/soniya (dasturiy renderda, 3D uslublardan 50-100 marta tez). Zoom uch pog'onali (1x, 2x, 3x), piksellar doim teng. O'yin hajmi ~0.8 MB
+- **Klassik RTS piksel-art grafika:** texnika, binolar, piyodalar, daraxt va qoyalar kichik voksel modellaridan har bir yo'nalish uchun piksel sprite'ga render qilinadi (90-yillar izometrik strategiyalaridagi kabi): 32 yo'nalish, aylanadigan minoralar, zanjir animatsiyasi, otishda tepki, qurilish iskalasi va shikast holatlari, qora kontur, metall yaltirashi va soyalar. Yer to'g'ridan-to'g'ri piksel-art sifatida yaratiladi, suv yuzasi jonli. HUD harbiy po'lat panel uslubida, piksel kursorlar bilan. Hammasi bir marta render qilinib keshga olinadi, shuning uchun o'yin 60 kadr/soniyada ishlaydi. Zoom 1x va 2x.
 - Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
@@ -66,7 +66,7 @@ Hech qanday build kerak emas:
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera |
-| Sichqoncha g'ildiragi | Zoom: 3 bosqich (1x, 2x, 3x) |
+| Sichqoncha g'ildiragi | Zoom: 1x yoki 2x |
 | H / Probel | Shtabga / tanlanganga o'tish |
 | Q / W / E / R | Binolar / Piyoda / Texnika / Havo va dengiz bo'limi |
 | Delete | Binoni sotish |

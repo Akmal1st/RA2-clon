@@ -54,7 +54,10 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/campaign.js` | `TB.Campaign`: missiyalar (`MISSIONS`), joylashtirish (`setup`), vazifalarni tekshirish (`check`, har soniyada `game.js` dan), HUD matni, progress (`temirboron.campaign`) |
 | `js/assetsfx.js` | Kenney Smoke Particles atlasi (`TB.FX_ATLAS`), `tools/build-fx.py` yaratadi |
 | `js/pixel.js` | `TB.PX`: piksel-art palitrasi (`PAL`), `quantize` (palitraga keltirish, qora kontur, bir xil shaffof soyalar), sprite keshi `cached`, qo'lda chizilgan askarlar `soldier`, piksel chiziq/ellips/belgilar |
-| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish, HP, tanlash, tuman, effektlar, mini-xarita. Binolar, texnika, daraxtlar va ruda bir marta vektor bilan `PSC` (0.5) masshtabida chizilib `TB.PX` keshiga olinadi (`buildingSprite`, `unitSprite`, `treeSprite`, `oreSprite`), har kadrda faqat ko'chiriladi |
+| `js/voxel.js` | `TB.VX`: voksel modellar quruvchisi (`box`, `slope`, `cyl*`, `rod`, `sphere`, `prism`, `paint`), materiallar (`M`, jamoa rampalari) va renderer `render(model, angle, team, Z, opts)`: 32 yo'nalish, pog'onali yorug'lik, metall yaltirashi, qora kontur, ichki chiziqlar, soya. `sprite(key, make)` keshi |
+| `js/vxmodels.js` | `TB.VXM`: texnika (korpus + minora + `pivot`, zanjir kadrlari), piyodalar (`inf(kind, pose)`: 0-3 yurish, 4 otish, 5 yiqilgan), daraxt/qoya/ruda (`nature`) |
+| `js/vxbuild.js` | `TB.VXB`: binolar (`get(kind, stage, dmg, on, charge)`: qurilish 0-4, butun 5, shikast 1-2, chiroq kadri), minorali binolar va radar likopchasi (`part`) |
+| `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish, HP, tanlash, tuman, effektlar, mini-xarita. Binolar, texnika, piyodalar, daraxtlar, qoyalar va ruda voksel modellardan piksel sprite'ga render qilinib keshlanadi (`drawBuildingVx`, `drawVehicle`, `drawInfantry`), yer `buildTerrain` da to'g'ridan-to'g'ri piksel-art sifatida yaratiladi. `PSC = 1` |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
 | `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, sensorli boshqaruv (`setupTouch`, `tapAt`, `#touchbar`), yon panel, menyular, asosiy tsikl, avtomatik saqlash. Telefonda (`body.touch`) chekka bo'ylab kamera siljishi o'chiriladi |
 
@@ -62,10 +65,10 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 
 - **Koordinatalar:** dunyo piksellarda, x sharqqa, y janubga, z yuqoriga. Bitta katak `TB.TILE = 32`. Izometrik proyeksiya: `TB.Iso.toScreen(x, y, z) = [x - y, (x + y) / 2 - z]`.
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
-- **Grafika:** faqat piksel-art. `ui.js` dunyoni `TB.R.PSC` masshtabidagi kichik canvasga chizadi va butun songa (1x/2x/3x) qirrali kattalashtiradi, shuning uchun `zoom` faqat 0.5, 1, 1.5 (`ZOOMS`). Yangi rang kerak bo'lsa `TB.PX.PAL` ga qo'shing. Sprite kaliti animatsiya kadri, yo'nalish (16), qurilish darajasi va h.k. ni o'z ichiga oladi; yangi holat qo'shsangiz kalitga ham qo'shing. Grafika sozlamalari va `G` tugmasi yo'q.
+- **Grafika:** faqat piksel-art. `ui.js` dunyoni `TB.R.PSC` masshtabidagi kichik canvasga chizadi va butun songa qirrali kattalashtiradi, shuning uchun `zoom` faqat 1 va 2 (`ZOOMS`). Yangi rang kerak bo'lsa `TB.PX.PAL` ga qo'shing. Sprite kaliti animatsiya kadri, yo'nalish (16), qurilish darajasi va h.k. ni o'z ichiga oladi; yangi holat qo'shsangiz kalitga ham qo'shing. Grafika sozlamalari va `G` tugmasi yo'q.
 - **Yangi bino yoki birlik qo'shish:**
   1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham).
-  2. 2D ko'rinish uchun `render.js` dagi `drawBuilding` / `UNIT_LAYERS` ga qo'shing.
+  2. Ko'rinish uchun `vxbuild.js` (bino) yoki `vxmodels.js` (texnika/piyoda) ga voksel model yozing.
   3. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
 - **PWA:** `manifest.webmanifest`, `icons/`, `sw.js` (avval tarmoq, keyin kesh). Yangi JS fayl qo'shsangiz uni `sw.js` dagi `FILES` ro'yxatiga yozing va `VERSION` ni oshiring. Service worker faqat http(s) da ro'yxatdan o'tadi.
 - **Dala ta'miri** (`game.js`, `fieldRepair`): texnika zavodi yonida to'xtagan texnika har soniyada 4% tiklanadi. AI (`ai.js`) 30% dan past texnikani `u.retreat` bilan zavodga chekintiradi.

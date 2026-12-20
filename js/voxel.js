@@ -98,6 +98,13 @@ TB.VX = (function () {
     20: { name: 'fire', glow: '#ff8a2a' },
     21: { name: 'khaki', r: ['#2a2516', '#463d24', '#665a37', '#88794b', '#a99962'], hl: '#d2c38c', metal: 0.4 },
     22: { name: 'water', r: ['#0b1d2e', '#123049', '#1a4566', '#285f86', '#3e7ea6'], hl: '#a8d4e6' },
+    23: { name: 'skin', r: ['#3b2416', '#5e3a22', '#875733', '#a87348', '#c99c76'], hl: '#e2bf9c' },
+    25: { name: 'leaf', r: ['#13230c', '#1e3712', '#2c4f19', '#3f6b22', '#58892e'], hl: '#86b04a' },
+    26: { name: 'pine', r: ['#0c1a10', '#132817', '#1c3a20', '#27502a', '#356636'], hl: '#5a8a52' },
+    27: { name: 'rock', r: ['#2c2924', '#433f37', '#5d574c', '#787064', '#958c7e'], hl: '#b8af9e' },
+    28: { name: 'bark', r: ['#1e140b', '#2f2012', '#42301b', '#574026', '#6c5232'], hl: '#8a6c48' },
+    29: { name: 'leafL', r: ['#1d300f', '#2c4815', '#3f621d', '#567f27', '#729c34'], hl: '#a3c561' },
+    24: { name: 'blood', r: ['#2a0806', '#420d09', '#5c130d', '#761c12', '#8e2518'], hl: '#a83020' },
   };
   const M = {}; for (const k in MAT) M[MAT[k].name] = +k;
 
@@ -229,7 +236,7 @@ TB.VX = (function () {
       if (!r.glow) {
         // ichki chiziqlar: qo'shni piksel ancha oldinda bo'lsa (chuqurlik sakrashi) — bir pog'ona qorong'i
         const d = depth[o];
-        const jump = 1.6 * s;
+        const jump = 4.2 * s;
         if ((px > 0 && mat[o - 1] && depth[o - 1] - d > jump) || (py > 0 && mat[o - W] && depth[o - W] - d > jump) ||
             (px < W - 1 && mat[o + 1] && depth[o + 1] - d > jump) || (py < Hh - 1 && mat[o + W] && depth[o + W] - d > jump)) l -= 1.3;
         l += (BAYER[(py & 3) * 4 + (px & 3)] / 16 - 0.5) * 0.45 - dk;
