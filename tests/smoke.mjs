@@ -46,12 +46,21 @@ const res = await page.evaluate(() => {
   const S2 = TB.Game.deserialize(JSON.parse(json));
   for (let i = 0; i < 300; i++) TB.Game.step(S2, TB.TICK);
   const mine = S.entities.filter((e) => e.owner === 0 && !e.dead);
-  return { placed, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
+  // Dala ta'miri: zavod yonida turgan shikastlangan tank tiklanadi
+  const fac = S.entities.find((e) => e.owner === 0 && e.kind === 'factory' && !e.dead);
+  let repaired = false;
+  if (fac) {
+    const tk = E.createUnit(S, 0, 'ltank', (fac.tx + fac.w / 2) * TB.TILE, (fac.ty + fac.h + 1) * TB.TILE);
+    tk.hp = 50; st(30 * 6);
+    repaired = tk.hp > 80;
+  }
+  return { placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };
 });
 console.log(res);
 if (res.placed.includes(false)) fail('bino joylashmadi');
 if (res.units < 4) fail('birliklar ishlab chiqarilmadi');
 if (res.loadedEntities < 5) fail('saqlash/yuklash');
+if (!res.repaired) fail("dala ta'miri ishlamadi");
 
 await page.keyboard.press('h');
 await page.waitForTimeout(1000);

@@ -164,6 +164,27 @@ TB.Game = (function () {
   }
 
   // ---------- Simulyatsiya qadami ----------
+  // Dala ta'miri: texnika zavodi yonida (4.5 katak) to'xtab turgan texnika sekin tiklanadi.
+  // Har ikki tomon uchun bir xil: soniyasiga 4% sog'liq, narxi binolar ta'miri kabi.
+  function fieldRepair(S) {
+    const shops = S.entities.filter((e) => !e.dead && e.t === 'b' && e.kind === 'factory' && e.built >= 1 && e.owner < 2);
+    if (!shops.length) return;
+    const R = TB.TILE * 4.5;
+    for (const u of S.entities) {
+      if (u.dead || u.t !== 'u' || u.owner > 1) continue;
+      const d = TB.UNITS[u.kind];
+      if (d.infantry || d.air || d.naval || u.hp >= d.hp || u.target || (u.path && u.path.length)) continue;
+      const shop = shops.find((b) => b.owner === u.owner && Math.hypot(u.x - (b.tx + b.w / 2) * TB.TILE, u.y - (b.ty + b.h / 2) * TB.TILE) < R);
+      if (!shop) continue;
+      const p = S.players[u.owner];
+      const heal = Math.min(d.hp - u.hp, d.hp * 0.04);
+      const cost = (heal / d.hp) * d.cost * 0.3;
+      if (p.credits < cost) continue;
+      p.credits -= cost; u.hp += heal;
+      if (Math.random() < 0.5) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: 8, t: 0, dur: 0.3, r: 3 });
+    }
+  }
+
   function step(S, dt) {
     S.time += dt;
     for (let o = 0; o < 2; o++) S.cache[o].counts = TB.E.ownedCounts(S, o);
@@ -177,6 +198,8 @@ TB.Game = (function () {
       else TB.E.updateBuilding(S, e, dt);
     }
     TB.E.separate(S);
+    S.repT = (S.repT || 0) - dt;
+    if (S.repT <= 0) { S.repT = 1; fieldRepair(S); }
     TB.E.updateProjectiles(S, dt);
     TB.E.updateStrikes(S, dt);
     // Yonayotgan binolardan tutun

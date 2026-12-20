@@ -174,10 +174,22 @@ TB.AI = (function () {
     const gx = base.x + (playerBase.x - base.x) * 0.22, gy = base.y + (playerBase.y - base.y) * 0.22;
     ai.gather = { x: gx, y: gy };
 
+    // Og'ir shikastlangan texnikani zavod yoniga chekintirish (u yerda dala ta'miri bor)
+    const shop = S.entities.find((e) => !e.dead && e.owner === 1 && e.kind === 'factory' && e.built >= 1);
+    for (const u of army) {
+      const d = TB.UNITS[u.kind];
+      if (d.infantry || d.air || d.naval) continue;
+      if (!u.retreat && shop && u.hp < d.hp * 0.3) {
+        u.retreat = true; u.wave = false; u.target = 0;
+        E().orderMove(S, u, (shop.tx + shop.w / 2) * T + (Math.random() - 0.5) * T * 3, (shop.ty + shop.h + 1.5) * T);
+      } else if (u.retreat && (u.hp >= d.hp * 0.9 || !shop)) u.retreat = false;
+    }
+    const fighting = army.filter((u) => !u.retreat);
+
     // 4. Mudofaa
     if (ai.attacked && S.time - ai.attacked.t < 4) {
       const a = ai.attacked;
-      for (const u of army) {
+      for (const u of fighting) {
         if (u.wave) continue;
         if (Math.hypot(u.x - base.x, u.y - base.y) < T * 22 && (u.order.type === 'idle')) {
           E().orderMove(S, u, a.x, a.y, true);
@@ -186,7 +198,7 @@ TB.AI = (function () {
     }
 
     // 5. Hujum to'lqinlari
-    const idle = army.filter((u) => !u.wave);
+    const idle = fighting.filter((u) => !u.wave);
     for (const u of idle) {
       if (u.order.type === 'idle' && !u.target && Math.hypot(u.x - gx, u.y - gy) > T * 5 && !TB.UNITS[u.kind].naval) {
         E().orderMove(S, u, gx + (Math.random() - 0.5) * T * 4, gy + (Math.random() - 0.5) * T * 4, true);
@@ -203,7 +215,7 @@ TB.AI = (function () {
       }
     }
     // Hujumdagi birliklarga yangi nishon
-    for (const u of army) {
+    for (const u of fighting) {
       if (!u.wave || u.order.type !== 'idle' || u.target) continue;
       const tgt = enemyTarget(S, u);
       if (tgt) E().orderMove(S, u, tgt.x, tgt.y, true);
