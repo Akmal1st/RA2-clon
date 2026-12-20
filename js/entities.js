@@ -15,6 +15,7 @@ TB.E = (function () {
 
   function markBld(S, b, val) {
     for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) S.bld[y * S.W + x] = val;
+    S.bldVer = (S.bldVer || 0) + 1; // yo'l topish hududlari qayta hisoblansin
   }
   E.markBld = markBld;
 
@@ -81,17 +82,20 @@ TB.E = (function () {
   };
 
   // ---------- Harakat ----------
-  function setPath(S, u, px, py) {
+  // avoid: ixtiyoriy band kataklar xaritasi (tiqilib qolganda boshqa birliklarni aylanib o'tish uchun)
+  function setPath(S, u, px, py, avoid) {
     const [sx, sy] = E.tileOf(u);
+    const d = TB.UNITS[u.kind];
     const gx = U.clamp(Math.floor(px / T), 0, S.W - 1), gy = U.clamp(Math.floor(py / T), 0, S.H - 1);
     const mode = E.moveMode(u.kind);
     if (mode === 'air') {
       u.path = [{ x: U.clamp(px, 4, S.W * T - 4), y: U.clamp(py, 4, S.H * T - 4) }]; u.pi = 0;
       return true;
     }
-    const p = TB.Path.find(S, sx, sy, gx, gy, 5000, mode);
+    const p = TB.Path.find(S, sx, sy, gx, gy, S.W * S.H, mode, { avoid, wide: !d.infantry && d.radius >= 11 });
     if (!p) { u.path = null; return false; }
     u.path = p.map((i) => ({ x: (i % S.W) * T + T / 2, y: ((i / S.W) | 0) * T + T / 2 }));
+    u.stuckT = 0;
     // Oxirgi nuqta aniq maqsad bo'lsin (agar o'sha katak bo'lsa)
     if (u.path.length) {
       const l = u.path[u.path.length - 1];
@@ -99,8 +103,22 @@ TB.E = (function () {
     } else if (TB.Path.passable(S, gy * S.W + gx, mode)) {
       u.path.push({ x: px, y: py });
     }
+    // Katakma-katak zigzag o'rniga to'g'ri chiziqlar: ko'rinadigan eng uzoq nuqtaga to'g'ridan-to'g'ri
+    u.path = TB.Path.smooth(S, u.x, u.y, u.path, d.infantry ? 3 : d.radius * 0.6, mode);
     u.pi = 0;
     return true;
+  }
+
+  // Yaqin atrofdagi to'xtab turgan boshqa birliklar egallagan kataklar
+  function occupied(S, u) {
+    const W = S.W, m = new Uint8Array(W * S.H), air = E.isAir(u);
+    for (const v of S.entities) {
+      if (v.dead || v.t !== 'u' || v === u || E.isAir(v) !== air) continue;
+      if (Math.abs(v.x - u.x) > T * 8 || Math.abs(v.y - u.y) > T * 8) continue;
+      if (v.path && v.path.length) continue; // harakatdagilar o'tib ketadi
+      m[Math.floor(v.y / T) * W + Math.floor(v.x / T)] = 1;
+    }
+    return m;
   }
   E.setPath = setPath;
 
@@ -120,12 +138,31 @@ TB.E = (function () {
     } else u.dir = ang;
     const step = speed * dt;
     u.anim += dt * speed * 0.15;
+    // Tiqilib qolishni aniqlash: oldinga qarab turib ham deyarli siljimasa (boshqa birliklar to'sgan)
+    if (u.px !== undefined && !d.air && speed >= d.speed * 0.9) {
+      const moved = Math.hypot(u.x - u.px, u.y - u.py);
+      if (moved < step * 0.3) u.stuckT = (u.stuckT || 0) + dt;
+      else u.stuckT = Math.max(0, (u.stuckT || 0) - dt * 0.5);
+      if (u.stuckT > 1.1) {
+        const goal = u.path[u.path.length - 1];
+        u.stuckN = (u.stuckN || 0) + 1;
+        u.px = undefined;
+        // maqsad juda yaqin va band bo'lsa — yetib keldi deb hisoblaymiz (olomon ichida itarishmaslik uchun)
+        if (Math.hypot(goal.x - u.x, goal.y - u.y) < T * (1.2 + u.stuckN * 0.4)) { u.path = null; u.stuckN = 0; return true; }
+        setPath(S, u, goal.x, goal.y, occupied(S, u));
+        return false;
+      }
+    }
+    u.px = u.x; u.py = u.y;
     // Yo'lda paydo bo'lgan to'siqni tekshirish
+    // (tekislangan yo'lda nuqtalar uzoq, shuning uchun oldindagi katak ham tekshiriladi)
+    const la = Math.min(dist, T * 0.8);
     const ti = Math.floor(wp.y / T) * S.W + Math.floor(wp.x / T);
-    if (S.bld[ti] && !d.air) { setPath(S, u, u.path[u.path.length - 1].x, u.path[u.path.length - 1].y); return false; }
+    const ta = Math.floor((u.y + dy / (dist || 1) * la) / T) * S.W + Math.floor((u.x + dx / (dist || 1) * la) / T);
+    if ((S.bld[ti] || S.bld[ta]) && !d.air) { setPath(S, u, u.path[u.path.length - 1].x, u.path[u.path.length - 1].y); return false; }
     if (dist <= step) {
       u.x = wp.x; u.y = wp.y; u.pi++;
-      if (u.pi >= u.path.length) { u.path = null; return true; }
+      if (u.pi >= u.path.length) { u.path = null; u.stuckN = 0; u.px = undefined; return true; }
     } else {
       u.x += (dx / dist) * step; u.y += (dy / dist) * step;
     }

@@ -23,6 +23,8 @@ jobs:
         run: node tests/campaign.mjs
       - name: Telefon (sensor) sinovi
         run: node tests/touch.mjs
+      - name: Yo'l topish sinovi
+        run: node tests/pathfinding.mjs
       - name: Skrinshotlar
         if: always()
         uses: actions/upload-artifact@v4

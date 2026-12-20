@@ -48,7 +48,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/storage.js` | `TB.Storage`: localStorage (profil, tarix, sozlamalar, saqlash slotlari) |
 | `js/audio.js` | WebAudio bilan sintezlangan ovoz va musiqa |
 | `js/map.js` | Protsedural, 180° simmetrik xarita. Pastki yarmi yuqori yarmidan ko'chiriladi, shuning uchun yangi xususiyatni yuqori yarmiga (`starts[1]` yoniga) qo'ying |
-| `js/path.js` | A* (binary heap, 8 yo'nalish, `land`/`water`/`air` rejimlari) |
+| `js/path.js` | A* (binary heap, 8 yo'nalish, `land`/`water`/`air` rejimlari), mintaqalar (yetib bo'lmaydigan nishon → eng yaqin nuqta), yo'lni tekislash (string pulling), band kataklarni aylanib o'tish; sinov: `tests/pathfinding.mjs` |
 | `js/entities.js` | `TB.E`: birlik/bino yaratish, harakat, jang, snaryadlar, ruda, ishlab chiqarish navbatlari, garnizon, muhandis, superqurollar, veteranlik |
 | `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis. `ai.mode`: `'off'` (qurmaydi, hujum qilmaydi, faqat turgan joyida himoyalanadi va binolarini ta'mirlaydi), `'defend'` (quradi, hujum qilmaydi; hozircha missiyalarda ishlatilmaydi), boshqa qiymat yoki yo'q bo'lsa odatiy. AI tuman bilan cheklangan (`updateVision`, `ai.seen`): faqat o'zi ko'rgan nishonlarni biladi, kemalarni faqat suv yonidagi nishonga yuboradi |
 | `js/campaign.js` | `TB.Campaign`: missiyalar (`MISSIONS`), joylashtirish (`setup`), vazifalarni tekshirish (`check`, har soniyada `game.js` dan), HUD matni, progress (`temirboron.campaign`) |
