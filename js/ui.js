@@ -711,7 +711,9 @@ TB.UI = (function () {
   function starsHtml(n) { return '<span class="stars">' + [1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('') + '</span>'; }
   function showCampaign() {
     const C = TB.Campaign, p = C.progress();
-    const cols = C.CHAPTERS.map((ch) => {
+    const tut = C.CHAPTERS.filter((ch) => ch.tutorial).map((ch) => C.chapterMissions(ch.id).map((m) =>
+      `<button class="mission tutorial" data-go="briefing" data-arg="${m.id}"><span class="mnum">?</span><span class="mname">${ch.name}: ${m.title}<small>Yangi boshlovchilar uchun: baza, iqtisod, qo'shin va hujum</small></span>${starsHtml(p.stars[m.id] || 0)}</button>`).join('')).join('');
+    const cols = C.CHAPTERS.filter((ch) => !ch.tutorial).map((ch) => {
       const f = TB.FACTIONS[ch.faction];
       const rows = C.chapterMissions(ch.id).map((m, i) => {
         const open = C.unlocked(m.id, p);
@@ -726,6 +728,7 @@ TB.UI = (function () {
       <div class="radios" id="camp-diff">
         ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="cdiff" value="${k}" ${k === campDiff ? 'checked' : ''}> ${d.name}</label>`).join('')}
       </div>
+      ${tut}
       <div class="chapters">${cols}</div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
     document.querySelectorAll('input[name=cdiff]').forEach((r) => { r.onchange = () => { campDiff = r.value; }; });
@@ -738,7 +741,7 @@ TB.UI = (function () {
       <div class="brief-head" style="border-color:${f.color}"><div class="muted">${f.name} · ${m.place}</div><h2>${m.title}</h2></div>
       <div class="briefing">${m.briefing.map((t) => `<p>${t}</p>`).join('')}</div>
       <h3>Vazifalar</h3>
-      <ul class="objlist">${m.objectives.map((o) => `<li>${o.text}</li>`).join('')}</ul>
+      <ul class="objlist">${(m.seq ? m.objectives.slice(0, 1) : m.objectives).map((o) => `<li>${o.text}</li>`).join('')}${m.seq ? '<li class="muted">Keyingi vazifalar birin-ketin ochiladi</li>' : ''}</ul>
       <div class="muted">Qiyinlik: ${TB.DIFFICULTY[campDiff].name}</div>
       <div class="menu row"><button data-go="campaign">Orqaga</button><button data-go="startMission" data-arg="${m.id}" class="primary">Boshlash</button></div>`);
     ui.back = showCampaign;
@@ -749,7 +752,7 @@ TB.UI = (function () {
     el.style.display = 'block';
     const m = TB.Campaign.get(S.mission.id);
     el.innerHTML = `<div class="ot">${m.title}</div>` + TB.Campaign.hud(S).map((o) =>
-      `<div class="oi ${o.state}">${o.state === 'done' ? '✓' : o.state === 'fail' ? '✕' : '○'} ${o.text}</div>`).join('');
+      `<div class="oi ${o.state}">${o.state === 'done' ? '✓' : o.state === 'fail' ? '✕' : '○'} ${o.text}</div>` + (o.hint ? `<div class="ohint">${o.hint}</div>` : '')).join('');
   }
 
   function showLoad() {
@@ -918,7 +921,7 @@ TB.UI = (function () {
       const m = TB.Campaign.get(id);
       startGame(TB.Game.newMission(m, campDiff));
       notify(`Missiya: ${m.title}`);
-      m.objectives.forEach((o) => notify('Vazifa: ' + o.text));
+      (m.seq ? m.objectives.slice(0, 1) : m.objectives).forEach((o) => notify('Vazifa: ' + o.text));
     },
     retryMission: (id) => ACTIONS.startMission(id),
     load: showLoad,

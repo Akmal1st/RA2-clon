@@ -113,6 +113,8 @@ button.danger { background: #4a1f1a !important; border-color: #a0443a !important
 #objectives .oi { color: #dfe8d8; margin: 2px 0; }
 #objectives .oi.done { color: #7fd36a; text-decoration: line-through; text-decoration-color: rgba(127, 211, 106, 0.5); }
 #objectives .oi.fail { color: #ff6a5a; }
+#objectives .ohint { color: #f0e6c0; background: rgba(240, 200, 96, 0.12); border-left: 2px solid #f0c860; margin: 3px 0 4px 14px; padding: 3px 6px; font-size: 12px; }
+.mission.tutorial { width: 100%; margin-bottom: 10px; border-color: #f0c860; }
 .chapters { display: flex; gap: 16px; margin: 12px 0; }
 .chapter { flex: 1; min-width: 260px; }
 .chapter h3 { margin: 4px 0 0; }

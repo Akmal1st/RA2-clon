@@ -8,11 +8,32 @@ TB.Campaign = (function () {
   // base: tayyor bino ro'yxati (start nuqtasiga nisbatan, dushman tomonga qarab).
   // units: [tur, soni]. ai: 'off' (faqat himoya), 'defend' (quradi, hujum qilmaydi), 'waves' (hujum qiladi).
   const CHAPTERS = [
+    { id: 'oquv', name: "O'quv mashg'uloti", faction: 0, tutorial: true },
     { id: 'ittifoq', name: "Shimoliy Ittifoq yo'li", faction: 0 },
     { id: 'legion', name: "Qizil Qum yo'li", faction: 1 },
   ];
 
   const MISSIONS = [
+    {
+      id: 'tut', chapter: 'oquv', title: "Birinchi qadamlar", place: "O'quv poligoni, ertalab",
+      seed: 1201, size: 40, seq: true,
+      briefing: [
+        "Xush kelibsiz, kursant! Bu mashg'ulotda baza qurish, pul topish, qo'shin tayyorlash va hujum qilishni o'rganasiz.",
+        "Vazifalar birin-ketin ochiladi. Har bir vazifa ostida nima qilish kerakligi yozilgan maslahat chiqadi.",
+        "Instruktor Sabo: \"Poligonda xato qilish mumkin. Jangda esa yo'q. Shuning uchun hammasini shu yerda sinab ko'ring.\"",
+      ],
+      player: { credits: 6000, base: [], units: [['mcv', 1], ['ltank', 2]] },
+      enemy: { credits: 0, ai: 'off', base: [['barracks', 3, 2], ['power', 6, 1]], units: [['rifle', 2]] },
+      objectives: [
+        { type: 'build', kind: 'hq', text: "Shtabni joylashtiring", hint: "Ko'chma shtab mashinasini (MQM) bosib tanlang, keyin D tugmasini yoki pastdagi «Joylashtirish» tugmasini bosing." },
+        { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "O'ng paneldagi «Binolar» bo'limidan Elektr stansiyasini bosing. Tayyor bo'lgach, shtab yonidagi bo'sh joyga qo'ying." },
+        { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yig'uvchi mashina keladi. U oltin rangli rudani yig'ib pulga aylantiradi." },
+        { type: 'build', kind: 'barracks', text: "Kazarma quring", hint: "Kazarma piyoda askarlarni tayyorlaydi. Energiya yetmasa, qurilish sekinlashadi: yuqoridagi chaqmoq belgisiga qarang." },
+        { type: 'train', kind: 'rifle', n: 4, text: "4 ta avtomatchi tayyorlang", hint: "«Piyoda» bo'limida Avtomatchini 4 marta bosing. Askarlar kazarmadan chiqib keladi." },
+        { type: 'destroyAll', text: "Dushman postini yo'q qiling", hint: "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), so'ng dushman binosini o'ng tugma bilan bosing (telefonda shunchaki bosing)." },
+      ],
+      lose: 'units',
+    },
     {
       id: 'it1', chapter: 'ittifoq', title: 'Birinchi uchqun', place: "Oqtosh vodiysi, tong",
       seed: 4127, size: 48,
@@ -213,6 +234,7 @@ TB.Campaign = (function () {
       case 'protect': { const b = tagged(S, o.tag); return !b || b.dead || b.owner !== 0 ? 'fail' : 'hold'; }
       case 'capture': { const b = tagged(S, o.tag); if (!b || b.dead) return 'fail'; return b.owner === 0 ? 'done' : ''; }
       case 'harvest': return p.stats.harvested >= o.amount ? 'done' : '';
+      case 'train': return S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length >= o.n ? 'done' : '';
     }
     return '';
   }
@@ -221,9 +243,12 @@ TB.Campaign = (function () {
   function check(S) {
     const m = byId[S.mission.id];
     if (!m) return null;
-    let all = true;
+    let all = true, blocked = false;
     m.objectives.forEach((o, i) => {
       if (S.mission.done[i]) return;
+      // Ketma-ket missiyada (o'quv) faqat birinchi bajarilmagan vazifa tekshiriladi
+      if (m.seq && blocked) { all = false; return; }
+      if (m.seq) blocked = true;
       const st = objectiveState(S, o);
       if (st === 'fail') { S.mission.failed = o.text; }
       else if (st === 'done' && o.type !== 'protect') {
@@ -243,13 +268,22 @@ TB.Campaign = (function () {
   // HUD uchun: [{text, state: 'done'|'fail'|''}]
   function hud(S) {
     const m = byId[S.mission.id];
-    return m.objectives.map((o, i) => {
+    const list = m.objectives.map((o, i) => {
       let text = o.text;
       if (o.type === 'survive' && !S.mission.done[i]) text += ' · ' + TB.U.fmtTime(Math.max(0, o.time - S.time));
       if (o.type === 'harvest' && !S.mission.done[i]) text += ` · $${Math.floor(S.players[0].stats.harvested)}`;
       if (o.type === 'destroyKind' && !S.mission.done[i]) text += ' · ' + S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === o.kind).length + ' ta qoldi';
+      if (o.type === 'train' && !S.mission.done[i]) text += ' · ' + Math.min(o.n, S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length) + '/' + o.n;
       return { text, state: S.mission.done[i] ? 'done' : (S.mission.failed === o.text ? 'fail' : '') };
     });
+    // Ketma-ket missiyada keyingi vazifalar yashirin, joriy vazifa maslahati ko'rsatiladi
+    if (m.seq) {
+      const cur = S.mission.done.indexOf(false);
+      const shown = list.slice(0, cur < 0 ? list.length : cur + 1);
+      if (cur >= 0 && m.objectives[cur].hint) shown[cur].hint = m.objectives[cur].hint;
+      return shown;
+    }
+    return list;
   }
 
   // ---------- Progress (localStorage) ----------
