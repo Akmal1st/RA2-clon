@@ -6,12 +6,13 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs 8080",
-    "test": "node tests/smoke.mjs",
+    "test": "node tests/smoke.mjs && node tests/campaign.mjs && node tests/touch.mjs",
     "fetch-assets": "sh tools/fetch-kenney.sh",
     "build-models": "node tools/build-models.cjs .kenney/3d js/assets3d.js",
     "build-fx": "python3 tools/build-fx.py",
     "build-quaternius": "node tools/build-quaternius.mjs",
-    "build-textures": "python3 tools/build-textures.py"
+    "build-textures": "python3 tools/build-textures.py",
+    "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {
     "playwright": "^1.49.0"

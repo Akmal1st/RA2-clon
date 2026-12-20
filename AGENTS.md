@@ -35,7 +35,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring. Kampaniya: `node tests/campaign.mjs`, telefon/sensor: `node tests/touch.mjs`. Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (uchala sinov: `tests/smoke.mjs`, `tests/campaign.mjs`, `tests/touch.mjs`; bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -55,7 +55,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/assetsfx.js` | Kenney Smoke Particles atlasi (`TB.FX_ATLAS`), `tools/build-fx.py` yaratadi |
 | `js/render.js` | `TB.Iso` proyeksiyasi va `TB.R`: 2D izometrik chizish (`real`, `pixel` uslublari), 3D ustidagi qatlam (HP, tanlash, tuman, effektlar), mini-xarita |
 | `lib/three.min.js`, `lib/GLTFLoader.js` | three.js r147 (klassik global `THREE`) |
-| `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi |
+| `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi. `index.html` da yo'q: `render3d.js` dagi `ensureKenney()` uni faqat `'3d'` uslubi tanlanganda `<script>` bilan yuklaydi |
 | `js/assetsq.js` | Quaternius CC0 GLB modellari (`TB.QMODELS`: tanklar, shahar binolari), `tools/build-quaternius.mjs` yaratadi. `render3d.js` dagi `QSPEC`/`QHOUSES` faqat `realistic` uslubda ishlatadi, qolganlari `TB.MIL` modellari |
 | `js/assetstex.js` | Poly Haven CC0 fototeksturalari (`TB.TEXTURES`: grass, sand, rock, sky), `tools/build-textures.py` yaratadi. `render3d.js` dagi `photoGround()` ularni uchlardagi `splat` og'irliklari bo'yicha aralashtiradi (faqat `realistic`) |
 | `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
@@ -76,7 +76,11 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
   3. Eskiz uslubi uchun `models-mil.js` dagi `building()` / `vehicle()` / `soldier()` ga model yozing (o'lchamlar pikselda, birlik +X ga qaraydi, minora `turret` guruhida). Kenney uslubi uchun `render3d.js` dagi `BSPEC` / `USPEC` ga qo'shing; model `tools/build-models.cjs` ro'yxatida bo'lishi kerak.
   4. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
 - **Jamoa rangi:** Kenney Space modellaridagi `metalRed` materiali jamoa rangi bilan almashtiriladi.
-- **Yangi missiya qo'shish:** `campaign.js` dagi `MISSIONS` ga yozing. Bino koordinatalari start nuqtasiga nisbatan, musbat yo'nalish xarita markaziga (dushmanga) qarab; joy band bo'lsa eng yaqin bo'sh joy olinadi. Vazifa turlari: `build`, `destroyAll`, `destroyKind`, `destroyTag`, `survive`, `protect`, `capture`, `harvest`. `tag` bino ob'ektiga yoziladi va saqlashda saqlanadi. `lose`: `'base'` yoki `'units'`. Keyin `node tests/campaign.mjs` ni ishga tushiring: u har bir missiyada barcha bino va birliklar joylashganini tekshiradi.
+- **Grafika sifati** `settings.quality`: `'auto'`, `'high'`, `'mid'`, `'low'`. `render3d.js` dagi `QUALITY` jadvali piksel nisbati va soya xaritasini belgilaydi; `auto` FPS ni kuzatib pasaytiradi.
+- **PWA:** `manifest.webmanifest`, `icons/`, `sw.js` (avval tarmoq, keyin kesh). Yangi JS fayl qo'shsangiz uni `sw.js` dagi `FILES` ro'yxatiga yozing va `VERSION` ni oshiring. Service worker faqat http(s) da ro'yxatdan o'tadi.
+- **Dala ta'miri** (`game.js`, `fieldRepair`): texnika zavodi yonida to'xtagan texnika har soniyada 4% tiklanadi. AI (`ai.js`) 30% dan past texnikani `u.retreat` bilan zavodga chekintiradi.
+- **Saqlash:** `storage.js` dagi `set()` xotira to'lganda tarixni qisqartiradi va eski slotlarni o'chirib qayta urinadi; nima o'chirilgani `TB.Storage.freed` da.
+- **Yangi missiya qo'shish:** `campaign.js` dagi `MISSIONS` ga yozing. Bino koordinatalari start nuqtasiga nisbatan, musbat yo'nalish xarita markaziga (dushmanga) qarab; joy band bo'lsa eng yaqin bo'sh joy olinadi. Vazifa turlari: `build`, `destroyAll`, `destroyKind`, `destroyTag`, `survive`, `protect`, `capture`, `harvest`, `train` (`kind`, `n`). `seq: true` bo'lsa vazifalar ketma-ket ochiladi va joriy vazifaning `hint` matni ko'rsatiladi (o'quv missiyasi). `tutorial: true` bob kampaniya menyusida alohida tugma bo'lib chiqadi. `tag` bino ob'ektiga yoziladi va saqlashda saqlanadi. `lose`: `'base'` yoki `'units'`. Keyin `node tests/campaign.mjs` ni ishga tushiring: u har bir missiyada barcha bino va birliklar joylashganini tekshiradi.
 - **Effektlar** `S.effects` ga `{type, x, y, z, t, dur, r}` ko'rinishida qo'shiladi (`exp`, `smoke`, `fire`, `dust`, `flash`, `scorch`, `tracer`, `beam`, `flame`, `shock`, `spark`). `render.js` dagi `drawFx` sprite bilan chizadi.
 
 ## Assetlarni qayta yig'ish

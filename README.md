@@ -9,11 +9,15 @@ Hech qanday build kerak emas:
 - **Eng oddiy yo'l:** `index.html` faylini brauzerda oching (ikki marta bosish kifoya).
 - **Lokal server:** Windows'da `start.bat`, Linux/macOS'da `./start.sh` ni ishga tushiring, yoki `npm start` buyrug'ini bering. Brauzer `http://localhost:8080/` manzilida ochiladi. Node.js bo'lmasa skript Python'ning `http.server` idan foydalanadi.
 - **GitHub Pages:** repo sozlamalarida Pages'ni `main` branch, `/ (root)` ga yoqing.
+- **Telefonga o'rnatish:** o'yinni http(s) orqali (Pages yoki lokal server) oching va brauzer menyusidan "Bosh ekranga qo'shish" ni tanlang. O'yin ilova kabi to'liq ekranda ochiladi va bir marta yuklangandan keyin internetsiz ishlaydi.
 
 ### Ishlab chiquvchilar uchun
 
-- `npm install && npx playwright install chromium && npm test` buyrug'i tutun sinovini ishga tushiradi: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, saqlash/yuklash va 3D renderer tekshiriladi.
-- `node tests/campaign.mjs` kampaniyani sinaydi: har bir missiyaning joylashuvi, vazifalar mantiqi, saqlash/yuklash, menyu va progress.
+- `npm install && npx playwright install chromium && npm test` uchala sinovni ishga tushiradi:
+  - `tests/smoke.mjs`: qurilish, ishlab chiqarish, 2 daqiqalik simulyatsiya, dala ta'miri, saqlash/yuklash va 3D renderer;
+  - `tests/campaign.mjs`: har bir missiyaning joylashuvi, vazifalar mantiqi (o'quv missiyasining ketma-ketligi ham), saqlash/yuklash, menyu va progress;
+  - `tests/touch.mjs`: telefon rejimida sensorli boshqaruv.
+- GitHub Actions (`.github/workflows/tests.yml`) har bir PR'da shu sinovlarni avtomatik ishga tushiradi.
 - `npm run fetch-assets`, `npm run build-models` va `npm run build-fx` Kenney assetlarini qayta yig'adi.
 - AI agentlar (OpenCode va boshqalar) uchun qo'llanma: [AGENTS.md](AGENTS.md).
 
@@ -22,6 +26,8 @@ Hech qanday build kerak emas:
 **Fraksiyalar** (o'yin boshida tanlanadi, raqib ikkinchisini oladi):
 - **Shimoliy Ittifoq** (ko'k): Snayper, Lazer tanki, superqurol: Orbital zarba
 - **Qizil Qum Legioni** (qizil): Granatachi, Olovli tank, superqurol: Ballistik raketa
+
+**O'quv mashg'uloti** (Kampaniya menyusining yuqorisida): yangi boshlovchilar uchun. Vazifalar birin-ketin ochiladi va har birining ostida nima qilish kerakligi haqida maslahat chiqadi: shtabni joylashtirish, elektr stansiyasi, ruda zavodi, kazarma, askar tayyorlash va hujum.
 
 **Kampaniya** (asosiy menyu → Kampaniya): Temir vodiysi uchun urush haqida 6 ta hikoyali missiya, har bir tomon uchun 3 tadan. Har bir missiya brifingdan boshlanadi va o'z vazifalariga ega: postni yo'q qilish, minorani himoya qilib chidash, muhandis bilan texnologiya markazini egallash, bazasiz zarba guruhi bilan reyd, ruda yig'ish, superqurolni yo'q qilish. Vazifalar o'yin ekranining yuqori o'ng burchagida ko'rinadi. Missiya bajarilsa keyingisi ochiladi. Yulduzlar qiyinlikka qarab beriladi: Oson 1, O'rta 2, Qiyin 3.
 
@@ -43,12 +49,15 @@ Hech qanday build kerak emas:
 - **Qo'lda chizilgan (eskiz) uslub**: o'zimizning protsedural harbiy modellarimiz (sovutish minoralari, radar, angarlar, gusenitsali tanklar, vertolyot, kemalar, askarlar), qora siyoh konturlar, qalam shtrixlari, qog'oz teksturasi va panel detallari
 - Izometrik **Kenney 3D grafika**: [Kenney](https://kenney.nl) ning bepul (CC0) Space, Nature va Watercraft modellari, three.js (WebGL), quyosh soyalari, jamoa ranglari, aylanadigan minoralar, suv, sichqoncha g'ildiragi bilan zoom
 - Portlash, olov va tutun effektlari Kenney'ning **Smoke Particles** (CC0) sprite'laridan; shikastlangan binolar yonadi, askarlar yurganda qo'l-oyoqlari harakatlanadi, portlash joylarida kuygan izlar qoladi
+- **Grafika sifati** (Sozlamalar): Avtomatik, Yuqori, O'rta, Past. Avtomatik rejim telefonda O'rta darajadan boshlaydi va kadrlar soni past bo'lsa o'zi pasaytiradi (o'lcham va soyalar)
+- Kenney modellari (1.3 MB) faqat "3D modellar (Kenney)" uslubi tanlanganda yuklanadi, shuning uchun o'yin tezroq ochiladi
 - Besh grafika uslubi: **Realistik 3D** (standart), **Qo'lda chizilgan**, **Kenney 3D**, **Chizilgan 2D** va **Pikselli (retro)**, Sozlamalarda yoki `G` tugmasi bilan almashtiriladi. WebGL ishlamasa o'yin avtomatik 2D ga o'tadi
 - Protsedural, simmetrik xaritalar (3 o'lcham, seed bo'yicha takrorlanadi)
 - Ruda iqtisodi, qayta o'sadigan konlar, energiya tizimi (energiya yetmasa qurilish sekinlashadi)
 - Tuman (fog of war), radar bilan mini-xarita
 - Zirh/kallak tizimi: har bir qurol har xil nishonga har xil samarali
-- 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum to'lqinlari yuboradi, bazasini himoya qiladi
+- 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum to'lqinlari yuboradi, bazasini himoya qiladi, binolarini ta'mirlaydi va og'ir shikastlangan texnikani ta'mirga olib qaytadi
+- **Dala ta'miri:** texnika zavodi yonida to'xtab turgan texnika sekin tiklanadi (narxi binolar ta'miri kabi)
 - Guruhlar (Ctrl+1..9), hujumkor yurish, yig'ilish nuqtasi, ta'mirlash, sotish, veteranlik yulduzlari
 - WebAudio bilan sintezlangan ovoz effektlari va fon musiqasi
 
@@ -88,7 +97,9 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 - `temirboron.profile`: umumiy statistika (o'yinlar, g'alabalar, eng yaxshi ball, eng tez g'alaba, qiyinlik bo'yicha natijalar va h.k.)
 - `temirboron.history`: oxirgi 50 ta o'yin natijasi
 - `temirboron.save.auto`, `temirboron.save.1..3`: saqlangan o'yinlar (avtosaqlash har 60 soniyada va sahifa yopilganda)
-- `temirboron.settings`: ovoz, musiqa, kamera tezligi
+- `temirboron.settings`: ovoz, musiqa, kamera tezligi, grafika uslubi va sifati, yorqinlik
+
+Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'chirib qayta urinadi va bu haqda xabar beradi. "Yuklash" oynasida band joy ko'rsatiladi.
 - `temirboron.campaign`: kampaniya progressi (yulduzlar, eng tez vaqt)
 
 ## Kod tuzilishi
