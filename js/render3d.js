@@ -8,6 +8,20 @@ TB.R3 = (function () {
   const HALF_PI = Math.PI / 2;
   let renderer = null, scene = null, camera = null, sun = null, hemi = null, glCanvas = null;
   let ready = false, failed = false, loading = false;
+  // Kenney modellari (1.3 MB) faqat "3D modellar (Kenney)" uslubi tanlanganda yuklanadi
+  let kenneyReady = false, kenneyRequested = false;
+  function ensureKenney() {
+    if (kenneyReady || loading) return;
+    if (TB.MODELS3D) { loadModels(); return; }
+    if (kenneyRequested) return;
+    kenneyRequested = true;
+    loading = true;
+    const s = document.createElement('script');
+    s.src = 'js/assets3d.js';
+    s.onload = () => { loading = false; if (TB.MODELS3D) loadModels(); };
+    s.onerror = () => { loading = false; console.warn('assets3d.js yuklanmadi'); };
+    document.head.appendChild(s);
+  }
   const models = {};
   let world = null, curS = null;
   const objs = new Map();
@@ -119,7 +133,7 @@ TB.R3 = (function () {
     loading = true;
     const names = Object.keys(TB.MODELS3D.glb);
     let left = names.length;
-    const done = () => { if (--left === 0) { ready = Object.keys(models).length > 0; loading = false; } };
+    const done = () => { if (--left === 0) { kenneyReady = true; loading = false; curS = null; } };
     const loaders = {};
     for (const n of names) {
       const kit = TB.MODELS3D.kit[n];
@@ -222,7 +236,7 @@ TB.R3 = (function () {
 
   function init(viewport) {
     if (renderer || failed) return;
-    if (!window.THREE || !THREE.GLTFLoader || !TB.MODELS3D) { failed = true; return; }
+    if (!window.THREE || !THREE.GLTFLoader || !TB.MIL) { failed = true; return; }
     glCanvas = document.createElement('canvas');
     glCanvas.id = 'gl';
     viewport.insertBefore(glCanvas, viewport.firstChild);
@@ -259,7 +273,7 @@ TB.R3 = (function () {
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.6;
     scene.add(hemi, sun, sun.target);
-    loadModels();
+    ready = true;
     loadQModels();
     loadPhotoTextures();
   }
@@ -1001,15 +1015,54 @@ TB.R3 = (function () {
     renderer.render(postScene, postCam);
   }
 
+  // ---------- Grafika sifati ----------
+  // high: ekran zichligida (1.5x gacha), 2048 soya; mid: 80% o'lcham, 1024 soya; low: 60% o'lcham, soyasiz.
+  // auto: telefon/kuchsiz qurilmada mid dan boshlanadi va FPS past bo'lsa o'zi pasayadi.
+  const QUALITY = { high: { scale: Math.min(1.5, window.devicePixelRatio || 1), shadow: 2048 }, mid: { scale: 0.8, shadow: 1024 }, low: { scale: 0.6, shadow: 0 } };
+  let autoLevel = null, curQ = null, fpsAcc = 0, fpsN = 0, lastT = 0;
+  function autoStart() {
+    const touch = document.body.classList.contains('touch') || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    const cores = navigator.hardwareConcurrency || 4;
+    return cores <= 2 ? 'low' : (touch || cores <= 4) ? 'mid' : 'high';
+  }
+  function applyQuality(want, time) {
+    let lvl = want;
+    if (!QUALITY[want]) {
+      if (!autoLevel) autoLevel = autoStart();
+      // FPS kuzatuvi: 4 soniya o'rtacha 24 dan past bo'lsa bir pog'ona pasaytiramiz
+      if (lastT && time > lastT) { fpsAcc += time - lastT; fpsN++; }
+      lastT = time;
+      if (fpsAcc > 4) {
+        const fps = fpsN / fpsAcc;
+        if (fps < 24 && autoLevel !== 'low') autoLevel = autoLevel === 'high' ? 'mid' : 'low';
+        fpsAcc = 0; fpsN = 0;
+      }
+      lvl = autoLevel;
+    }
+    if (lvl === curQ) return;
+    curQ = lvl;
+    const q = QUALITY[lvl];
+    renderer.setPixelRatio(q.scale);
+    sun.castShadow = q.shadow > 0;
+    if (q.shadow && sun.shadow.mapSize.x !== q.shadow) {
+      sun.shadow.mapSize.set(q.shadow, q.shadow);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+    fpsAcc = 0; fpsN = 0;
+  }
+
   // ---------- Chizish ----------
-  function render(S, cam, zoom, time, ui, vw, vh, st, bright = 1) {
+  function render(S, cam, zoom, time, ui, vw, vh, st, bright = 1, quality = 'auto') {
     if (!ready) return false;
+    applyQuality(quality, time);
     // Yorqinlik: realistik uslubda ekspozitsiya, boshqalarida CSS filtr
     renderer.toneMappingExposure = 0.78 * bright;
     const f = st === 'realistic' || Math.abs(bright - 1) < 0.01 ? '' : `brightness(${bright})`;
     if (glCanvas.style.filter !== f) glCanvas.style.filter = f;
-    style = (st === 'sketch' || st === 'realistic') && TB.MIL ? st : 'kenney';
-    if (glCanvas.width !== vw || glCanvas.height !== vh) renderer.setSize(vw, vh, false);
+    style = st === 'sketch' || st === 'realistic' ? st : 'kenney';
+    if (style === 'kenney' && !kenneyReady) { ensureKenney(); style = 'realistic'; }
+    const sc = QUALITY[curQ].scale;
+    if (glCanvas.width !== Math.floor(vw * sc) || glCanvas.height !== Math.floor(vh * sc)) renderer.setSize(vw, vh, false);
     glCanvas.style.display = 'block';
     if (S !== curS || style !== worldStyle) buildWorld(S);
     let ex = 0;
@@ -1027,7 +1080,7 @@ TB.R3 = (function () {
     syncGhost(S, ui);
     syncScorch(S);
     setCamera(S, cam, zoom, vw, vh);
-    if (style === 'sketch') renderSketch(S, vw, vh, time);
+    if (style === 'sketch') renderSketch(S, Math.floor(vw * sc), Math.floor(vh * sc));
     else renderer.render(scene, camera);
     return true;
   }
@@ -1039,5 +1092,6 @@ TB.R3 = (function () {
     get ready() { return ready; },
     get failed() { return failed; },
     get loading() { return loading; },
+    get quality() { return curQ; },
   };
 })();
