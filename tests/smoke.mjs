@@ -14,6 +14,7 @@ mkdirSync(OUTDIR, { recursive: true });
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+page.setDefaultTimeout(120000); // CI'da dasturiy WebGL sekin, shader kompilyatsiyasi uzoq davom etadi
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 
@@ -23,7 +24,7 @@ console.log('3D renderer:', await page.evaluate(() => (TB.R3.ready ? 'tayyor' : 
 
 await page.click('text=Tezkor jang');
 await page.fill('#ng-seed', '4242');
-await page.click('text=Boshlash');
+await page.click('text=Boshlash', { noWaitAfter: true });
 await page.mouse.move(600, 430);
 
 const res = await page.evaluate(() => {

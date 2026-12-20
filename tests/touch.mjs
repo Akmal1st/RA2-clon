@@ -16,6 +16,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'landscape']]) {
   const ctx = await browser.newContext(devices[name]);
   const page = await ctx.newPage();
+  page.setDefaultTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.stack || String(e)));
   await page.goto(URL);

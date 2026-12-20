@@ -14,6 +14,7 @@ mkdirSync(OUTDIR, { recursive: true });
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+page.setDefaultTimeout(120000); // CI'da dasturiy WebGL sekin, shader kompilyatsiyasi uzoq davom etadi
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 await page.goto(URL);
@@ -86,7 +87,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'campaign-menu.png') });
 await page.click('.mission:not(.tutorial) >> nth=0');
 await page.waitForTimeout(300);
 await page.screenshot({ path: resolve(OUTDIR, 'campaign-briefing.png') });
-await page.click('text=Boshlash');
+await page.click('text=Boshlash', { noWaitAfter: true });
 await page.mouse.move(600, 430);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: resolve(OUTDIR, 'campaign-mission.png') });
