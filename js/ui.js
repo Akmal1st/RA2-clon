@@ -765,6 +765,7 @@ TB.UI = (function () {
     }).join('');
     overlay(`<h2>Saqlangan o'yinlar</h2>
       <table class="tbl"><tr><th>Slot</th><th>Sana</th><th>Qiyinlik</th><th>O'yin vaqti</th><th></th></tr>${rows}</table>
+      <div class="muted">Brauzer xotirasida band: ${(TB.Storage.usage() / 1024).toFixed(0)} KB (odatda 5 MB gacha ruxsat). Xotira to'lsa, eng eski saqlashlar avtomatik o'chiriladi.</div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
   }
 
@@ -953,7 +954,8 @@ TB.UI = (function () {
     delSlot: (slot) => { if (confirm("Ushbu saqlashni o'chirasizmi?")) { TB.Storage.remove(slot); showLoad(); } },
     saveSlot: (slot) => {
       const ok = TB.Storage.save(slot, TB.Game.serialize(S, cam));
-      notify(ok ? `Slot ${slot} ga saqlandi` : 'Saqlab bo\'lmadi (xotira to\'lgan?)', ok ? '' : 'warn');
+      notify(ok ? `Slot ${slot} ga saqlandi` : "Saqlab bo'lmadi: brauzer xotirasi to'lgan", ok ? '' : 'warn');
+      if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
       showPause();
     },
     clearStats: () => { if (confirm("Barcha statistika va tarix o'chiriladi. Davom etasizmi?")) { TB.Storage.clearStats(); showStats(); } },
@@ -980,7 +982,10 @@ TB.UI = (function () {
   }
 
   function autosave() {
-    if (S && !S.over) TB.Storage.save('auto', TB.Game.serialize(S, cam));
+    if (!S || S.over) return;
+    const ok = TB.Storage.save('auto', TB.Game.serialize(S, cam));
+    if (!ok && !autosave.warned) { autosave.warned = true; notify("Avtosaqlash ishlamadi: brauzer xotirasi to'lgan", 'warn'); }
+    if (ok && TB.Storage.freed.length) notify("Joy bo'shatildi: " + TB.Storage.freed.join(', '), 'warn');
   }
 
   function endGame() {
