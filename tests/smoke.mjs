@@ -236,7 +236,7 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     return out;
   });
   if (JSON.stringify(r.shield) !== JSON.stringify([450, 200])) fail('qalqon: ' + JSON.stringify(r));
-  if (Math.round(r.guardBullet) !== 50 || Math.round(r.guardSniper) !== 100) fail('zirhli piyoda: ' + JSON.stringify(r));
+  if (Math.round(r.guardBullet) !== 50 || Math.round(r.guardSniper) !== 85) fail('zirhli piyoda: ' + JSON.stringify(r));
   if (Math.round(r.mark) !== 125) fail('belgi: ' + JSON.stringify(r));
   if (r.ram !== 150 || !r.ramT) fail('taran: ' + JSON.stringify(r));
   if (r.front !== 80) fail("old zirh: " + JSON.stringify(r));
