@@ -5,7 +5,7 @@ const VERSION = 'tb-v5';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/config.js', './js/util.js', './js/storage.js', './js/audio.js', './js/map.js', './js/path.js',
-  './js/entities.js', './js/ai.js', './js/campaign.js', './js/assetsfx.js', './js/pixel.js', './js/voxel.js', './js/vxmodels.js', './js/render.js',
+  './js/entities.js', './js/ai.js', './js/campaign.js', './js/assetsfx.js', './js/pixel.js', './js/voxel.js', './js/vxmodels.js', './js/vxbuild.js', './js/render.js',
   './js/game.js', './js/ui.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable.png', './icons/apple-touch-icon.png',
 ];

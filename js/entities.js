@@ -339,7 +339,7 @@ TB.E = (function () {
         if (src && src.t === 'u') src.kills = (src.kills || 0) + 1;
       }
       const d = TB.UNITS[e.kind];
-      if (d.infantry) S.effects.push({ type: 'corpse', x: e.x, y: e.y, t: 0, dur: 6, team: e.owner });
+      if (d.infantry) S.effects.push({ type: 'corpse', x: e.x, y: e.y, t: 0, dur: 6, team: e.owner, kind: e.kind, dir: e.dir });
       else {
         S.effects.push({ type: 'exp', x: e.x, y: e.y, t: 0, dur: 0.7, r: d.radius * 2 });
         S.effects.push({ type: 'scorch', x: e.x, y: e.y, t: 0, dur: 20, r: d.radius * 1.4 });
