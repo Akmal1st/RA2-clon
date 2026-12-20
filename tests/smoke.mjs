@@ -77,6 +77,32 @@ await page.keyboard.press('h');
 await page.waitForTimeout(1000);
 await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
 
+// Sichqoncha bilan kamera: o'rta tugma bilan sudrash, o'ng tugmani bosib surish, o'ng tugma bosish hali ham buyruq beradi
+{
+  const cam = () => page.evaluate(() => [TB.UI.cam.x, TB.UI.cam.y]);
+  const vp = await page.evaluate(() => { const r = document.querySelector('#game').getBoundingClientRect(); return [r.width / 2, r.height / 2]; });
+  await page.mouse.move(vp[0], vp[1]);
+  const c0 = await cam();
+  await page.mouse.down({ button: 'middle' }); await page.mouse.move(vp[0] - 80, vp[1] - 40, { steps: 4 }); await page.mouse.up({ button: 'middle' });
+  const c1 = await cam();
+  if (Math.abs(c1[0] - c0[0]) < 20 && Math.abs(c1[1] - c0[1]) < 10) fail("o'rta tugma bilan kamera siljimadi");
+  await page.mouse.move(vp[0], vp[1]); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(vp[0] - 150, vp[1], { steps: 4 }); await page.waitForTimeout(400);
+  await page.mouse.up({ button: 'right' });
+  const c2 = await cam();
+  if (Math.abs(c2[0] - c1[0]) < 50) fail("o'ng tugmani bosib surish kamerani siljitmadi");
+  const ordered = await page.evaluate(async () => {
+    const S = TB.UI.state, u = S.entities.find((e) => !e.dead && e.owner === 0 && e.t === 'u' && e.kind !== 'harvester');
+    if (!u) return 'nounit';
+    TB.UI.ui.selected.clear(); TB.UI.ui.selected.add(u.id); u.path = null;
+    return u.id;
+  });
+  await page.mouse.click(vp[0] + 30, vp[1] + 20, { button: 'right' });
+  await page.waitForTimeout(200);
+  const moved = await page.evaluate((id) => { const u = TB.UI.state.byId.get(id); return !!u && !!((u.path && u.path.length) || u.target || u.order); }, ordered);
+  if (ordered !== 'nounit' && !moved) fail("o'ng tugma bosilganda buyruq berilmadi");
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

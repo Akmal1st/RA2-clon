@@ -19,6 +19,9 @@ TB.UI = (function () {
   const CUR_ATK = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAAAsklEQVR4nN2WMQ7DIAxFP1WGKL1OxxygY46aMQfI2Ou0yuZOX6q+5JigCNS8FQw8WxgSAoa+t2gOAHy2Le2N33IWOQP3FDR5Px9ZC92XFwDfrJ2RmqR53c09sWk0wDerb5RrwpNH42pWzagrrYkH43/MDKhpdDSg1LidEXNL1IA11XuicUo7o6gGXi/TODWsZnR4I5tGi+pxykaldMw5b3DUyyKa97oLv0fKdf4Myt/9677rnG+sSx5jpwAAAABJRU5ErkJggg==) 13 13, crosshair';
   const CUR_SEL = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAuUlEQVR4nM3Wuw3CMBSF4T8olROJMhI7sETESIzBTBmBhikokSCtqY4CpsgDX9uncmQrvp8fknGt8651HqPsrH78M4GVxFxQq/G6DwA0Xe8BxudYxZggnUCJLUkveNzOQDxJeoESS5JPoPwryS9QtkrKEShrJeUJlKWScgT74wWApuuDnvD7O/kEh9MVmNZYa64Uc5MrvSQ+TgMwVRj2SyJhOTc5rDxW0u3BXOVb98JesHTg3Ls1m+ANqXB5skHt+0MAAAAASUVORK5CYII=) 0 0, pointer';
   const keys = {};
+  let pan = null; // sichqoncha bilan kamera: { kind: 'grab' | 'right', ... }
+  const winMouse = { x: -1, y: -1, inside: false };
+  let edgeT = 0; // chetda turgan vaqt (tezlashish uchun)
   const buttons = {};
   const TABS = {
     building: TB.BUILD_ORDER,
@@ -28,6 +31,15 @@ TB.UI = (function () {
     vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame'],
     airsea: ['gunboat', 'destroyer', 'heli'],
   };
+  // Tablar nom o'rniga ikonka bilan: [ikonka uchun birlik/bino, tezkor tugma]
+  const TAB_ICONS = { building: ['refinery', 'Q'], defense: ['turret', 'T'], infantry: ['rifle', 'W'], vehicle: ['ltank', 'E'], airsea: ['heli', 'R'] };
+  const smallIcons = {};
+  function smallIcon(kind) {
+    if (!smallIcons[kind]) smallIcons[kind] = TB.R.icon(kind, 0);
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    c.getContext('2d').drawImage(smallIcons[kind], 0, 0);
+    return c;
+  }
 
   // ---------- Yordamchilar ----------
   // Kamera izometrik ekran fazosida ishlaydi; zoom — masshtab
@@ -400,14 +412,40 @@ TB.UI = (function () {
         }
         if (ui.attackMove) { command(wx, wy, true, pick(ui.mouse.x, ui.mouse.y)); ui.attackMove = false; canvas.style.cursor = ''; return; }
         ui.drag = { x0: ui.mouse.x, y0: ui.mouse.y, x1: ui.mouse.x, y1: ui.mouse.y, active: false, shift: e.shiftKey };
+      } else if (e.button === 1) {
+        // O'rta tugma: xaritani ushlab sudrash
+        e.preventDefault();
+        pan = { kind: 'grab', x: e.clientX, y: e.clientY };
+        canvas.style.cursor = 'grabbing';
       } else if (e.button === 2) {
         if (ui.placing) { ui.placing = null; return; }
         if (ui.superTarget) { ui.superTarget = 0; canvas.style.cursor = ''; return; }
         if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; return; }
-        command(wx, wy, e.ctrlKey, pick(ui.mouse.x, ui.mouse.y));
+        // O'ng tugma: qo'yib yuborilganda buyruq; bosib turib surilsa tezkor kamera (RA2 uslubi)
+        pan = { kind: 'right', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, ctrl: e.ctrlKey };
       }
     });
+    window.addEventListener('mousemove', (e) => {
+      winMouse.x = e.clientX; winMouse.y = e.clientY; winMouse.inside = true;
+      if (!pan || !S) return;
+      if (pan.kind === 'grab') {
+        cam.x -= (e.clientX - pan.x) / zoom; cam.y -= (e.clientY - pan.y) / zoom;
+        pan.x = e.clientX; pan.y = e.clientY; clampCam();
+      } else {
+        pan.x = e.clientX; pan.y = e.clientY;
+        if (!pan.moved && Math.hypot(pan.x - pan.x0, pan.y - pan.y0) > 10) { pan.moved = true; canvas.style.cursor = 'move'; }
+      }
+    });
+    document.addEventListener('mouseleave', () => { winMouse.inside = false; });
     window.addEventListener('mouseup', (e) => {
+      if (pan && ((e.button === 1 && pan.kind === 'grab') || (e.button === 2 && pan.kind === 'right'))) {
+        const p0 = pan; pan = null; canvas.style.cursor = '';
+        if (p0.kind === 'right' && !p0.moved && S && !paused) {
+          const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
+          command(wx, wy, p0.ctrl, pick(ui.mouse.x, ui.mouse.y));
+        }
+        return;
+      }
       if (e.button !== 0 || !ui.drag || !S) return;
       const d = ui.drag; ui.drag = null;
       if (d.active) {
@@ -529,7 +567,7 @@ TB.UI = (function () {
         const ic = TB.R.icon(kind, 0);
         el.appendChild(ic);
         el.insertAdjacentHTML('beforeend',
-          `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
+          `<div class="prog"></div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -540,7 +578,16 @@ TB.UI = (function () {
         buttons[kind] = { el, prog: el.querySelector('.prog'), badge: el.querySelector('.badge'), state: el.querySelector('.state') };
       }
     }
-    document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+    document.querySelectorAll('#tabs button').forEach((b) => {
+      b.onclick = () => setTab(b.dataset.tab);
+      const ti = TAB_ICONS[b.dataset.tab];
+      if (ti && !b.querySelector('canvas')) {
+        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());
+        b.textContent = '';
+        b.appendChild(smallIcon(ti[0]));
+        b.insertAdjacentHTML('beforeend', `<span class="key">${ti[1]}</span>`);
+      }
+    });
     setTab(ui.tab);
   }
 
@@ -567,9 +614,9 @@ TB.UI = (function () {
     const p = S.players[0];
     $('#credits').textContent = '$' + Math.floor(p.credits);
     const max = Math.max(p.power, p.powerUsed, 1);
-    $('#powerfill').style.height = Math.min(100, (p.power / max) * 100) + '%';
-    $('#powerused').style.bottom = Math.min(100, (p.powerUsed / max) * 100) + '%';
-    $('#powertext').textContent = `⚡ ${p.powerUsed}/${p.power}`;
+    $('#powerfill').style.width = Math.min(100, (p.power / max) * 100) + '%';
+    $('#powerused').style.left = Math.min(100, (p.powerUsed / max) * 100) + '%';
+    $('#powertext').textContent = p.lowPower ? `⚡ Yetmaydi: ${p.power} / ${p.powerUsed}` : `⚡ Energiya: ${p.power} / ${p.powerUsed}`;
     $('#powertext').classList.toggle('low', p.lowPower);
     $('#gametime').textContent = TB.U.fmtTime(S.time);
     updateObjectives();
@@ -600,7 +647,8 @@ TB.UI = (function () {
       b.badge.textContent = n > 1 ? n : '';
       const ready = E.isStruct(cat) && head && q.ready;
       b.el.classList.toggle('ready', ready);
-      b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YO'Q" : '';
+      b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YO'Q" : !av.ok && av.reason.startsWith('Kerak: ') ? '🔒 ' + av.reason.slice(7) : '';
+      b.state.classList.toggle('need', !av.ok);
       b.el.classList.toggle('busy', E.isStruct(cat) && q.list.length > 0 && !head);
     }
   }
@@ -608,6 +656,8 @@ TB.UI = (function () {
   function refreshSelInfo() {
     const box = $('#selinfo');
     if (!S) { box.innerHTML = ''; return; }
+    // Birliklar va binolar birga tanlanmaydi: birlik bo'lsa, binolar chiqarib tashlanadi
+    if (ownUnitsSelected().length) for (const e of selectedEntities()) if (e.t === 'b') ui.selected.delete(e.id);
     const sel = selectedEntities();
     if (!sel.length) { box.innerHTML = (isTouch() || document.body.classList.contains('touch') ? '<div class="hint">Birlikni bosing yoki "Ramka"/"Hammasi" bilan tanlang. Keyin yerni bosing: yurish, dushmanni bosing: hujum</div>' : '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'); return; }
     if (sel.length === 1) {
@@ -636,9 +686,10 @@ TB.UI = (function () {
       const counts = {};
       for (const e of sel) counts[e.kind] = (counts[e.kind] || 0) + 1;
       box.innerHTML = `<div class="sname">${sel.length} ta tanlangan</div>` +
-        Object.entries(counts).map(([k, n]) => `<div class="shp">${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)} × ${n}</div>`).join('') +
-        `<div class="sbtns"><button data-act="stop">To'xta (S)</button><button data-act="amove">Hujumkor yurish (A)</button></div>`;
+        '<div class="chips">' + Object.entries(counts).map(([k, n]) => `<span class="chip" data-kind="${k}" title="${TB.U.esc(E.def({ t: TB.BUILDINGS[k] ? 'b' : 'u', kind: k }).name)}"><b>×${n}</b></span>`).join('') + '</div>' +
+        (sel.some((e) => e.owner === 0 && e.t === 'u') ? `<div class="sbtns"><button data-act="stop" title="To'xtash (S)">To'xta</button><button data-act="amove" title="Hujumkor yurish (A yoki Ctrl + o'ng tugma)">Hujum yurishi</button></div>` : '');
     }
+    box.querySelectorAll('.chip[data-kind]').forEach((c) => c.prepend(smallIcon(c.dataset.kind)));
     box.querySelectorAll('button').forEach((b) => { b.onclick = () => selAction(b.dataset.act); });
   }
 
@@ -900,7 +951,9 @@ TB.UI = (function () {
           <tr><td>S</td><td>To'xtash</td></tr>
           <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
-          <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
+          <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish (chetda tursa tezlashadi)</td></tr>
+          <tr><td>O'ng tugmani bosib surish</td><td>Tezkor kamera: qancha uzoq sursangiz, shuncha tez</td></tr>
+          <tr><td>O'rta tugma (g'ildirak) bilan sudrash</td><td>Xaritani ushlab siljitish</td></tr>
           <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 2 bosqich (1x, 2x)</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
@@ -1092,11 +1145,27 @@ TB.UI = (function () {
         const sp = (900 * settings.scroll * dt) / zoom;
         if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
         if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
-        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag && !isTouch() && !document.body.classList.contains('touch')) {
-          const m = 14;
-          if (ui.mouse.x < m) cam.x -= sp; else if (ui.mouse.x > canvas.width - m) cam.x += sp;
-          if (ui.mouse.y < m) cam.y -= sp; else if (ui.mouse.y > canvas.height - m) cam.y += sp;
+        // O'ng tugmani bosib surish: bosilgan nuqtadan uzoqlashgan sari tezroq
+        if (pan && pan.kind === 'right' && pan.moved) {
+          const k = 5 * settings.scroll * dt / zoom;
+          cam.x += (pan.x - pan.x0) * k; cam.y += (pan.y - pan.y0) * k;
         }
+        // Ekran cheti: o'yin maydoni chetlari va oynaning o'zi chetlari (yon panel ustida ham); turgan sari tezlashadi
+        let ex = 0, ey = 0;
+        if (document.hasFocus() && !ui.drag && !pan && !isTouch() && !document.body.classList.contains('touch')) {
+          const m = 14, wm = 6;
+          if (ui.mouse.inside && ui.mouse.x >= 0) {
+            if (ui.mouse.x < m) ex = -1; else if (ui.mouse.x > canvas.width - m) ex = 1;
+            if (ui.mouse.y < m) ey = -1; else if (ui.mouse.y > canvas.height - m) ey = 1;
+          }
+          if (winMouse.inside && winMouse.x >= 0) {
+            if (winMouse.x >= window.innerWidth - wm) ex = 1;
+            if (winMouse.y <= wm - 1 && !ey) ey = -1; else if (winMouse.y >= window.innerHeight - wm && !ey) ey = 1;
+          }
+        }
+        edgeT = ex || ey ? edgeT + dt : 0;
+        const esp = sp * (1 + Math.min(1.5, edgeT * 1.2));
+        cam.x += ex * esp; cam.y += ey * esp;
         clampCam();
         acc += dt;
         let steps = 0;
