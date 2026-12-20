@@ -184,10 +184,165 @@ TB.UI = (function () {
     }
   }
 
+  // ---------- Sensorli ekran (telefon, planshet) ----------
+  // Bir barmoq: bosish = tanlash / yurish / hujum, surish = kamerani siljitish,
+  // uzoq bosib surish yoki "Ramka" = ramka bilan tanlash. Ikki barmoq: yaqinlashtirish va siljitish.
+  let touchUntil = 0;
+  const isTouch = () => performance.now() < touchUntil;
+  function setupTouch() {
+    const bar = $('#touchbar');
+    let t = null; // joriy imo-ishora
+    let lastTap = { t: 0, id: 0 };
+    let longT = 0;
+    const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    const markTouch = () => { touchUntil = performance.now() + 1500; if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } };
+    document.addEventListener('touchstart', markTouch, { passive: true, capture: true });
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      TB.Audio.init(); TB.Audio.startMusic();
+      ui.mouse.inside = false;
+      if (!S || paused) return;
+      clearTimeout(longT);
+      if (e.touches.length >= 2) {
+        const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
+        t = { mode: 'pinch', d0: Math.hypot(ax - bx, ay - by) || 1, z0: zoom, mx: (ax + bx) / 2, my: (ay + by) / 2 };
+        ui.drag = null;
+        return;
+      }
+      const [x, y] = pos(e.touches[0]);
+      t = { mode: ui.boxMode ? 'box' : 'tap', x0: x, y0: y, x, y, cx: cam.x, cy: cam.y };
+      ui.mouse.x = x; ui.mouse.y = y;
+      if (t.mode === 'box') ui.drag = { x0: x, y0: y, x1: x, y1: y, active: true };
+      else longT = setTimeout(() => { if (t && t.mode === 'tap') { t.mode = 'box'; ui.drag = { x0: t.x0, y0: t.y0, x1: t.x, y1: t.y, active: true }; if (navigator.vibrate) navigator.vibrate(20); } }, 450);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!S || !t) return;
+      if (t.mode === 'pinch' && e.touches.length >= 2) {
+        const [ax, ay] = pos(e.touches[0]), [bx, by] = pos(e.touches[1]);
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const [wx, wy] = toWorld(t.mx, t.my);
+        zoom = TB.U.clamp(t.z0 * Math.hypot(ax - bx, ay - by) / t.d0, 0.45, 1.6);
+        const [sx, sy] = TB.Iso.toScreen(wx, wy);
+        cam.x = sx - mx / zoom; cam.y = sy - my / zoom;
+        t.mx = mx; t.my = my; t.z0 = zoom; t.d0 = Math.hypot(ax - bx, ay - by) || 1;
+        clampCam();
+        return;
+      }
+      const [x, y] = pos(e.touches[0]);
+      t.x = x; t.y = y; ui.mouse.x = x; ui.mouse.y = y;
+      if (t.mode === 'tap' && Math.hypot(x - t.x0, y - t.y0) > 12) { t.mode = 'pan'; clearTimeout(longT); }
+      if (t.mode === 'pan') { cam.x = t.cx - (x - t.x0) / zoom; cam.y = t.cy - (y - t.y0) / zoom; clampCam(); }
+      else if (t.mode === 'box' && ui.drag) { ui.drag.x1 = x; ui.drag.y1 = y; }
+    }, { passive: false });
+
+    const end = (e) => {
+      e.preventDefault();
+      clearTimeout(longT);
+      if (!S || !t) return;
+      if (e.touches.length) { if (t.mode === 'pinch') t = { mode: 'none' }; return; }
+      const g = t; t = null;
+      if (g.mode === 'box') { boxSelect(ui.drag || { x0: g.x0, y0: g.y0, x1: g.x, y1: g.y }, false); ui.drag = null; ui.boxMode = false; updateTouchBar(); return; }
+      if (g.mode !== 'tap' || paused) return;
+      tapAt(g.x0, g.y0, lastTap);
+    };
+    canvas.addEventListener('touchend', end, { passive: false });
+    canvas.addEventListener('touchcancel', (e) => { clearTimeout(longT); t = null; ui.drag = null; e.preventDefault(); }, { passive: false });
+
+    // Mini-xarita: bosib kamerani ko'chirish
+    mini.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (!S || !hasRadar()) return;
+      const r = mini.getBoundingClientRect(), tc = e.touches[0];
+      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+    }, { passive: false });
+    mini.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!S || !hasRadar()) return;
+      const r = mini.getBoundingClientRect(), tc = e.touches[0];
+      centerOn(((tc.clientX - r.left) / r.width) * S.W * T, ((tc.clientY - r.top) / r.height) * S.H * T);
+    }, { passive: false });
+
+    bar.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!S || paused) return;
+        TB.Audio.play('click');
+        const a = b.dataset.tact;
+        if (a === 'all') {
+          ui.selected.clear();
+          for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && TB.UNITS[u.kind].weapon && onScreen(u.x, u.y)) ui.selected.add(u.id);
+          if (!ui.selected.size) for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && TB.UNITS[u.kind].weapon) ui.selected.add(u.id);
+          refreshSelInfo();
+        } else if (a === 'box') ui.boxMode = !ui.boxMode;
+        else if (a === 'amove') { if (ownUnitsSelected().length) ui.attackMove = !ui.attackMove; else notify('Avval birliklarni tanlang', 'warn'); }
+        else if (a === 'clear') { ui.placing = null; ui.superTarget = 0; ui.attackMove = false; ui.boxMode = false; ui.selected.clear(); refreshSelInfo(); }
+        updateTouchBar();
+      });
+    });
+  }
+  function updateTouchBar() {
+    const bar = $('#touchbar');
+    bar.querySelector('[data-tact=box]').classList.toggle('on', !!ui.boxMode);
+    bar.querySelector('[data-tact=amove]').classList.toggle('on', !!ui.attackMove);
+  }
+  // Bitta bosish: joylashtirish, superqurol, tanlash yoki buyruq
+  function tapAt(x, y, lastTap) {
+    const [wx, wy] = toWorld(x, y);
+    if (ui.placing) { ui.mouse.x = x; ui.mouse.y = y; ui.mouseWorld = [wx, wy]; tryPlace(); return; }
+    if (ui.superTarget) {
+      const b = S.byId.get(ui.superTarget);
+      ui.superTarget = 0;
+      if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uchirildi!', 'alert');
+      return;
+    }
+    const h = pick(x, y);
+    if (ui.attackMove) { command(wx, wy, true, h); ui.attackMove = false; updateTouchBar(); return; }
+    const now = performance.now();
+    if (h && h.owner === 0) {
+      // Ikki marta bosish: ekrandagi shu turdagi barcha birliklar
+      if (h.t === 'u' && lastTap.id === h.id && now - lastTap.t < 350) {
+        for (const u of S.entities) if (!u.dead && u.t === 'u' && u.owner === 0 && u.kind === h.kind && onScreen(u.x, u.y)) ui.selected.add(u.id);
+      } else if (h.t === 'b' && ownUnitsSelected().length) {
+        // O'z binosiga: garnizon, ta'mir yoki ruda topshirish buyrug'i
+        command(wx, wy, false, h);
+        lastTap.t = now; lastTap.id = h.id;
+        return;
+      } else {
+        ui.selected.clear(); ui.selected.add(h.id);
+      }
+      TB.Audio.play('select');
+      lastTap.t = now; lastTap.id = h.id;
+      refreshSelInfo();
+      return;
+    }
+    if (h && !ownUnitsSelected().length) { ui.selected.clear(); ui.selected.add(h.id); refreshSelInfo(); return; }
+    if (ownUnitsSelected().length || selectedEntities().some((e) => e.t === 'b' && e.owner === 0)) { command(wx, wy, false, h); return; }
+    ui.selected.clear(); refreshSelInfo();
+  }
+  // Ramka ichidagi o'z birliklarini tanlash (sichqoncha va sensor uchun umumiy)
+  function boxSelect(d, add) {
+    const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
+    const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
+    if (!add) ui.selected.clear();
+    const inBox = S.entities.filter((u) => {
+      if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
+      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
+      return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+    });
+    const combat = inBox.filter((u) => u.kind !== 'harvester');
+    for (const u of (combat.length ? combat : inBox)) ui.selected.add(u.id);
+    if (inBox.length) TB.Audio.play('select');
+    refreshSelInfo();
+  }
+
   // ---------- Sichqoncha ----------
   function setupInput() {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousemove', (e) => {
+      if (isTouch()) return;
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
       if (ui.drag) {
@@ -207,10 +362,12 @@ TB.UI = (function () {
       clampCam();
     }, { passive: false });
     canvas.addEventListener('mouseenter', (e) => {
+      if (isTouch()) return;
       const r = canvas.getBoundingClientRect();
       ui.mouse.x = e.clientX - r.left; ui.mouse.y = e.clientY - r.top; ui.mouse.inside = true;
     });
     canvas.addEventListener('mousedown', (e) => {
+      if (isTouch()) return;
       TB.Audio.init(); TB.Audio.startMusic();
       if (!S || paused) return;
       const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
@@ -235,18 +392,8 @@ TB.UI = (function () {
       if (e.button !== 0 || !ui.drag || !S) return;
       const d = ui.drag; ui.drag = null;
       if (d.active) {
-        const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
-        const y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
-        if (!d.shift) ui.selected.clear();
-        let any = false;
-        const inBox = S.entities.filter((u) => {
-          if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
-          const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? 44 : 6);
-          return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
-        });
-        const combat = inBox.filter((u) => u.kind !== 'harvester');
-        for (const u of (combat.length ? combat : inBox)) { ui.selected.add(u.id); any = true; }
-        if (any) TB.Audio.play('select');
+        boxSelect(d, d.shift);
+        return;
       } else {
         const t = pick(d.x0, d.y0);
         if (!d.shift) ui.selected.clear();
@@ -282,6 +429,8 @@ TB.UI = (function () {
     });
     window.addEventListener('mousemove', (e) => { if (miniDrag && S) { const [x, y] = miniPos(e); centerOn(x, y); } });
     window.addEventListener('mouseup', () => { miniDrag = false; });
+
+    setupTouch();
 
     // Klaviatura
     window.addEventListener('keydown', (e) => {
@@ -365,7 +514,11 @@ TB.UI = (function () {
         el.insertAdjacentHTML('beforeend',
           `<div class="prog"></div><div class="lbl">${TB.U.esc(def.name)}</div><div class="cost">$${def.cost}</div><div class="badge"></div><div class="state"></div>`);
         el.addEventListener('mousedown', (e) => { TB.Audio.init(); onBuildClick(kind, e); });
-        el.addEventListener('contextmenu', (e) => e.preventDefault());
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          // Telefonda uzoq bosish = navbatdan bekor qilish (sichqonchada o'ng tugma buni bajaradi)
+          if (isTouch() && S && !paused) { if (ui.placing === kind) ui.placing = null; if (E.cancel(S, 0, kind)) { TB.Audio.play('click'); notify(def.name + ' bekor qilindi'); } }
+        });
         grid.appendChild(el);
         buttons[kind] = { el, prog: el.querySelector('.prog'), badge: el.querySelector('.badge'), state: el.querySelector('.state') };
       }
@@ -439,7 +592,7 @@ TB.UI = (function () {
     const box = $('#selinfo');
     if (!S) { box.innerHTML = ''; return; }
     const sel = selectedEntities();
-    if (!sel.length) { box.innerHTML = '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'; return; }
+    if (!sel.length) { box.innerHTML = (isTouch() || document.body.classList.contains('touch') ? '<div class="hint">Birlikni bosing yoki "Ramka"/"Hammasi" bilan tanlang. Keyin yerni bosing: yurish, dushmanni bosing: hujum</div>' : '<div class="hint">Birliklarni tanlang: sichqoncha bilan ramka chizing</div>'); return; }
     if (sel.length === 1) {
       const e = sel[0], d = E.def(e);
       let html = `<div class="sname" style="color:${TB.TEAMS[e.owner].light}">${TB.U.esc(d.name)}</div>`;
@@ -863,7 +1016,7 @@ TB.UI = (function () {
         const sp = (900 * settings.scroll * dt) / zoom;
         if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp;
         if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
-        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag) {
+        if (ui.mouse.inside && ui.mouse.x >= 0 && document.hasFocus() && !ui.drag && !isTouch() && !document.body.classList.contains('touch')) {
           const m = 14;
           if (ui.mouse.x < m) cam.x -= sp; else if (ui.mouse.x > canvas.width - m) cam.x += sp;
           if (ui.mouse.y < m) cam.y -= sp; else if (ui.mouse.y > canvas.height - m) cam.y += sp;
@@ -953,7 +1106,7 @@ TB.UI = (function () {
     requestAnimationFrame(frame);
   }
 
-  return { init, onScreen, notify, shake, get state() { return S; }, cam, ui, ACTIONS, startGame };
+  return { init, onScreen, notify, shake, get state() { return S; }, get zoom() { return zoom; }, cam, ui, ACTIONS, startGame };
 })();
 
 window.addEventListener('load', () => TB.UI.init());

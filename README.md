@@ -69,6 +69,18 @@ Hech qanday build kerak emas:
 | Delete | Binoni sotish |
 | Esc / P | Pauza menyusi |
 
+**Telefon va planshet (sensorli ekran):**
+
+| Harakat | Amal |
+|---|---|
+| Birlikni bosish | Tanlash (ikki marta bosish: ekrandagi shu turdagilar) |
+| Yerni / dushmanni bosish | Tanlanganlar yuradi / hujum qiladi |
+| Bir barmoq bilan surish | Kamerani siljitish |
+| Ikki barmoq | Yaqinlashtirish / uzoqlashtirish |
+| Uzoq bosib surish yoki "Ramka" | Ramka bilan tanlash |
+| "Hammasi" / "Hujum" / ✕ | Barcha jangchilarni tanlash / hujumkor yurish / bekor qilish |
+| Qurilish tugmasini uzoq bosish | Navbatdan bekor qilish |
+
 ## Brauzer xotirasida saqlanadigan ma'lumotlar
 
 Hammasi `localStorage`da, `temirboron.` prefiksi bilan:

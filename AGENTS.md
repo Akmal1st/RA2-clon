@@ -35,7 +35,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring. Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring. Kampaniya: `node tests/campaign.mjs`, telefon/sensor: `node tests/touch.mjs`. Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -60,7 +60,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
 | `js/render3d.js` | `TB.R3`: WebGL renderer, yer, suv, soyalar; `'kenney'` va `'sketch'` uslublari; eskiz post-effekti (`renderSketch`) |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
-| `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, yon panel, menyular, asosiy tsikl, avtomatik saqlash |
+| `js/ui.js` | `TB.UI`: kamera, sichqoncha/klaviatura, sensorli boshqaruv (`setupTouch`, `tapAt`, `#touchbar`), yon panel, menyular, asosiy tsikl, avtomatik saqlash. Telefonda (`body.touch`) chekka bo'ylab kamera siljishi o'chiriladi |
 
 ### Muhim tafsilotlar
 
@@ -97,4 +97,3 @@ npm run build-quaternius  # -> js/assetsq.js (avval: npm i --no-save @gltf-trans
 - Eskiz modellariga ko'proq detal (quvurlar, narvonlar, yozuvlar), binolarning shikastlangan holati
 - Ko'proq kampaniya missiyalari, missiya ichidagi skript voqealar (qo'shimcha kuchlar, dialoglar), ko'p o'yinchi rejimi (WebRTC)
 - Xarita muharriri, ko'proq xarita turlari (qishki, cho'l)
-- Mobil qurilmalar uchun sensorli boshqaruv
