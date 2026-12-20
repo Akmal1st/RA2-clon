@@ -117,3 +117,5 @@ Hammasi `localStorage`da, `temirboron.` prefiksi bilan:
 3D modellar va effektlar: **Kenney** (www.kenney.nl), Space Kit, Nature Kit, Watercraft Pack va Smoke Particles, Creative Commons Zero (CC0) litsenziyasi (`lib/KENNEY-LICENSE.txt`). Nature Kit ranglari tabiiyroq ko'rinish uchun o'zgartirilgan. Renderer: three.js (MIT, `lib/three.LICENSE`).
 
 Realistik uslubdagi tanklar (Yengil tank, Og'ir tank, Artilleriya, Olovli tank) va fuqaro binolari: **Quaternius** (quaternius.com), Animated Tanks Pack va Ultimate Buildings Pack, CC0 (`lib/QUATERNIUS-LICENSE.txt`). Qayta yig'ish: `npm run build-quaternius`.
+
+Realistik uslubdagi yer teksturalari (o't, qum, qoya) va osmon panoramasi: **Poly Haven** (polyhaven.com), CC0 (`lib/POLYHAVEN-LICENSE.txt`). Qayta yig'ish: `npm run build-textures`.

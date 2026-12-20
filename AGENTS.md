@@ -57,6 +57,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `lib/three.min.js`, `lib/GLTFLoader.js` | three.js r147 (klassik global `THREE`) |
 | `js/assets3d.js` | Kenney GLB modellari (`TB.MODELS3D`), `tools/build-models.cjs` yaratadi |
 | `js/assetsq.js` | Quaternius CC0 GLB modellari (`TB.QMODELS`: tanklar, shahar binolari), `tools/build-quaternius.mjs` yaratadi. `render3d.js` dagi `QSPEC`/`QHOUSES` faqat `realistic` uslubda ishlatadi, qolganlari `TB.MIL` modellari |
+| `js/assetstex.js` | Poly Haven CC0 fototeksturalari (`TB.TEXTURES`: grass, sand, rock, sky), `tools/build-textures.py` yaratadi. `render3d.js` dagi `photoGround()` ularni uchlardagi `splat` og'irliklari bo'yicha aralashtiradi (faqat `realistic`) |
 | `js/models-mil.js` | `TB.MIL`: o'zimizning protsedural harbiy modellar (binolar, texnika, askarlar, tabiat), toon materiallar |
 | `js/render3d.js` | `TB.R3`: WebGL renderer, yer, suv, soyalar; `'kenney'` va `'sketch'` uslublari; eskiz post-effekti (`renderSketch`) |
 | `js/game.js` | `TB.Game`: `newState`, `step`, `serialize`/`deserialize`, ko'rinish, g'alaba sharti |
@@ -84,6 +85,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 npm run fetch-assets   # Kenney kutubxonasini .kenney/ ga yuklaydi (git sparse checkout)
 npm run build-models   # -> js/assets3d.js
 npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
+npm run build-textures    # -> js/assetstex.js (Python + Pillow, api.polyhaven.com va dl.polyhaven.org ga ulanish kerak)
 npm run build-quaternius  # -> js/assetsq.js (avval: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions)
 ```
 

@@ -261,6 +261,7 @@ TB.R3 = (function () {
     scene.add(hemi, sun, sun.target);
     loadModels();
     loadQModels();
+    loadPhotoTextures();
   }
 
   // ---------- Jamoa rangi ----------
@@ -430,9 +431,80 @@ TB.R3 = (function () {
     wnorm.wrapS = wnorm.wrapT = THREE.RepeatWrapping;
     return wnorm;
   }
-  // Osmon gradientidan atrof-muhit aksi (metall va suv uchun)
+  // Poly Haven fototeksturalari (yer) va osmon panoramasi
+  const ptex = {};
+  let skyImg = null;
+  function loadPhotoTextures() {
+    if (!TB.TEXTURES) return;
+    const L = new THREE.TextureLoader();
+    for (const k of ['grass', 'sand', 'rock']) {
+      if (!TB.TEXTURES[k]) continue;
+      const t = L.load(TB.TEXTURES[k]);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = 8;
+      ptex[k] = t;
+    }
+    if (TB.TEXTURES.sky) {
+      const im = new Image();
+      im.onload = () => {
+        skyImg = im;
+        if (env && env !== genv) env.dispose();
+        env = null;
+        if (scene && style === 'realistic') scene.environment = envMap();
+      };
+      im.src = TB.TEXTURES.sky;
+    }
+  }
+  // Yer materiali: uch fototeksturani (o't, qum, qoya) uchlardagi og'irliklar bo'yicha aralashtiradi.
+  // Teksturalar o'rtacha kulrangga keltirilgan, rang vertex ranglaridan (o'yin palitrasi) keladi.
+  function photoGround() {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: ptex.grass, roughness: 0.95, metalness: 0 });
+    m.color.setScalar(1.9);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.tSand = { value: ptex.sand };
+      sh.uniforms.tRock = { value: ptex.rock };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 splat;\nvarying vec3 vSplat;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D tSand;\nuniform sampler2D tRock;\nvarying vec3 vSplat;')
+        .replace('#include <map_fragment>', `
+          vec3 cg = texture2D(map, vUv * 0.42).rgb;
+          vec3 cs = texture2D(tSand, vUv * 0.55).rgb;
+          vec3 cr = texture2D(tRock, vUv * 0.35).rgb;
+          vec3 w = vSplat;
+          // chegaralar tekstura yorqinligi bo'yicha notekis o'tadi
+          w *= vec3(0.6 + dot(cg, vec3(0.33)), 0.6 + dot(cs, vec3(0.33)), 0.6 + dot(cr, vec3(0.33)));
+          w = pow(w, vec3(3.0));
+          w /= max(1e-4, w.x + w.y + w.z);
+          diffuseColor.rgb *= cg * w.x + cs * w.y + cr * w.z;`);
+    };
+    return m;
+  }
+
+  // Osmon gradientidan (yoki Poly Haven panoramasidan) atrof-muhit aksi (metall va suv uchun)
   function envMap() {
     if (env) return env;
+    if (skyImg) {
+      const s = new THREE.Scene();
+      const geo = new THREE.SphereGeometry(100, 32, 16);
+      const st = new THREE.Texture(skyImg); st.needsUpdate = true; st.encoding = THREE.sRGBEncoding;
+      const sky = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, color: new THREE.Color(0.42, 0.46, 0.55) }));
+      sky.geometry.rotateX(Math.PI / 2);
+      s.add(sky);
+      const sunM = new THREE.Mesh(new THREE.SphereGeometry(8, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 4.6) }));
+      sunM.position.set(-38, 56, 68); s.add(sunM);
+      const pm = new THREE.PMREMGenerator(renderer);
+      env = pm.fromScene(s, 0.02).texture;
+      pm.dispose(); st.dispose();
+      return env;
+    }
+    return gradEnv();
+  }
+  let genv = null;
+  function gradEnv() {
+    if (genv) return genv;
     const s = new THREE.Scene();
     const geo = new THREE.SphereGeometry(100, 32, 16);
     geo.rotateX(Math.PI / 2);
@@ -448,9 +520,9 @@ TB.R3 = (function () {
     const sunM = new THREE.Mesh(new THREE.SphereGeometry(8, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 4.6) }));
     sunM.position.set(-38, 56, 68); s.add(sunM);
     const pm = new THREE.PMREMGenerator(renderer);
-    env = pm.fromScene(s, 0.02).texture;
+    genv = pm.fromScene(s, 0.02).texture;
     pm.dispose();
-    return env;
+    return genv;
   }
   // Qirg'oq ko'piklari: suv kataklarining quruqlikka tegib turgan chetlari bo'ylab
   function makeFoam(S) {
@@ -474,7 +546,10 @@ TB.R3 = (function () {
     g.globalAlpha = 1; g.filter = 'none';
     const tex = new THREE.CanvasTexture(c);
     tex.flipY = false;
-    foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex, transparent: true, depthWrite: false, roughness: 0.9, opacity: 0.7 });
+    tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; // mipmap ko'pikni keng oq dog'ga aylantiradi
+    // alphaMap yashil kanalni o'qiydi, kanvasda esa shaffof piksellarning rangi ham oq bo'lishi mumkin:
+    // shuning uchun shaffoflik teksturaning o'z alfa kanalidan olinadi
+    foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, transparent: true, depthWrite: false, roughness: 0.9, opacity: 0.4 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W * T, Hh * T), foamMat);
     m.position.set((W * T) / 2, (Hh * T) / 2, -2.6);
     m.userData.own = true; m.frustumCulled = false;
@@ -563,7 +638,24 @@ TB.R3 = (function () {
       const uv = new Float32Array(VW * (Hh + 1) * 2);
       for (let k = 0; k < VW * (Hh + 1); k++) { uv[k * 2] = pos[k * 3] / (T * 2.5); uv[k * 2 + 1] = pos[k * 3 + 1] / (T * 2.5); }
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detailTex(), roughness: 0.95, metalness: 0 });
+      if (ptex.grass && ptex.sand && ptex.rock) {
+        // Har bir uch uchun atrofdagi kataklar turidan o't/qum/qoya og'irliklari
+        const sp = new Float32Array(VW * (Hh + 1) * 3);
+        for (let vy = 0; vy <= Hh; vy++) for (let vx = 0; vx <= W; vx++) {
+          const k = (vy * VW + vx) * 3;
+          for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+            const x = vx + dx, y = vy + dy;
+            if (x < 0 || y < 0 || x >= W || y >= Hh) continue;
+            const t = S.terrain[y * W + x];
+            if (t === TB.T.ROCK) sp[k + 2] += 1;
+            else if (t === TB.T.SAND || t === TB.T.WATER) sp[k + 1] += 1;
+            else sp[k] += 1;
+          }
+          if (sp[k] + sp[k + 1] + sp[k + 2] === 0) sp[k] = 1;
+        }
+        geo.setAttribute('splat', new THREE.BufferAttribute(sp, 3));
+        groundMat = photoGround();
+      } else groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detailTex(), roughness: 0.95, metalness: 0 });
     } else groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const ground = new THREE.Mesh(geo, groundMat);
     ground.receiveShadow = true; ground.castShadow = true; ground.userData.own = true;
@@ -585,7 +677,8 @@ TB.R3 = (function () {
     if (style === 'realistic') {
       const nt = waterNormals();
       nt.repeat.set(W / 4, Hh / 4);
-      waterMat = new THREE.MeshStandardMaterial({ color: col('#0f5776'), roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.3 });
+      waterMat = new THREE.MeshPhysicalMaterial({ color: col('#0f5776'), roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.3 });
+      waterMat.envMap = gradEnv(); // suvda osmon gradienti: bulutlar aksi suvni oqartirib yuboradi
       waterMat.map = null;
       world.add(makeFoam(S));
     } else waterMat = new THREE.MeshLambertMaterial({ map: wtex, transparent: true, opacity: 0.82 });
@@ -926,6 +1019,9 @@ TB.R3 = (function () {
     if (oreT <= 0) { oreT = 0.5; updateOre(S); }
     if (waterMat && waterMat.map) waterMat.map.offset.set((time * 0.02) % 1, (time * 0.013) % 1);
     if (waterMat && waterMat.normalMap) waterMat.normalMap.offset.set((time * 0.012) % 1, (time * 0.007) % 1);
+    // Uzoqlashganda normal xarita kichrayib suv oynadek tekis bo'ladi; ortografik kamerada esa butun suv
+    // bir xil burchakda quyoshni aks ettirib oqarib ketadi. Shuning uchun aks kuchini zoomga bog'laymiz
+    if (waterMat && waterMat.normalMap) waterMat.specularIntensity = Math.min(1, Math.max(0.12, (zoom - 1) / 0.6));
     if (foamMat) foamMat.opacity = 0.55 + 0.25 * Math.sin(time * 1.3);
     syncEntities(S, time);
     syncGhost(S, ui);
