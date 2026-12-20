@@ -678,9 +678,43 @@ TB.UI = (function () {
   }
 
   // ---------- Menyular ----------
-  function overlay(html) {
+  // ---------- Menyu fon sahnasi ----------
+  // Kichik namoyish jangi bir marta chiziladi va menyular orqasida sekin suriladigan fon bo'ladi
+  let backdrop = null;
+  function menuBackdrop() {
+    if (backdrop !== null || S) return backdrop;
+    backdrop = '';
+    try {
+      const D = TB.Game.newState({ seed: 2026, size: 48, difficulty: 'normal', faction: 0 });
+      const [a, b] = D.starts, E2 = TB.E;
+      const put = (o, kind, dx, dy) => { const s0 = o ? b : a, k = o ? -1 : 1; try { E2.createBuilding(D, o, kind, s0.x + dx * k, s0.y + dy * k, true); } catch (e) { /* joy band */ } };
+      for (const o of [0, 1]) {
+        put(o, 'power', -4, 1); put(o, 'refinery', 2, 2); put(o, 'barracks', -1, -4); put(o, 'factory', 3, -3);
+        put(o, 'radar', -4, -3); put(o, 'turret', 6, -1); put(o, 'cannon', 5, 3); put(o, 'power', -4, 4);
+      }
+      const mid = { x: (a.x + b.x) / 2 * T, y: (a.y + b.y) / 2 * T };
+      ['ltank', 'htank', 'ltank', 'arty', 'scout', 'rifle', 'rocket', 'rifle'].forEach((k, i) => {
+        E2.createUnit(D, 0, k, mid.x - 150 + (i % 4) * 34, mid.y + 40 + (i >> 2) * 30);
+        E2.createUnit(D, 1, k, mid.x + 120 + (i % 4) * 34, mid.y - 120 + (i >> 2) * 30);
+      });
+      for (const e of D.entities) if (e.t === 'u') e.dir = e.tdir = e.owner ? Math.PI * 0.75 : -Math.PI * 0.25;
+      D.explored.fill(1); D.visible.fill(1);
+      for (let o = 0; o < 2; o++) D.cache[o].counts = E2.ownedCounts(D, o);
+      TB.R.buildTerrain(D);
+      const c = document.createElement('canvas'); c.width = 1600; c.height = 900;
+      const [mx, my] = TB.Iso.toScreen(mid.x, mid.y);
+      TB.R.draw(c.getContext('2d'), D, { x: mx - 800, y: my - 450 }, { selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1 } }, 1, 1);
+      backdrop = c.toDataURL('image/jpeg', 0.82);
+    } catch (e) { console.warn('menyu foni chizilmadi', e); }
+    return backdrop;
+  }
+
+  function overlay(html, cls = '') {
     const o = $('#overlay');
-    o.innerHTML = `<div class="panel">${html}</div>`;
+    const bg = menuBackdrop();
+    o.style.setProperty('--menu-bg', bg ? `url(${bg})` : 'none');
+    o.classList.toggle('ingame', !!S && !S.over);
+    o.innerHTML = `<div class="panel ${cls}">${html}</div>`;
     o.classList.add('show');
     o.querySelectorAll('[data-go]').forEach((b) => {
       b.onclick = () => { TB.Audio.init(); TB.Audio.play('click'); ACTIONS[b.dataset.go](b.dataset.arg); };
@@ -692,20 +726,29 @@ TB.UI = (function () {
   function showMain() {
     paused = true;
     const hasAuto = !!TB.Storage.meta('auto');
+    const p = TB.Storage.profile();
     overlay(`
-      <h1 class="title">TEMIR BO'RON</h1>
-      <div class="subtitle">Real vaqt strategiyasi</div>
-      <div class="menu">
-        ${S && !S.over ? '<button data-go="resume">Davom etish</button>' : ''}
-        ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi o\'yinni davom ettirish</button>' : ''}
-        <button data-go="campaign" class="primary">Kampaniya</button>
-        <button data-go="newGame">Tezkor jang</button>
-        <button data-go="load">Yuklash</button>
-        <button data-go="stats">Statistika</button>
-        <button data-go="settings">Sozlamalar</button>
-        <button data-go="help">Qo'llanma</button>
+      <div class="mm-brand">
+        <div class="mm-emblem"><span></span></div>
+        <h1 class="title">TEMIR BO'RON</h1>
+        <div class="subtitle">Real vaqt strategiyasi</div>
+        <div class="mm-tag">Temir vodiysi uchun urush: Shimoliy Ittifoq va Qizil Qum Legioni</div>
+        ${p.games ? `<div class="mm-record"><b>${p.wins}</b> g'alaba · <b>${p.losses}</b> mag'lubiyat · eng yaxshi ball <b>${p.bestScore}</b></div>` : ''}
       </div>
-      <div class="foot">v${TB.VERSION} · Natijalar va saqlashlar brauzer xotirasida (localStorage) saqlanadi</div>`);
+      <div class="mm-column">
+        <div class="mm-head">Bosh menyu</div>
+        <div class="menu">
+          ${S && !S.over ? '<button data-go="resume" class="primary">Davom etish</button>' : ''}
+          ${hasAuto && !S ? '<button data-go="loadSlot" data-arg="auto">Oxirgi o\'yinni davom ettirish</button>' : ''}
+          <button data-go="campaign" ${S && !S.over ? '' : 'class="primary"'}>Kampaniya</button>
+          <button data-go="newGame">Tezkor jang</button>
+          <button data-go="load">Yuklash</button>
+          <button data-go="stats">Statistika</button>
+          <button data-go="settings">Sozlamalar</button>
+          <button data-go="help">Qo'llanma</button>
+        </div>
+        <div class="foot">v${TB.VERSION} · natijalar brauzer xotirasida saqlanadi</div>
+      </div>`, 'mainmenu');
     ui.back = showMain;
   }
 
