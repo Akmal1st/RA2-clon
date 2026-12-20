@@ -194,11 +194,11 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
     const spy = U(1, 'rifle', 6, 40); E.updateUnit(S, sd, 0.05); out.revealed = !E.cloakedFrom(sd, 1);
     return out;
   });
-  if (JSON.stringify(r.shield) !== JSON.stringify([450, 150])) fail('qalqon: ' + JSON.stringify(r));
+  if (JSON.stringify(r.shield) !== JSON.stringify([450, 200])) fail('qalqon: ' + JSON.stringify(r));
   if (Math.round(r.guardBullet) !== 50 || Math.round(r.guardSniper) !== 100) fail('zirhli piyoda: ' + JSON.stringify(r));
   if (Math.round(r.mark) !== 125) fail('belgi: ' + JSON.stringify(r));
-  if (r.ram !== 200 || !r.ramT) fail('taran: ' + JSON.stringify(r));
-  if (r.front !== 70) fail("old zirh: " + JSON.stringify(r));
+  if (r.ram !== 150 || !r.ramT) fail('taran: ' + JSON.stringify(r));
+  if (r.front !== 80) fail("old zirh: " + JSON.stringify(r));
   if (!r.cloaked || !r.revealed) fail("ko'rinmaslik: " + JSON.stringify(r));
   const r2 = await page.evaluate(() => {
     const G = TB.Game, E = TB.E, T = TB.TILE;

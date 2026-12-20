@@ -170,6 +170,11 @@ TB.AI = (function () {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     // Qurilish navbatda bo'lsa, pulni binolar uchun saqlash
     const reserve = TB.STRUCT_CATS.some((c) => p.queues[c].list.length && !p.queues[c].ready) ? 1200 : 0;
+    // Koloniya birligi: hali yo'q bo'lsa, ochilishi bilan bittasini navbatga qo'yish
+    if (counts.tech && p.colony) {
+      const ck = Object.keys(TB.UNITS).find((k) => TB.UNITS[k].colony === p.colony);
+      if (ck && !S.entities.some((e) => !e.dead && e.owner === 1 && e.kind === ck) && E().available(S, 1, ck).ok && !p.queues[TB.UNITS[ck].cat].list.includes(ck)) E().enqueue(S, 1, ck);
+    }
     if (counts.barracks && iq.list.length < 2 && p.credits > 300 + reserve) {
       const inf = ['rifle', 'rifle', 'rocket'];
       if (p.faction === 1) inf.push('grenad', 'grenad');
