@@ -32,10 +32,11 @@ const res = await page.evaluate(() => {
   S.players[0].credits = 60000;
   const build = (kind) => {
     st(2); E.enqueue(S, 0, kind);
-    for (let i = 0; i < 6000 && !S.players[0].queues.building.ready; i++) TB.Game.step(S, TB.TICK);
+    const q = S.players[0].queues[E.catOf(kind)];
+    for (let i = 0; i < 6000 && !q.ready; i++) TB.Game.step(S, TB.TICK);
     const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
     for (let r = 1; r < 20; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
-      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && E.place(S, 0, hq.tx + dx, hq.ty + dy)) return true;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && E.place(S, 0, hq.tx + dx, hq.ty + dy, E.catOf(kind))) return true;
     return false;
   };
   const placed = ['power', 'refinery', 'barracks', 'power', 'factory', 'radar', 'turret'].map(build);

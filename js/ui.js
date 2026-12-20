@@ -22,9 +22,11 @@ TB.UI = (function () {
   const buttons = {};
   const TABS = {
     building: TB.BUILD_ORDER,
-    infantry: ['rifle', 'rocket', 'grenad', 'sniper', 'engineer'],
-    vehicle: ['scout', 'ltank', 'htank', 'laser', 'flame', 'arty', 'harvester', 'mcv'],
-    airsea: ['heli', 'gunboat', 'destroyer'],
+    defense: TB.DEFENSE_ORDER,
+    // Tab ichida tartib texnologiya bosqichi bo'yicha
+    infantry: ['rifle', 'engineer', 'rocket', 'grenad', 'sniper'],
+    vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame'],
+    airsea: ['gunboat', 'destroyer', 'heli'],
   };
 
   // ---------- Yordamchilar ----------
@@ -177,7 +179,7 @@ TB.UI = (function () {
     const d = TB.BUILDINGS[ui.placing];
     const [mwx, mwy] = toWorld(ui.mouse.x, ui.mouse.y);
     const tx = Math.floor(mwx / T - d.w / 2 + 0.5), ty = Math.floor(mwy / T - d.h / 2 + 0.5);
-    const b = E.place(S, 0, tx, ty);
+    const b = E.place(S, 0, tx, ty, E.catOf(ui.placing));
     if (b) { ui.placing = null; }
     else { TB.Audio.play('error'); notify("Bu yerga qurib bo'lmaydi", 'warn'); }
   }
@@ -495,6 +497,7 @@ TB.UI = (function () {
       else if (k === 'w') setTab('infantry');
       else if (k === 'e') setTab('vehicle');
       else if (k === 'r') setTab('airsea');
+      else if (k === 't') setTab('defense');
       else if (e.key === 'Delete') sellSelected();
     });
     window.addEventListener('keyup', (e) => { keys[e.key] = false; });
@@ -550,9 +553,9 @@ TB.UI = (function () {
     }
     const av = E.available(S, 0, kind);
     if (!av.ok) { TB.Audio.play('error'); notify(av.reason || 'Mavjud emas', 'warn'); return; }
-    if (cat === 'building') {
+    if (E.isStruct(cat)) {
       if (q.ready && q.list[0] === kind) { ui.placing = kind; TB.Audio.play('click'); return; }
-      if (q.list.length) { TB.Audio.play('error'); notify('Boshqa bino qurilmoqda', 'warn'); return; }
+      if (q.list.length) { TB.Audio.play('error'); notify(cat === 'defense' ? 'Boshqa mudofaa inshooti qurilmoqda' : 'Boshqa bino qurilmoqda', 'warn'); return; }
     }
     if (E.enqueue(S, 0, kind, e.shiftKey ? 5 : 1)) TB.Audio.play('click');
     else TB.Audio.play('error');
@@ -593,10 +596,10 @@ TB.UI = (function () {
       b.prog.style.height = head ? (100 - (q.progress / def.cost) * 100) + '%' : '0%';
       b.el.classList.toggle('building', head && !q.ready);
       b.badge.textContent = n > 1 ? n : '';
-      const ready = cat === 'building' && head && q.ready;
+      const ready = E.isStruct(cat) && head && q.ready;
       b.el.classList.toggle('ready', ready);
       b.state.textContent = ready ? 'TAYYOR' : head && p.credits <= 0 ? "PUL YO'Q" : '';
-      b.el.classList.toggle('busy', cat === 'building' && q.list.length > 0 && !head);
+      b.el.classList.toggle('busy', E.isStruct(cat) && q.list.length > 0 && !head);
     }
   }
 
@@ -858,7 +861,7 @@ TB.UI = (function () {
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
-          <tr><td>Q / W / E / R</td><td>Binolar / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
+          <tr><td>Q / T / W / E / R</td><td>Binolar / Mudofaa / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>

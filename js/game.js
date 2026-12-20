@@ -11,6 +11,7 @@ TB.Game = (function () {
       power: 0, powerUsed: 0, lowPower: false,
       queues: {
         building: { list: [], progress: 0, ready: false },
+        defense: { list: [], progress: 0, ready: false },
         infantry: { list: [], progress: 0, ready: false },
         vehicle: { list: [], progress: 0, ready: false },
         air: { list: [], progress: 0, ready: false },
@@ -110,6 +111,12 @@ TB.Game = (function () {
     d.players.forEach((p, i) => {
       if (p.faction === undefined) p.faction = i === 0 ? 0 : 1;
       for (const c of TB.CATS) if (!p.queues[c]) p.queues[c] = { list: [], progress: 0, ready: false };
+      // Mudofaa alohida navbatga o'tgan: eski saqlashdagi minora/superqurol bino navbatidan ko'chiriladi
+      const bq = p.queues.building, dq = p.queues.defense;
+      if (bq.list.length && TB.BUILDINGS[bq.list[0]] && TB.BUILDINGS[bq.list[0]].defense && !dq.list.length) {
+        Object.assign(dq, { list: bq.list.splice(0), progress: bq.progress, ready: bq.ready });
+        Object.assign(bq, { progress: 0, ready: false });
+      }
     });
     if (!d.players[2]) d.players[2] = S.players[2];
     S.players = d.players; S.ai = d.ai;

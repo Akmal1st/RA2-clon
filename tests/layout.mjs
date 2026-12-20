@@ -28,7 +28,7 @@ for (const [w,h,tag] of [[1366,657,'win'],[1366,768,'full']]) {
   await p.click('.menu >> text=Tezkor jang'); await p.fill('#ng-seed','4242'); await p.click('text=Boshlash', { noWaitAfter: true }); await p.waitForTimeout(2000);
   await p.evaluate(() => { const S=TB.UI.state; S.players[0].credits=90000; for (const e of S.entities) if (e.owner===0 && e.t==='u') TB.UI.ui.selected.add(e.id); });
   await shot('game');
-  for (const t of ['infantry','vehicle','airsea']) { await p.click(`#tabs button[data-tab=${t}]`); await shot('tab_'+t); }
+  for (const t of ['defense','infantry','vehicle','airsea']) { await p.click(`#tabs button[data-tab=${t}]`); await shot('tab_'+t); }
   await p.keyboard.press('p'); await shot('pause');
   await p.close();
 }

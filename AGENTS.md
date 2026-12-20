@@ -35,7 +35,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (uchala sinov: `tests/smoke.mjs`, `tests/campaign.mjs`, `tests/touch.mjs`; bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (`tests/smoke.mjs`, `campaign.mjs`, `touch.mjs`, `pathfinding.mjs`, `techtree.mjs`, `layout.mjs` (1366x768 ekran); bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -67,7 +67,7 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 - **Egalar:** `0` o'yinchi, `1` AI, `2` neytral (fuqaro binolari). `E.isEnemy` neytralni dushman hisoblamaydi.
 - **Grafika:** faqat piksel-art. `ui.js` dunyoni `TB.R.PSC` masshtabidagi kichik canvasga chizadi va butun songa qirrali kattalashtiradi, shuning uchun `zoom` faqat 1 va 2 (`ZOOMS`). Yangi rang kerak bo'lsa `TB.PX.PAL` ga qo'shing. Sprite kaliti animatsiya kadri, yo'nalish (16), qurilish darajasi va h.k. ni o'z ichiga oladi; yangi holat qo'shsangiz kalitga ham qo'shing. Grafika sozlamalari va `G` tugmasi yo'q.
 - **Yangi bino yoki birlik qo'shish:**
-  1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` va `ui.js` dagi `TABS` ham). `req` texnologiya daraxtidagi o'rnini belgilaydi: Elektr → Ruda zavodi/Kazarma → Texnika zavodi → Radar → Tadqiqot markazi → superqurollar. Maslahatdagi "Ochadi" ro'yxati `req` dan avtomatik chiqadi; `tests/techtree.mjs` zanjirni tekshiradi.
+  1. `config.js` da `TB.BUILDINGS`/`TB.UNITS` ga yozing (`BUILD_ORDER` yoki mudofaa uchun `DEFENSE_ORDER`, birliklar uchun `ui.js` dagi `TABS` ham; har bir ro'yxat bosqich bo'yicha tartiblangan). `req` texnologiya daraxtidagi o'rnini belgilaydi: Elektr → Ruda zavodi va Kazarma → Texnika zavodi (ikkalasini talab qiladi) → Radar → Tadqiqot markazi → superqurollar. `defense: true` bino Mudofaa tabiga va alohida `defense` navbatiga tushadi (`E.catOf`, `E.isStruct`), shuning uchun binolar va mudofaa parallel quriladi; `E.place(S, owner, tx, ty, cat)`. Maslahatdagi "Ochadi" ro'yxati `req` dan avtomatik chiqadi; `tests/techtree.mjs` zanjirni tekshiradi.
   2. Ko'rinish uchun `vxbuild.js` (bino) yoki `vxmodels.js` (texnika/piyoda) ga voksel model yozing.
   3. Kerak bo'lsa AI rejasini (`ai.js`, `PLAN`) yangilang.
 - **PWA:** `manifest.webmanifest`, `icons/`, `sw.js` (avval tarmoq, keyin kesh). Yangi JS fayl qo'shsangiz uni `sw.js` dagi `FILES` ro'yxatiga yozing va `VERSION` ni oshiring. Service worker faqat http(s) da ro'yxatdan o'tadi.
