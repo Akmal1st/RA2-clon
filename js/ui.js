@@ -853,7 +853,7 @@ TB.UI = (function () {
           <tr><td>D</td><td>Ko'chma shtabni joylashtirish</td></tr>
           <tr><td>Ctrl + 1..9 / 1..9</td><td>Guruh saqlash / tanlash (ikki marta — kamera)</td></tr>
           <tr><td>Strelkalar, ekran cheti</td><td>Kamerani surish</td></tr>
-          <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 3 bosqich (1x, 2x, 3x)</td></tr>
+          <tr><td>Sichqoncha g'ildiragi</td><td>Zoom: 2 bosqich (1x, 2x)</td></tr>
           <tr><td>Piyoda + o'ng tugma fuqaro binosiga</td><td>Binoga kirish (garnizon), "Chiqarish" tugmasi bilan chiqarish</td></tr>
           <tr><td>Muhandis + o'ng tugma binoga</td><td>Dushman binosini egallash / o'z binosini ta'mirlash</td></tr>
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
