@@ -66,6 +66,7 @@ Hech qanday build kerak emas:
 | S / D | To'xtash / Ko'chma shtabni joylashtirish |
 | Ctrl+1..9 / 1..9 | Guruh saqlash / tanlash |
 | Strelkalar, ekran cheti | Kamera (chetda tursa tezlashadi) |
+| M yoki ⤢ | Katta radar (telefonda mini-xaritani bosing) |
 | O'ng tugmani bosib surish | Tezkor kamera |
 | O'rta tugma bilan sudrash | Xaritani ushlab siljitish |
 | Sichqoncha g'ildiragi | Zoom: 1x yoki 2x |

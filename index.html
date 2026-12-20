@@ -15,6 +15,7 @@
 <body>
   <div id="app">
     <div id="viewport"><canvas id="game"></canvas><div id="objectives"></div>
+      <div id="radarbig" hidden><div class="rhead"><span>RADAR</span><button id="radar-close" title="Yopish (M)" aria-label="Yopish">✕</button></div><canvas id="bigradar" width="720" height="360"></canvas></div>
       <div id="touchbar">
         <button data-tact="all">Hammasi</button>
         <button data-tact="box">Ramka</button>
@@ -23,7 +24,7 @@
       </div></div>
     <aside id="sidebar">
       <div id="logo">TEMIR BO'RON <span id="difftag"></span></div>
-      <canvas id="minimap" width="220" height="110"></canvas>
+      <div id="miniwrap"><canvas id="minimap" width="220" height="110"></canvas><button id="btn-radar" title="Katta radar (M)" aria-label="Katta radar">⤢</button></div>
       <div id="res">
         <div id="credits">$0</div>
         <div id="gametime">0:00</div>

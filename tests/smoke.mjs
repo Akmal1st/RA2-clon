@@ -103,6 +103,24 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (ordered !== 'nounit' && !moved) fail("o'ng tugma bosilganda buyruq berilmadi");
 }
 
+// Alohida katta radar: M bilan ochiladi, bosilganda kamera ko'chadi, Esc bilan yopiladi
+{
+  await page.keyboard.press('m'); await page.waitForTimeout(300);
+  const open = await page.evaluate(() => !document.querySelector('#radarbig').hidden);
+  if (!open) fail('katta radar ochilmadi');
+  const r = await page.evaluate(() => document.querySelector('#bigradar').getBoundingClientRect().toJSON());
+  if (r.width < 400) fail('katta radar kichik: ' + r.width);
+  await page.evaluate(() => { const S = TB.UI.state; for (let i = 0; i < S.explored.length; i++) S.explored[i] = 1; });
+  const c0 = await page.evaluate(() => [TB.UI.cam.x, TB.UI.cam.y]);
+  await page.mouse.click(r.x + r.width * 0.85, r.y + r.height * 0.5);
+  const c1 = await page.evaluate(() => [TB.UI.cam.x, TB.UI.cam.y]);
+  const hasRadar = await page.evaluate(() => TB.UI.state.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'radar'));
+  if (hasRadar && Math.abs(c1[0] - c0[0]) < 50) fail('katta radar bosilganda kamera ko\'chmadi');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  if (await page.evaluate(() => !document.querySelector('#radarbig').hidden)) fail('katta radar Esc bilan yopilmadi');
+  if (await page.evaluate(() => { const o = document.querySelector('#overlay'); return o && getComputedStyle(o).display !== 'none' && !!o.querySelector('.panel'); })) fail("Esc radar o'rniga pauzani ochdi");
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

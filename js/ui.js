@@ -306,19 +306,22 @@ TB.UI = (function () {
     canvas.addEventListener('touchend', end, { passive: false });
     canvas.addEventListener('touchcancel', (e) => { clearTimeout(longT); t = null; ui.drag = null; e.preventDefault(); }, { passive: false });
 
-    // Mini-xarita: bosib kamerani ko'chirish
+    // Mini-xarita telefonda juda kichik: bosilganda katta radar ochiladi
     mini.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      if (!S || !hasRadar()) return;
-      const r = mini.getBoundingClientRect(), tc = e.touches[0];
-      centerOn(...TB.R.miniToWorld(S, (tc.clientX - r.left) / r.width, (tc.clientY - r.top) / r.height));
+      if (!S) return;
+      toggleRadar(true);
     }, { passive: false });
-    mini.addEventListener('touchmove', (e) => {
+    // Katta radar: bosib yoki surib kamerani ko'chirish
+    const big = $('#bigradar');
+    const bigTouch = (e) => {
       e.preventDefault();
       if (!S || !hasRadar()) return;
-      const r = mini.getBoundingClientRect(), tc = e.touches[0];
+      const r = big.getBoundingClientRect(), tc = e.touches[0];
       centerOn(...TB.R.miniToWorld(S, (tc.clientX - r.left) / r.width, (tc.clientY - r.top) / r.height));
-    }, { passive: false });
+    };
+    big.addEventListener('touchstart', bigTouch, { passive: false });
+    big.addEventListener('touchmove', bigTouch, { passive: false });
 
     bar.querySelectorAll('button').forEach((b) => {
       b.addEventListener('click', () => {
@@ -507,6 +510,21 @@ TB.UI = (function () {
       if (e.button === 0) { miniDrag = true; centerOn(x, y); }
       else if (e.button === 2) command(x, y, e.ctrlKey);
     });
+    // Katta radar sichqoncha bilan: chap — kamera, o'ng — buyruq
+    const bigR = $('#bigradar');
+    let bigDrag = false;
+    const bigPos = (e) => { const r = bigR.getBoundingClientRect(); return TB.R.miniToWorld(S, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
+    bigR.addEventListener('contextmenu', (e) => e.preventDefault());
+    bigR.addEventListener('mousedown', (e) => {
+      if (isTouch() || !S || !hasRadar()) return;
+      const [x, y] = bigPos(e);
+      if (e.button === 0) { bigDrag = true; centerOn(x, y); }
+      else if (e.button === 2) command(x, y, e.ctrlKey);
+    });
+    window.addEventListener('mousemove', (e) => { if (bigDrag && S) { const [x, y] = bigPos(e); centerOn(x, y); } });
+    window.addEventListener('mouseup', () => { bigDrag = false; });
+    $('#btn-radar').addEventListener('click', (e) => { e.stopPropagation(); if (S) toggleRadar(); });
+    $('#radar-close').addEventListener('click', () => toggleRadar(false));
     window.addEventListener('mousemove', (e) => { if (miniDrag && S) { const [x, y] = miniPos(e); centerOn(x, y); } });
     window.addEventListener('mouseup', () => { miniDrag = false; });
 
@@ -519,7 +537,8 @@ TB.UI = (function () {
       if (!S) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Escape') {
-        if (ui.placing) ui.placing = null;
+        if (radarOpen) toggleRadar(false);
+        else if (ui.placing) ui.placing = null;
         else if (ui.superTarget) { ui.superTarget = 0; canvas.style.cursor = ''; }
         else if (ui.attackMove) { ui.attackMove = false; canvas.style.cursor = ''; }
         else if (paused) resume();
@@ -527,6 +546,7 @@ TB.UI = (function () {
         return;
       }
       if (paused) return;
+      if (k === 'm') { toggleRadar(); return; }
       if (/^[0-9]$/.test(e.key)) {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
@@ -568,6 +588,14 @@ TB.UI = (function () {
   }
 
   // ---------- Yon panel ----------
+  // Alohida katta radar oynasi
+  let radarOpen = false, bigT = 0;
+  function toggleRadar(on = !radarOpen) {
+    radarOpen = on;
+    $('#radarbig').hidden = !on;
+    $('#btn-radar').classList.toggle('active', on);
+    if (on && S) { bigT = 0; TB.R.drawMinimap($('#bigradar').getContext('2d'), S, cam, VW(), VH(), hasRadar()); }
+  }
   function hasRadar() {
     return !!(S && S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'radar' && e.built >= 1) && !S.players[0].lowPower);
   }
@@ -806,6 +834,7 @@ TB.UI = (function () {
 
   function showMain() {
     paused = true;
+    toggleRadar(false);
     const hasAuto = !!TB.Storage.meta('auto');
     const p = TB.Storage.profile();
     overlay(`
@@ -990,6 +1019,7 @@ TB.UI = (function () {
           <tr><td>Superqurol paneli</td><td>Tayyor bo'lganda bosing, keyin nishonni tanlang</td></tr>
           <tr><td>H / Probel</td><td>Shtabga / tanlanganga o'tish</td></tr>
           <tr><td>Q / T / W / E / R</td><td>Binolar / Mudofaa / Piyoda / Texnika / Havo va dengiz bo'limi</td></tr>
+          <tr><td>M yoki ⤢ tugmasi</td><td>Katta radar (telefonda mini-xaritani bosing)</td></tr>
           <tr><td>Delete</td><td>Tanlangan binoni sotish</td></tr>
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
@@ -1107,6 +1137,7 @@ TB.UI = (function () {
 
   function startGame(state, camPos) {
     S = state;
+    toggleRadar(false);
     ui.selected.clear(); ui.placing = null; ui.attackMove = false; ui.groups = {};
     TB.R.buildTerrain(S);
     TB.Game.computeVisibility(S);
@@ -1232,6 +1263,7 @@ TB.UI = (function () {
       if (uiT <= 0) { uiT = 0.15; updateSidebar(); if (ui.selected.size) refreshSelInfoLight(); }
       miniT -= dt;
       if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, VW(), VH(), hasRadar()); }
+      if (radarOpen) { bigT -= dt; if (bigT <= 0) { bigT = 0.2; TB.R.drawMinimap($('#bigradar').getContext('2d'), S, cam, VW(), VH(), hasRadar()); } }
     } else {
       g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
     }
