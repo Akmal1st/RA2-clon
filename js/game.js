@@ -180,11 +180,42 @@ TB.Game = (function () {
   // ---------- Simulyatsiya qadami ----------
   // Dala ta'miri: texnika zavodi yonida (4.5 katak) to'xtab turgan texnika sekin tiklanadi.
   // Har ikki tomon uchun bir xil: soniyasiga 4% sog'liq, narxi binolar ta'miri kabi.
+  // Ta'mirlash ustaxonasi (3 katak): texnika va vertolyot, yurib kelayotgan bo'lsa ham, 12%/s, narxi 15%.
+  // Dala gospitali (3 katak): piyoda, 10%/s, bepul.
+  function serviceBuildings(S) {
+    const near = (u, b, r) => Math.hypot(u.x - (b.tx + b.w / 2) * TB.TILE, u.y - (b.ty + b.h / 2) * TB.TILE) < r;
+    const svc = S.entities.filter((e) => !e.dead && e.t === 'b' && (e.kind === 'depot' || e.kind === 'hospital') && e.built >= 1 && e.owner < 2);
+    if (!svc.length) return new Set();
+    const done = new Set(), R = TB.TILE * 3;
+    for (const u of S.entities) {
+      if (u.dead || u.t !== 'u' || u.owner > 1) continue;
+      const d = TB.UNITS[u.kind];
+      if (u.hp >= d.hp || d.naval) continue;
+      const kind = d.infantry ? 'hospital' : 'depot';
+      const b = svc.find((s) => s.kind === kind && s.owner === u.owner && near(u, s, R + (d.air ? TB.TILE : 0)));
+      if (!b) continue;
+      const p = S.players[u.owner];
+      if (kind === 'hospital') {
+        u.hp = Math.min(d.hp, u.hp + d.hp * 0.1);
+        if (Math.random() < 0.4) S.effects.push({ type: 'heal', x: u.x, y: u.y, z: 10, t: 0, dur: 0.6 });
+      } else {
+        const heal = Math.min(d.hp - u.hp, d.hp * 0.12);
+        const cost = (heal / d.hp) * d.cost * 0.15;
+        if (p.credits < cost) continue;
+        p.credits -= cost; u.hp += heal;
+        if (Math.random() < 0.6) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: d.air ? 40 : 8, t: 0, dur: 0.3, r: 3 });
+      }
+      done.add(u.id);
+    }
+    return done;
+  }
   function fieldRepair(S) {
+    const served = serviceBuildings(S);
     const shops = S.entities.filter((e) => !e.dead && e.t === 'b' && e.kind === 'factory' && e.built >= 1 && e.owner < 2);
     if (!shops.length) return;
     const R = TB.TILE * 4.5;
     for (const u of S.entities) {
+      if (served.has(u.id)) continue;
       if (u.dead || u.t !== 'u' || u.owner > 1) continue;
       const d = TB.UNITS[u.kind];
       if (d.infantry || d.air || d.naval || u.hp >= d.hp || u.target || (u.path && u.path.length)) continue;

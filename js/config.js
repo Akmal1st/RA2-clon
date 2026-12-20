@@ -86,6 +86,14 @@ TB.BUILDINGS = {
     name: 'Radar', desc: "Mini-xaritani yoqadi.",
     w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['factory'],
   },
+  depot: {
+    name: "Ta'mirlash ustaxonasi", desc: "Yonidagi (3 katak) texnika va vertolyotlarni tez ta'mirlaydi: soniyasiga 12%, narxi zavod yonidagidan arzon.",
+    w: 2, h: 2, hp: 800, cost: 800, power: -20, armor: 'building', sight: 5, req: ['factory'],
+  },
+  hospital: {
+    name: 'Dala gospitali', desc: "Yonidagi (3 katak) piyodalarni bepul davolaydi: soniyasiga 10%.",
+    w: 2, h: 2, hp: 700, cost: 600, power: -15, armor: 'building', sight: 5, req: ['barracks'],
+  },
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarshi mudofaa. Vertolyotlarga ham otadi.",
     w: 1, h: 1, hp: 450, cost: 500, power: -10, defense: true, armor: 'building', sight: 6, req: ['barracks'],
@@ -124,7 +132,7 @@ TB.BUILDINGS = {
   },
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
-TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'factory', 'shipyard', 'radar', 'airfield', 'tech'];
+TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'hospital', 'factory', 'shipyard', 'depot', 'radar', 'airfield', 'tech'];
 TB.DEFENSE_ORDER = ['turret', 'cannon', 'orbital', 'missile'];
 
 TB.UNITS = {

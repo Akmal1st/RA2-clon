@@ -149,6 +149,24 @@ await page.screenshot({ path: resolve(OUTDIR, 'smoke.png') });
   if (c.fallback !== 'arctic') fail("noma'lum koloniya birinchisiga tushmadi: " + c.fallback);
 }
 
+// Ta'mirlash ustaxonasi va dala gospitali
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E;
+    const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+    const T = TB.TILE, p = S.players[0]; p.credits = 5000;
+    const d = E.createBuilding(S, 0, 'depot', 6, 6, true), h = E.createBuilding(S, 0, 'hospital', 12, 6, true);
+    const tank = E.createUnit(S, 0, 'ltank', (d.tx + 1) * T, (d.ty + d.h + 1) * T); tank.hp = 50;
+    const inf = E.createUnit(S, 0, 'rifle', (h.tx + 1) * T, (h.ty + h.h + 1) * T); inf.hp = 10;
+    const c0 = p.credits;
+    for (let i = 0; i < 60; i++) G.step(S, 0.05);
+    return { tank: tank.hp, inf: inf.hp, spent: c0 - p.credits };
+  });
+  if (!(r.tank > 120)) fail("ustaxona texnikani ta'mirlamadi: " + JSON.stringify(r));
+  if (!(r.inf > 20)) fail('gospital askarni davolamadi: ' + JSON.stringify(r));
+  if (!(r.spent > 0)) fail("ustaxona ta'miri pul olmadi: " + JSON.stringify(r));
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV O\'TDI (skrinshotlar: tests/output/)');

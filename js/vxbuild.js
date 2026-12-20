@@ -136,6 +136,45 @@ TB.VXB = (function () {
       emblem(m, 0, -10, 45, 6);
       return { body: m, h: 46 };
     },
+    // Ta'mirlash ustaxonasi: panjara ko'prik-kran ostida ta'mir maydoni va kichik ustaxona
+    depot(on) {
+      const m = VX.model(64, 64, 40);
+      base(m, 32, 32);
+      m.box(-28, 28, -10, 26, 2, 3, M.dark);                // ta'mir maydoni
+      hazard(m, -28, 28, -10, -7, 3, 3.6);
+      hazard(m, -28, 28, 23, 26, 3, 3.6);
+      for (const x of [-26, 24]) for (const y of [-8, 22]) m.box(x, x + 2, y, y + 2, 3, 28, M.steel);   // kran ustunlari
+      m.box(-26, 26, -8, -6, 26, 28, M.steel); m.box(-26, 26, 22, 24, 26, 28, M.steel);
+      m.box(-4, 4, -8, 24, 24, 26, M.team);                 // ko'prik-kran
+      m.rod(0, 8, 24, 0, 8, 14, 0.5, M.dark);
+      m.box(-2, 2, 6, 10, 12, 14, M.rust);
+      m.box(-26, 10, -26, -12, 2, 16, M.concrete);          // ustaxona
+      m.box(-26, 10, -26, -12, 14, 16, M.team);
+      windowsY(m, -22, 8, -12, 6, 11, 6, M.dark);
+      m.box(12, 22, -26, -16, 2, 8, M.olive);               // ehtiyot qismlar
+      m.box(14, 18, -24, -20, 8, 10, M.rust);
+      m.box(-24, -20, -24, -20, 16, 18, light(on));
+      m.box(-2, 2, -2, 2, 28, 30, light(on, M.lightG));
+      return { body: m, h: 30 };
+    },
+    // Dala gospitali: oq bino, tomida jamoa rangidagi "+" belgisi, kirish soyabon va zambil
+    hospital(on) {
+      const m = VX.model(64, 64, 40);
+      base(m, 32, 32);
+      m.box(-24, 20, -24, 18, 2, 20, M.white);
+      m.box(-24, 20, -24, 18, 18, 20, M.concrete);
+      windowsY(m, -20, 18, 18, 8, 14, 6);
+      windowsX(m, 20, -20, 14, 8, 14, 6);
+      m.box(-12, 8, -14, 6, 20, 21, M.white);               // tomdagi belgi
+      m.box(-4, 0, -12, 4, 21, 22, M.teamB); m.box(-10, 6, -6, -2, 21, 22, M.teamB);
+      m.box(20, 28, -6, 6, 2, 12, M.white);                 // kirish
+      m.box(20, 30, -8, 8, 12, 14, M.team);
+      m.box(27.5, 28.6, -3, 3, 2, 10, M.dark);
+      m.box(-22, -12, 20, 26, 2, 6, M.olive);               // chodir
+      m.slope(-22, -12, 20, 26, 6, 10, 6, M.olive);
+      m.box(14, 18, -22, -18, 20, 22, light(on, M.lightG));
+      return { body: m, h: 30 };
+    },
     // Radar: boshqaruv bloki va panjara ustun (likopcha alohida aylanadi)
     radar(on) {
       const m = VX.model(64, 64, 40);

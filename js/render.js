@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { depot: 30, hospital: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -1409,6 +1409,13 @@ TB.R = (function () {
         case 'spark': {
           const [x, y] = P(f.x, f.y, f.z || 6);
           g.fillStyle = `rgba(255,200,100,${1 - k})`; g.fillRect(x - 1.5, y - 1.5, 3, 3);
+          break;
+        }
+        case 'heal': {
+          // Davolash: ko'tarilayotgan yashil "+" belgisi (piksel)
+          const [x, y] = P(f.x, f.y, (f.z || 10) + k * 14);
+          g.fillStyle = `rgba(110,255,130,${1 - k})`;
+          g.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 6); g.fillRect(Math.round(x) - 3, Math.round(y) - 1, 6, 2);
           break;
         }
         case 'smoke': {

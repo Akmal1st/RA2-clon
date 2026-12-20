@@ -53,6 +53,7 @@ Hech qanday build kerak emas:
 - Zirh/kallak tizimi: har bir qurol har xil nishonga har xil samarali
 - 3 qiyinlik darajasidagi AI: baza quradi, iqtisod yuritadi, hujum to'lqinlari yuboradi, bazasini himoya qiladi, binolarini ta'mirlaydi va og'ir shikastlangan texnikani ta'mirga olib qaytadi
 - **Dala ta'miri:** texnika zavodi yonida to'xtab turgan texnika sekin tiklanadi (narxi binolar ta'miri kabi)
+- **Ta'mirlash ustaxonasi** (Texnika zavodidan keyin): yonidagi texnika va vertolyotlar sekundiga 12% tiklanadi; **Dala gospitali** (Kazarmadan keyin): askarlar sekundiga 10% bepul davolanadi
 - Guruhlar (Ctrl+1..9), hujumkor yurish, yig'ilish nuqtasi, ta'mirlash, sotish, veteranlik yulduzlari
 - WebAudio bilan sintezlangan ovoz effektlari va fon musiqasi
 
