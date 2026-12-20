@@ -102,7 +102,7 @@ Xotira to'lsa, o'yin avval tarixni qisqartiradi, keyin eng eski saqlashlarni o'c
 |---|---|
 | `js/config.js` | Birliklar, binolar, qiyinlik sozlamalari |
 | `js/map.js` | Xarita generatsiyasi |
-| `js/path.js` | A* yo'l topish |
+| `js/path.js` | A* yo'l topish, mintaqalar va yo'lni tekislash |
 | `js/entities.js` | Harakat, jang, ruda yig'ish, ishlab chiqarish |
 | `js/ai.js` | Kompyuter raqib |
 | `js/campaign.js` | Kampaniya missiyalari, vazifalar, progress |

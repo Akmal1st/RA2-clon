@@ -1,0 +1,55 @@
+// Yo'l topish sinovi: tezlik, tekislash va olomon ichida tiqilib qolmaslik.
+// Ishlatish: node tests/pathfinding.mjs
+import { chromium } from 'playwright';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { resolve, dirname } from 'node:path';
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const URL = process.env.GAME_URL || pathToFileURL(resolve(ROOT, 'index.html')).href;
+const b = await chromium.launch(); const p = await b.newPage();
+p.setDefaultTimeout(120000);
+const errs = []; p.on('pageerror', (e) => errs.push(String(e.stack || e)));
+await p.goto(URL);
+await p.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
+const r = await p.evaluate(() => {
+  const out = {};
+  const S = TB.Game.newState({ seed: 11, size: 80, difficulty: 'normal', faction: 0 });
+  const T = TB.TILE;
+  // 1. tezlik: 200 ta tasodifiy yo'l
+  const R = TB.U.rng(5); let t0 = performance.now(), ok = 0, len = 0, pts = 0;
+  for (let k = 0; k < 200; k++) {
+    const sx = Math.floor(R() * S.W), sy = Math.floor(R() * S.H), gx = Math.floor(R() * S.W), gy = Math.floor(R() * S.H);
+    if (!TB.Path.passable(S, sy * S.W + sx, 'land')) continue;
+    const path = TB.Path.find(S, sx, sy, gx, gy, S.W * S.H, 'land');
+    if (path) { ok++; len += path.length; }
+  }
+  out.find200ms = Math.round(performance.now() - t0); out.ok = ok;
+  // 2. yetib bo'lmaydigan joy (suv o'rtasi): tez va eng yaqin qirg'oqqa
+  let wi = -1; for (let i = 0; i < S.W * S.H; i++) if (S.terrain[i] === 2) { wi = i; break; }
+  const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+  t0 = performance.now();
+  for (let k = 0; k < 50; k++) TB.Path.find(S, hq.tx + 4, hq.ty + 4, wi % S.W, (wi / S.W) | 0, S.W * S.H, 'land');
+  out.unreach50ms = Math.round(performance.now() - t0);
+  // 3. tekislash: tank uchun nuqtalar soni
+  const u = TB.E.createUnit(S, 0, 'ltank', hq.x + 120, hq.y + 120);
+  TB.E.orderMove(S, u, (S.W - 10) * T, 10 * T);
+  out.tilePath = TB.Path.find(S, Math.floor(u.x / T), Math.floor(u.y / T), S.W - 10, 10, S.W * S.H, 'land').length;
+  out.smoothPts = u.path.length;
+  // 4. olomon: 24 ta tank bitta nuqtaga, 60 soniya
+  const tanks = [];
+  for (let i = 0; i < 24; i++) tanks.push(TB.E.createUnit(S, 0, 'ltank', hq.x + 100 + (i % 6) * 26, hq.y + 140 + Math.floor(i / 6) * 26));
+  const gxw = hq.x + 700, gyw = hq.y + 200;
+  for (const t of tanks) TB.E.orderMove(S, t, gxw, gyw);
+  let steps = 0;
+  for (; steps < 30 * 60; steps++) { TB.Game.step(S, TB.TICK); if (tanks.every((t) => !t.path)) break; }
+  out.crowdSec = Math.round(steps / 30); out.crowdMoving = tanks.filter((t) => t.path).length;
+  out.crowdAvgDist = Math.round(tanks.reduce((a, t) => a + Math.hypot(t.x - gxw, t.y - gyw), 0) / tanks.length);
+  return out;
+});
+console.log(JSON.stringify(r));
+const fail = (m) => { console.error('XATO:', m); process.exitCode = 1; };
+if (errs.length) fail(errs.join('\n'));
+if (r.ok < 100) fail("yo'llar topilmadi");
+if (r.smoothPts * 3 > r.tilePath) fail("yo'l tekislanmadi");
+if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");
+await b.close();
+console.log(process.exitCode ? "YO'L TOPISH SINOVI MUVAFFAQIYATSIZ" : "YO'L TOPISH SINOVI O'TDI");

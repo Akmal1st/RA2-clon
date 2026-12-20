@@ -46,6 +46,47 @@ TB.Path = (function () {
     return TB.PASSABLE[S.terrain[i]] && !S.bld[i];
   }
 
+  // ---------- Hududlar ----------
+  // Har bir rejim uchun bog'langan qismlar (flood fill). Binolar o'zgarganda (S.bldVer) qayta hisoblanadi.
+  // Maqsad boshqa hududda bo'lsa, A* butun xaritani behuda qidirmaydi: eng yaqin erishiladigan katakka boradi.
+  const regCache = new WeakMap();
+  function regions(S, mode) {
+    let c = regCache.get(S);
+    if (!c) { c = {}; regCache.set(S, c); }
+    const ver = S.bldVer || 0;
+    const r = c[mode];
+    if (r && r.ver === ver && r.W === S.W) return r.lab;
+    const W = S.W, H = S.H, N = W * H;
+    const lab = new Int32Array(N);
+    const stack = new Int32Array(N);
+    let id = 0;
+    for (let i = 0; i < N; i++) {
+      if (lab[i] || !passable(S, i, mode)) continue;
+      id++;
+      let sp = 0; stack[sp++] = i; lab[i] = id;
+      while (sp) {
+        const cur = stack[--sp], cx = cur % W, cy = (cur / W) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const ni = ny * W + nx;
+          if (lab[ni] || !passable(S, ni, mode)) continue;
+          if (dx && dy && (!passable(S, cy * W + nx, mode) || !passable(S, ny * W + cx, mode))) continue;
+          lab[ni] = id; stack[sp++] = ni;
+        }
+      }
+    }
+    c[mode] = { ver, W, lab };
+    return lab;
+  }
+  // Bir katakdan ikkinchisiga yetib bo'ladimi (bir hududdami)
+  function reachable(S, a, b, mode) {
+    if (mode === 'air') return true;
+    const lab = regions(S, mode);
+    return lab[a] !== 0 && lab[a] === lab[b];
+  }
+
   // Eng yaqin o'tiladigan katakni topish
   function nearestFree(S, gx, gy, sx, sy, maxR = 8, mode) {
     const W = S.W, H = S.H;
@@ -63,13 +104,37 @@ TB.Path = (function () {
     return null;
   }
 
-  function find(S, sx, sy, gx, gy, maxNodes = 5000, mode) {
+  // Boshlanish hududidagi maqsadga eng yaqin katak (spiral bo'yicha)
+  function nearestInRegion(S, gx, gy, sx, sy, lab, id, maxR) {
+    const W = S.W, H = S.H;
+    for (let r = 0; r <= maxR; r++) {
+      let best = null, bd = 1e9;
+      for (let y = gy - r; y <= gy + r; y++) for (let x = gx - r; x <= gx + r; x++) {
+        if (Math.max(Math.abs(x - gx), Math.abs(y - gy)) !== r) continue;
+        if (x < 0 || y < 0 || x >= W || y >= H || lab[y * W + x] !== id) continue;
+        const d = Math.hypot(x - gx, y - gy) * 2 + Math.hypot(x - sx, y - sy) * 0.1;
+        if (d < bd) { bd = d; best = [x, y]; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  // opts.avoid: Uint8Array — boshqa birliklar band qilgan kataklar (qo'shimcha narx, tiqilganda aylanib o'tish uchun)
+  // opts.wide: katta texnika — to'siq yonidagi kataklar biroz qimmatroq (devorga yopishmaydi)
+  function find(S, sx, sy, gx, gy, maxNodes = 5000, mode, opts = {}) {
     const W = S.W, H = S.H;
     ensure(W * H);
-    const goal = nearestFree(S, gx, gy, sx, sy, mode === 'water' ? 20 : 8, mode);
+    let goal = nearestFree(S, gx, gy, sx, sy, mode === 'water' ? 20 : 8, mode);
+    const start = sy * W + sx;
+    if (mode !== 'air') {
+      const lab = regions(S, mode), id = lab[start];
+      if (id && (!goal || lab[goal[1] * W + goal[0]] !== id)) goal = nearestInRegion(S, gx, gy, sx, sy, lab, id, Math.max(W, H));
+    }
     if (!goal) return null;
     [gx, gy] = goal;
-    const start = sy * W + sx, target = gy * W + gx;
+    const target = gy * W + gx;
+    const avoid = opts.avoid, wide = opts.wide && mode !== 'air';
     if (start === target) return [];
     gen++;
     heapI.length = 0; heapF.length = 0;
@@ -96,7 +161,9 @@ TB.Path = (function () {
         const ni = ny * W + nx;
         if (!passable(S, ni, mode) && ni !== start) continue;
         if (dx && dy && (!passable(S, cy * W + nx, mode) || !passable(S, ny * W + cx, mode))) continue;
-        const ng = g[cur] + (dx && dy ? 1.414 : 1);
+        let ng = g[cur] + (dx && dy ? 1.414 : 1);
+        if (avoid && avoid[ni] && ni !== target) ng += 2.5;
+        if (wide && nearWall(S, nx, ny, mode)) ng += 0.35;
         if (stamp[ni] !== gen || ng < g[ni]) {
           stamp[ni] = gen; g[ni] = ng; from[ni] = cur;
           push(ni, ng + h(ni) * 1.05);
@@ -110,5 +177,49 @@ TB.Path = (function () {
     return path;
   }
 
-  return { find, nearestFree, passable };
+  function nearWall(S, x, y, mode) {
+    const W = S.W, H = S.H;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || !passable(S, ny * W + nx, mode)) return true;
+    }
+    return false;
+  }
+
+  // ---------- Yo'lni tekislash ----------
+  // Ikki nuqta orasidagi kesma (r kenglikdagi "yo'lak") faqat o'tiladigan kataklardan o'tadimi
+  function clearLine(S, ax, ay, bx, by, r, mode) {
+    if (mode === 'air') return true;
+    const T = TB.TILE, W = S.W, H = S.H;
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    if (L < 1) return true;
+    const nx = -dy / L * r, ny = dx / L * r;
+    const steps = Math.ceil(L / 6);
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, px = ax + dx * t, py = ay + dy * t;
+      for (const o of [0, 1, -1]) {
+        const tx = Math.floor((px + nx * o) / T), ty = Math.floor((py + ny * o) / T);
+        if (tx < 0 || ty < 0 || tx >= W || ty >= H || !passable(S, ty * W + tx, mode)) return false;
+      }
+    }
+    return true;
+  }
+  // pts: [{x,y}] katak markazlari. Ko'rinadigan eng uzoq nuqtaga to'g'ridan-to'g'ri boriladi ("ip tortish").
+  function smooth(S, x0, y0, pts, r, mode) {
+    if (pts.length < 2) return pts;
+    const out = [];
+    let cx = x0, cy = y0, i = 0;
+    while (i < pts.length) {
+      let j = i;
+      // eng uzoq ko'rinadigan nuqtani qidirish (ko'pi bilan 12 oldinga)
+      for (let k = Math.min(pts.length - 1, i + 12); k > i; k--) {
+        if (clearLine(S, cx, cy, pts[k].x, pts[k].y, r, mode)) { j = k; break; }
+      }
+      out.push(pts[j]);
+      cx = pts[j].x; cy = pts[j].y; i = j + 1;
+    }
+    return out;
+  }
+
+  return { find, nearestFree, passable, reachable, regions, smooth, clearLine };
 })();
