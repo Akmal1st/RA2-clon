@@ -75,6 +75,36 @@ const r = await p.evaluate(() => {
     while (q.length) { const i = q.pop(); for (const k of [1, -1, W, -W]) { const j = i + k; if (j < 0 || j >= N || seen[j] || !TB.PASSABLE[terrain[j]]) continue; const d = height[j] - height[i]; if (d === 0 || (Math.abs(d) === 1 && (ramp[i] || ramp[j]))) { seen[j] = 1; q.push(j); } } }
     out.relief.push({ seed, maxDiff, asym, flatBase, levels: levels.size, enemy: !!seen[starts[1].y * W + starts[1].x] });
   }
+  // 7. jarlik devori: qo'shni, lekin bir daraja baland katakka birlik qiyalik orqali aylanib boradi
+  {
+    const H2 = S.height, RP = S.ramp, W = S.W;
+    let a = -1, bb = -1;
+    for (let i = W; i < W * S.H - W && a < 0; i++) {
+      const j = i + 1;
+      if (!TB.Path.passable(S, i, 'land') || !TB.Path.passable(S, j, 'land') || RP[i] || RP[j] || H2[j] !== H2[i] + 1) continue;
+      if (TB.Path.reachable(S, i, j, 'land')) { a = i; bb = j; }
+    }
+    out.cliff = { found: a >= 0 };
+    if (a >= 0) {
+      const tp = TB.Path.find(S, a % W, (a / W) | 0, bb % W, (bb / W) | 0, W * S.H, 'land') || [];
+      let bad = 0, prev = a;
+      for (const t of tp) { if (!TB.Path.step(S, prev, t, 'land') && Math.abs(H2[t] - H2[prev]) > 0) bad++; prev = t; }
+      out.cliff.pathLen = tp.length; out.cliff.pathBad = bad;
+      const cu = TB.E.createUnit(S, 0, 'ltank', (a % W) * T + T / 2, ((a / W) | 0) * T + T / 2);
+      TB.E.orderMove(S, cu, (bb % W) * T + T / 2, ((bb / W) | 0) * T + T / 2);
+      let crossed = 0, last = a;
+      for (let i = 0; i < 30 * 60 && cu.path; i++) {
+        TB.Game.step(S, TB.TICK);
+        const ct = Math.floor(cu.y / T) * W + Math.floor(cu.x / T);
+        if (ct !== last) { if (Math.abs(H2[ct] - H2[last]) >= 1 && !RP[ct] && !RP[last]) crossed++; last = ct; }
+      }
+      out.cliff.crossed = crossed; out.cliff.arrived = Math.floor(cu.y / T) * W + Math.floor(cu.x / T) === bb;
+    }
+    // bino ikki darajaga qurilmaydi
+    let mixed = -1;
+    for (let i = W; i < W * S.H - 2 * W && mixed < 0; i++) if (H2[i] !== H2[i + 1] && TB.BUILDABLE[S.terrain[i]] && TB.BUILDABLE[S.terrain[i + 1]]) mixed = i;
+    out.cliff.placeMixed = mixed >= 0 && TB.E.canPlace(S, 1, 'power', mixed % W, (mixed / W) | 0, { ignoreAdj: true });
+  }
   return out;
 });
 console.log(JSON.stringify(r));
@@ -82,6 +112,7 @@ const fail = (m) => { console.error('XATO:', m); process.exitCode = 1; };
 if (errs.length) fail(errs.join('\n'));
 if (r.ok < 100) fail("yöllar topilmadi");
 if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
+if (!r.cliff.found || r.cliff.pathBad || r.cliff.crossed || !r.cliff.arrived || r.cliff.pathLen < 2 || r.cliff.placeMixed) fail('jarlik devori: ' + JSON.stringify(r.cliff));
 for (const m of r.relief) if (m.maxDiff > 1 || m.asym || !m.flatBase || !m.enemy || m.levels < 3) fail('relyef: ' + JSON.stringify(m));
 if (r.wellOnPath || r.walkedOnWell) fail('birlik qazuv minorasi ustidan yurdi');
 if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");
