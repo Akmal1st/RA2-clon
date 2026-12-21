@@ -193,7 +193,7 @@ TB.Game = (function () {
         const x = wx + Math.round((Math.random() - 0.5) * 5), y = wy + Math.round((Math.random() - 0.5) * 5);
         if (x < 0 || y < 0 || x >= S.W || y >= S.H) continue;
         const i = y * S.W + x;
-        if (!TB.PASSABLE[S.terrain[i]] || S.bld[i]) continue;
+        if (!TB.Path.passable(S, i, 'land')) continue;
         S.ore[i] = Math.min(450, S.ore[i] + 35);
       }
     }

@@ -697,7 +697,7 @@ TB.E = (function () {
         if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const i = y * W + x;
-        if (S.ore[i] <= 0 || S.bld[i] || !TB.PASSABLE[S.terrain[i]]) continue;
+        if (S.ore[i] <= 0 || !TB.Path.passable(S, i, 'land')) continue;
         const d = Math.hypot(x - cx, y - cy);
         if (claimed.has(i)) { if (fallback < 0) fallback = i; continue; }
         if (d < bd) { bd = d; best = i; }
@@ -1202,7 +1202,7 @@ TB.E = (function () {
     if (tx < 0 || ty < 0 || tx + d.w > S.W || ty + d.h > S.H) return false;
     for (let y = ty; y < ty + d.h; y++) for (let x = tx; x < tx + d.w; x++) {
       const i = y * S.W + x;
-      if (S.bld[i] || S.ore[i] > 0) return false;
+      if (S.bld[i] || S.ore[i] > 0 || (S.wells && S.wells.includes(i))) return false;
       if (d.naval ? S.terrain[i] !== TB.T.WATER : !TB.BUILDABLE[S.terrain[i]]) return false;
       if (owner === 0 && !S.explored[i]) return false;
     }

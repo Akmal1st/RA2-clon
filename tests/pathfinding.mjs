@@ -46,6 +46,16 @@ const r = await p.evaluate(() => {
   for (; steps < 30 * 60; steps++) { TB.Game.step(S, TB.TICK); if (tanks.every((t) => !t.path)) break; }
   out.crowdSec = Math.round(steps / 30); out.crowdMoving = tanks.filter((t) => t.path).length;
   out.crowdAvgDist = Math.round(tanks.reduce((a, t) => a + Math.hypot(t.x - gxw, t.y - gyw), 0) / tanks.length);
+  // 5. qazuv minorasi: uning katagi orqali yo'l o'tmaydi, birlik ustidan yurmaydi
+  const w = S.wells.find((k) => TB.PASSABLE[S.terrain[k]] && TB.PASSABLE[S.terrain[k - 1]] && TB.PASSABLE[S.terrain[k + 1]] && !S.bld[k]), wx = w % S.W, wy = (w / S.W) | 0;
+  out.well = [wx, wy, S.wells.length];
+  const wp = TB.Path.find(S, wx - 3, wy, wx + 3, wy, S.W * S.H, 'land') || [];
+  out.wellOnPath = wp.includes(w);
+  const ru = TB.E.createUnit(S, 0, 'rifle', (wx - 3) * T + T / 2, wy * T + T / 2);
+  TB.E.orderMove(S, ru, (wx + 3) * T + T / 2, wy * T + T / 2);
+  let onWell = false;
+  for (let i = 0; i < 30 * 20 && ru.path; i++) { TB.Game.step(S, TB.TICK); if (Math.floor(ru.y / T) * S.W + Math.floor(ru.x / T) === w) onWell = true; }
+  out.walkedOnWell = onWell;
   return out;
 });
 console.log(JSON.stringify(r));
@@ -53,6 +63,7 @@ const fail = (m) => { console.error('XATO:', m); process.exitCode = 1; };
 if (errs.length) fail(errs.join('\n'));
 if (r.ok < 100) fail("yöllar topilmadi");
 if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
+if (r.wellOnPath || r.walkedOnWell) fail('birlik qazuv minorasi ustidan yurdi');
 if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");
 await b.close();
 console.log(process.exitCode ? "YÖL TOPIŞ SINOVI MUVAFFAQIYATSIZ" : "YÖL TOPIŞ SINOVI ÖTDI");
