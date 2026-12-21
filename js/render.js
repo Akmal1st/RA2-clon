@@ -726,7 +726,7 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0 + 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y1 - 4, zt)); g.lineTo(...P(x1 - 4, y0 + 4, zt)); g.stroke();
     }
   }
-  const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
+  const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, wall: 8, workshop: 30, forcegen: 34, bazaar: 26, ironshield: 20, flak: 18, seafort: 28, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
   function drawUnit(g, e, time) {
     const d = TB.UNITS[e.kind];
@@ -935,8 +935,17 @@ TB.R = (function () {
 
   // ---------- Voksel binolar ----------
   // b = null bo'lsa (joylash sharpasi) butun holatda chiziladi
+  // Model varianti: ko'p qavatli uy (house2/house3), devor bo'lagi qo'shnilariga qarab ulanadi (wall0..wall15)
+  function vxVariant(S, e) {
+    if (e.kind === 'house' && e.floors > 1) return 'house' + e.floors;
+    if (e.kind === 'wall') {
+      const isW = (x, y) => { if (x < 0 || y < 0 || x >= S.W || y >= S.H) return 0; const o = S.byId.get(S.bld[y * S.W + x]); return o && o.kind === 'wall' && !o.dead ? 1 : 0; };
+      return 'wall' + (isW(e.tx, e.ty - 1) | isW(e.tx + 1, e.ty) << 1 | isW(e.tx, e.ty + 1) << 2 | isW(e.tx - 1, e.ty) << 3);
+    }
+    return e.kind;
+  }
   function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
-    const d = TB.BUILDINGS[kind], team = teamOf(owner);
+    const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')], team = teamOf(owner);
     const stage = b && b.built < 1 ? Math.min(4, Math.floor(b.built * 5)) : 5;
     const dmg = b && stage === 5 ? (b.hp < d.hp * 0.25 ? 2 : b.hp < d.hp * 0.5 ? 1 : 0) : 0;
     const on = Math.floor(time * 1.6 + (b ? b.id * 0.37 : 0)) % 2;
@@ -1211,7 +1220,7 @@ TB.R = (function () {
         }
         const e = it.e;
         if (e.t === 'b') {
-          if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, e.kind, e.owner, e, x, y, time, Z); }
+          if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z); }
           else {
             if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
             const [x, y] = L(e.tx * T, e.ty * T);
@@ -1253,12 +1262,18 @@ TB.R = (function () {
         const d = TB.E.def(e);
         const isSel = sel.has(e.id), hover = ui.hoverId === e.id;
         if (e.t === 'b') {
-          const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8);
+          const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8 + (e.floors > 1 ? (e.floors - 1) * 14 : 0));
+          // Qum-ruda bozori: keyingi daromadgacha taymer (oltin chiziq)
+          if (d.income && e.owner < 2 && e.built >= 1 && (e.owner === 0 || TB.E.visibleToPlayer(S, e))) {
+            const w = Math.round(18 * Z), f = (e.incT || 0) / d.income.every;
+            g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y + 4, w + 2, 4);
+            g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 5, Math.max(1, Math.round(w * f)), 2);
+          }
           if (e.repairing && (time * 3) % 1 < 0.6) TB.PX.glyph(g, 'wrench', x - 7, y - 7, '#f4f2ea');
           if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1 && (time * 2.5) % 1 < 0.6) TB.PX.glyph(g, 'bolt', x + 4, y - 7, '#f0cd45');
           // Garnizondagi askarlar soni piksel shriftda (masalan, 3/5)
           if (e.garrison && e.garrison.length) {
-            const txt = e.garrison.length + '/' + d.garrison, tw = txt.length * 4 + 1;
+            const txt = e.garrison.length + '/' + TB.E.garCap(e), tw = txt.length * 4 + 1;
             g.fillStyle = '#10140e'; g.fillRect(Math.round(x - tw / 2) - 1, y - 9, tw + 1, 7);
             TB.PX.text(g, txt, x, y - 8, TB.TEAMS[e.owner].light, 1, true);
           }
@@ -1505,6 +1520,14 @@ TB.R = (function () {
       }
     }
 
+    // Devor chizig'i sharpasi
+    if (ui.placing === 'wall' && ui.wallStart && ui.mouseWorld) {
+      const pts = TB.E.wallLine(ui.wallStart[0], ui.wallStart[1], Math.floor(ui.mouseWorld[0] / T), Math.floor(ui.mouseWorld[1] / T));
+      for (const [x, y] of pts) {
+        const ok = TB.E.canPlace(S, 0, 'wall', x, y);
+        poly(g, [P(x * T + 1, y * T + 1), P((x + 1) * T - 1, y * T + 1), P((x + 1) * T - 1, (y + 1) * T - 1), P(x * T + 1, (y + 1) * T - 1)], ok ? 'rgba(80,255,80,0.35)' : 'rgba(255,60,60,0.4)');
+      }
+    } else
     // Joylashtirish sharpasi
     if (ui.placing && ui.mouse.inside && ui.mouseWorld) {
       const d = TB.BUILDINGS[ui.placing];

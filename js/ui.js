@@ -49,7 +49,7 @@ TB.UI = (function () {
     // Tab ichida tartib texnologiya bosqichi bo'yicha
     infantry: ['rifle', 'engineer', 'rocket', 'grenad', 'sniper', 'shadow', 'guard', 'medic'],
     vehicle: ['harvester', 'scout', 'ltank', 'mcv', 'arty', 'htank', 'laser', 'flame', 'cryo', 'rtruck'],
-    airsea: ['gunboat', 'destroyer', 'heli', 'cruiser', 'sub', 'amphib', 'jet', 'bomber', 'drone'],
+    airsea: ['gunboat', 'destroyer', 'heli', 'cruiser', 'sub', 'jet', 'bomber', 'drone'],
   };
   // Umumiy belgilar (piksel piktogrammalar): '#' asosiy rang, '+' soya
   const PICTO = {
@@ -449,6 +449,8 @@ TB.UI = (function () {
       if (!S || paused) return;
       const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y);
       if (e.button === 0) {
+        // Devor: bosib sudrab chiziladi, qo'yib yuborilganda quriladi
+        if (ui.placing === 'wall') { ui.wallStart = [Math.floor(wx / T), Math.floor(wy / T)]; return; }
         if (ui.placing) { tryPlace(); return; }
         if (ui.superTarget) {
           const b = S.byId.get(ui.superTarget);
@@ -484,6 +486,13 @@ TB.UI = (function () {
     });
     document.addEventListener('mouseleave', () => { winMouse.inside = false; });
     window.addEventListener('mouseup', (e) => {
+      if (e.button === 0 && ui.wallStart && S && ui.placing === 'wall') {
+        const [wx, wy] = toWorld(ui.mouse.x, ui.mouse.y), s0 = ui.wallStart;
+        ui.wallStart = null;
+        const n = E.placeWallLine(S, 0, s0[0], s0[1], Math.floor(wx / T), Math.floor(wy / T));
+        if (n) ui.placing = null; else { TB.Audio.play('error'); notify("Bu yerga qurib bölmaydi", 'warn'); }
+        return;
+      }
       if (pan && ((e.button === 1 && pan.kind === 'grab') || (e.button === 2 && pan.kind === 'right'))) {
         const p0 = pan; pan = null; canvas.style.cursor = '';
         if (p0.kind === 'right' && !p0.moved && S && !paused) {
@@ -739,7 +748,7 @@ TB.UI = (function () {
       if (e.t === 'u' && e.kills) html += `<div class="shp">Yöq qilgan: ${e.kills}</div>`;
       if (e.kind === 'harvester') html += `<div class="shp">Yuk: ${Math.floor(e.cargo)} / ${d.capacity}</div>`;
       if (e.t === 'u' && e.kills >= 3) html += `<div class="shp">${e.kills >= 7 ? 'Elita ★★ (+50% zarar, özini tiklaydi)' : 'Veteran ★ (+25% zarar)'}</div>`;
-      if (e.garrison) html += `<div class="shp">Içida: ${e.garrison.length} / ${d.garrison} robot</div>`;
+      if (e.garrison) html += `<div class="shp">Içida: ${e.garrison.length} / ${E.garCap(e)} robot${e.floors > 1 ? ` (${e.floors} qavat)` : ''}</div>`;
       if (d.superweapon) html += `<div class="shp">Zaryad: ${Math.floor((e.charge / d.superweapon.charge) * 100)}%</div>`;
       if (e.owner === 0) {
         html += '<div class="sbtns">';
@@ -1095,7 +1104,7 @@ TB.UI = (function () {
           <tr><td>Esc / P</td><td>Menyu va pauza</td></tr>
         </table>
         <p><b>Fraksiyalar:</b> Şimoliy Ittifoq — Ştativ-snayper, Soya-android (körinmas), Qalqon tanki, Relsli töp minorasi, orbital zarba. Qizil Qum Legioni — Minomyot-android, Gorilla-mex (zirhli piyoda robot), Qöçqor taran tanki, Qum girdobi minorasi, ballistik raketa. Laboratoriya kemalari: Şimoliy Ittifoqda Radar kreyseri (havoga qarşi, suvosti kemalarini foş qiladi), Legionda Legion suvosti kemasi (körinmas, torpedasi kemalar va qirğoqdagi binolarga). Samolyotlar (Burgut qiruvçisi va Qarçiğay bombardimonçisi) faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytib qayta qurollanadi; har Aerodromda 4 ta joy bor. Vertolyot esa erkin uçadi. Laboratoriya birliklari Tadqiqot markazidan keyin oçiladi. Ikkalasida: muhandis, vertolyot (Aerodrom), kemalar (suvdagi Kema zavodi).</p>
-        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u butun öyin davomida bonus beradi va Tadqiqot markazidan keyin öz obyektini oçadi (Kriyo tank, Dron tödasi, Amfibiya tanki, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk maşinasi). ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
+        <p><b>Koloniyalar:</b> Tezkor jangda fraksiyadan keyin koloniya tanlanadi, u Tadqiqot markazidan keyin bitta kuçli element oçadi (Kriyo tank, Dron tödasi, Dengiz qal'asi, Kvadrokopter, Gaubitsa bunkeri yoki Raketa yuk maşinasi). <b>Devor</b> sudrab çizib quriladi va faqat oğir qurollar bilan buziladi. ${TB.COLONIES.map((c) => `${TB.U.esc(c.name)} — ${TB.U.esc(c.desc.charAt(0).toLowerCase() + c.desc.slice(1))}`).join('. ')}.</p>
         <p><b>Telefonda:</b> bosiş — tanlaş yoki buyruq (yerga — yuriş, duşmanga — hujum). Bir barmoq bilan suriş — kamera, ikki barmoq — zoom, uzoq bosib suriş — ramka. Pastdagi tugmalar: Hammasi, Ramka, Hujum, ✕ (tanlovni bekor qiliş). Quriş panelida uzoq bosiş — bekor qiliş.</p>
         <p><b>Havo hujumi:</b> vertolyot, samolyot va Kvadrokopterga faqat havoga otadigan qurollar ura oladi: Kentavr-raketa, razvedka maşinasi, pulemyot minorasi, patrul kemasi, Dron tödasi, Raketa yuk maşinasi va Radar kreyseri.</p>
         <p><b>Ta'mir va davolaş:</b> Ta'mirlaş ustaxonasi yonidagi piyoda robotlar, texnika va vertolyotlar tez tiklanadi (biroz pul sarflanadi), texnika Texnika zavodi yonida ham sekinroq tiklanadi. Robotlar metall korpusli: öq va raketaga çidamliroq, elektromagnit zarbaga ojiz. Binolarni "Ta'mirlaş" tugmasi yoki Şar-muhandis bilan tiklang.</p>

@@ -87,9 +87,22 @@ TB.Game = (function () {
       if (near) continue;
       if (!TB.E.canPlace(S, 2, 'house', tx, ty, { ignoreAdj: true }) || !TB.E.canPlace(S, 2, 'house', mx, my, { ignoreAdj: true })) continue;
       // Atrofida yo'l bo'lsin
-      TB.E.createBuilding(S, 2, 'house', tx, ty, true);
-      TB.E.createBuilding(S, 2, 'house', mx, my, true);
+      // Ko'p qavatli: juftlikning ikkalasi bir xil (1–3 qavat)
+      const floors = 1 + Math.floor(R() * 3);
+      TB.E.createBuilding(S, 2, 'house', tx, ty, true).floors = floors;
+      TB.E.createBuilding(S, 2, 'house', mx, my, true).floors = floors;
       placed += 2;
+    }
+    // Neytral Ustaxona: xarita markaziga yaqin bitta simmetrik juftlik
+    for (let tries = 0; tries < 80; tries++) {
+      const tx = Math.floor((0.3 + R() * 0.15) * S.W), ty = Math.floor((0.4 + R() * 0.2) * S.H);
+      const mx = S.W - 2 - tx, my = S.H - 2 - ty;
+      if (Math.abs(tx - mx) < 4 && Math.abs(ty - my) < 4) continue;
+      if (S.starts.some((st) => Math.hypot(st.x - tx, st.y - ty) < 14 || Math.hypot(st.x - mx, st.y - my) < 14)) continue;
+      if (!TB.E.canPlace(S, 2, 'workshop', tx, ty, { ignoreAdj: true }) || !TB.E.canPlace(S, 2, 'workshop', mx, my, { ignoreAdj: true })) continue;
+      TB.E.createBuilding(S, 2, 'workshop', tx, ty, true);
+      TB.E.createBuilding(S, 2, 'workshop', mx, my, true);
+      break;
     }
   }
 
@@ -115,9 +128,9 @@ TB.Game = (function () {
     for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;
     // Eski saqlashlar bilan moslik
     // Robot ustaxonasi (hospital) Ta'mirlash ustaxonasiga qo'shilgan
-    for (const e of d.entities) if (e.kind === 'hospital') e.kind = 'depot';
+    for (const e of d.entities) { if (e.kind === 'hospital') e.kind = 'depot'; if (e.kind === 'amphib') e.kind = 'ltank'; }
     d.players.forEach((p, i) => {
-      for (const c in p.queues) p.queues[c].list = p.queues[c].list.map((k) => (k === 'hospital' ? 'depot' : k));
+      for (const c in p.queues) p.queues[c].list = p.queues[c].list.map((k) => (k === 'hospital' ? 'depot' : k)).filter((k) => k !== 'amphib');
       if (p.faction === undefined) p.faction = i === 0 ? 0 : 1;
       for (const c of TB.CATS) if (!p.queues[c]) p.queues[c] = { list: [], progress: 0, ready: false };
       // Mudofaa alohida navbatga o'tgan: eski saqlashdagi minora/superqurol bino navbatidan ko'chiriladi

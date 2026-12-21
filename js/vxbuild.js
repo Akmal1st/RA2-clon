@@ -366,16 +366,19 @@ TB.VXB = (function () {
       return { body: m, h: 36 };
     },
     // Aerodrom: vertolyot maydonchasi (H belgisi) va kichik minora
+    // Aerodrom (3x2): uzun uchish yo'lagi, 4 ta to'xtash joyi va dispetcherlik minorasi
     airfield(on) {
-      const m = VX.model(64, 64, 40);
-      base(m, 32, 32, 3);
-      m.paint(-26, 22, -26, 22, 2.4, 3, M.dark);
-      m.paint(-14, 10, -14, 10, 2.4, 3, M.white, (x, y) => { const r = Math.hypot(x + 2, y + 2); return (r > 10 && r < 12) || ((Math.abs(x + 2 + 4) < 1.2 || Math.abs(x + 2 - 4) < 1.2) && Math.abs(y + 2) < 6) || (Math.abs(y + 2) < 1 && Math.abs(x + 2) < 4); });
-      m.box(16, 28, 16, 28, 3, 26, M.concrete);
-      m.box(14, 30, 14, 30, 26, 32, M.team);
-      m.paint(14, 30, 13.4, 30.6, 27, 31, M.glass); m.paint(13.4, 30.6, 14, 30, 27, 31, M.glass);
-      m.box(21, 23, 21, 23, 32, 40, M.dark); m.box(20.5, 23.5, 20.5, 23.5, 38, 40, light(on, M.lightR));
-      for (const [x, y] of [[-26, -26], [22, -26], [-26, 22]]) m.box(x, x + 2, y, y + 2, 3, 4, light(on));
+      const m = VX.model(96, 64, 40);
+      base(m, 48, 32, 3);
+      m.paint(-44, 26, -12, 12, 2.4, 3, M.dark);                                   // uchish yo'lagi
+      m.paint(-40, 22, -1, 1, 2.4, 3, M.white, (x) => Math.floor(x) % 8 < 4);       // markaziy chiziq
+      for (const x of [-40, -24, -8, 8]) m.paint(x, x + 10, -28, -16, 2.4, 3, M.white, (x2, y) => Math.abs(y + 22) > 5);   // to'xtash joylari
+      m.box(32, 44, 14, 28, 3, 26, M.concrete);
+      m.box(30, 46, 12, 30, 26, 32, M.team);
+      m.paint(30, 46, 11.4, 30.6, 27, 31, M.glass); m.paint(29.4, 46.6, 12, 30, 27, 31, M.glass);
+      m.box(37, 39, 20, 22, 32, 40, M.dark); m.box(36.5, 39.5, 19.5, 22.5, 38, 40, light(on, M.lightR));
+      for (const [x, y] of [[-44, -14], [24, -14], [-44, 12], [24, 12]]) m.box(x, x + 2, y, y + 2, 3, 4, light(on));
+      m.box(28, 44, -28, -12, 3, 14, M.steel); m.slope(28, 44, -28, -12, 14, 18, 8, M.team);   // angar
       return { body: m, h: 32 };
     },
     // Kema zavodi: suv ustidagi dok, kran va angar
@@ -427,6 +430,102 @@ TB.VXB = (function () {
       return { body: m, h: open ? 50 : 20 };
     },
     // Fuqaro binosi: g'ishtli ikki qavatli uy, nishab tom, derazalar
+    // Ko'p qavatli Fuqaro binolari
+    house2(on) { return this.tower(2); },
+    house3(on) { return this.tower(3); },
+    tower(fl) {
+      const top = 6 + fl * 14;
+      const m = VX.model(64, 64, top + 14);
+      m.box(-28, 28, -28, 28, 0, 1.5, M.concrete);
+      m.box(-20, 20, -18, 18, 1.5, top, M.brick);
+      for (let f = 0; f < fl; f++) { const z = 4 + f * 14; windowsY(m, -16, 18, 18, z + 2, z + 8, 7); windowsX(m, 20, -14, 16, z + 2, z + 8, 7); m.box(-21, 21, -19, 19, z + 11, z + 12, M.concrete); }
+      m.box(-21, 21, -19, 19, top, top + 2, M.concrete);
+      m.box(-8, 4, -6, 6, top + 2, top + 7, M.steel);          // tomdagi suv baki
+      m.box(20, 21.4, -3, 3, 1.5, 9, M.wood);
+      return { body: m, h: top + 4, neutral: true };
+    },
+    // Neytral Ustaxona: angar, ta'mir maydoni; "Temir qo'l" alohida aylanadi
+    workshop(on) {
+      const m = VX.model(64, 64, 30);
+      base(m, 32, 32);
+      m.box(-28, 4, -28, 4, 2, 20, M.steel); m.slope(-28, 4, -28, 4, 20, 26, 10, M.rust);
+      m.box(-12, 4, 0, 4.6, 3, 16, M.dark);                    // darvoza
+      m.box(6, 28, 6, 28, 2, 3, M.dark); hazard(m, 6, 28, 6, 8, 3, 3.6);
+      m.box(-26, -20, 8, 14, 2, 8, M.olive); m.box(-18, -14, 10, 14, 2, 6, M.rust);
+      m.cylZ(16, 16, 4, 3, 10, M.concrete);
+      m.box(-2, 2, -26, -22, 26, 28, light(on));
+      return { body: m, h: 28, neutral: true, turret: 'armT', pivot: [16, 16, 10] };
+    },
+    armT() {
+      const m = VX.model(40, 12, 14);
+      m.cylZ(0, 0, 3, 0, 4, M.gold);
+      m.rod(0, 0, 3, 10, 0, 10, 1.6, M.gold);                 // yelka
+      m.rod(10, 0, 10, 18, 0, 6, 1.3, M.gold);                // bilak
+      m.box(17, 20, -2, 2, 3, 6, M.dark);                     // panja
+      m.box(-1, 1, -1, 1, 4, 5, M.lightY);
+      return m;
+    },
+    // Kuch maydoni generatori: uchta emitter ustun va markazda yonib turgan sfera
+    forcegen(on) {
+      const m = VX.model(64, 64, 40);
+      base(m, 32, 32);
+      m.prism([[-18, -8], [-8, -18], [8, -18], [18, -8], [18, 8], [8, 18], [-8, 18], [-18, 8]], 2, 8, M.steel);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; const x = Math.cos(a) * 20, y = Math.sin(a) * 20; m.cylZ(x, y, 2.4, 2, 24, M.team); m.box(x - 2, x + 2, y - 2, y + 2, 24, 26, light(on, M.lightB)); }
+      m.cylZ(0, 0, 6, 8, 14, M.dark);
+      m.sphere(0, 0, 20, 7, on ? M.lightB : M.violet, 0);
+      return { body: m, h: 30 };
+    },
+    // Qum-ruda bozori: chodirli rastalar, ruda uyumi va tarozi
+    bazaar(on) {
+      const m = VX.model(64, 64, 30);
+      base(m, 32, 32);
+      for (const [x, y] of [[-20, -20], [4, -20], [-20, 4]]) {
+        m.box(x, x + 16, y, y + 14, 2, 7, M.wood);
+        for (const [cx, cy] of [[x, y], [x + 15, y], [x, y + 13], [x + 15, y + 13]]) m.box(cx, cx + 1, cy, cy + 1, 7, 14, M.wood);
+        m.slope(x - 1, x + 17, y - 1, y + 15, 14, 18, 8, M.team);
+      }
+      m.fill(8, 26, 8, 26, 2, 12, M.gold, (x, y, z) => Math.hypot(x - 17, y - 17) < 9 - z * 0.7);   // ruda uyumi
+      m.box(-6, -2, 10, 14, 2, 12, M.steel); m.box(-10, 2, 11, 13, 12, 13, M.steel);
+      m.box(-2, 2, -2, 2, 18, 20, light(on));
+      return { body: m, h: 22 };
+    },
+    // Temir qalqon: zirhli poydevor, ustida ikki raketali uchirgich (faqat havoga)
+    ironshield() {
+      const m = VX.model(32, 32, 12);
+      m.prism([[-14, -6], [-6, -14], [6, -14], [14, -6], [14, 6], [6, 14], [-6, 14], [-14, 6]], 0, 6, M.concrete);
+      hazard(m, -12, 12, -12, 12, 5, 6);
+      return { body: m, h: 16, turret: 'ironshieldT', pivot: [0, 0, 7] };
+    },
+    ironshieldT() {
+      const m = VX.model(30, 20, 14);
+      m.box(-5, 5, -5, 5, 0, 5, M.team);
+      for (const y of [-4, 4]) { m.rod(-4, y, 5, 10, y, 12, 2.2, M.steel); m.rod(9, y, 11.5, 11, y, 12.5, 1.6, M.lightR); }
+      return m;
+    },
+    // Zenit: qum qoplari ichida qo'sh stvolli tez otar
+    flak() {
+      const m = VX.model(32, 32, 10);
+      m.box(-13, 13, -13, 13, 0, 3, M.concrete);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; m.sphere(Math.cos(a) * 12, Math.sin(a) * 12, 4, 2.6, M.khaki, 3); }
+      return { body: m, h: 14, turret: 'flakT', pivot: [0, 0, 4] };
+    },
+    flakT() {
+      const m = VX.model(30, 16, 14);
+      m.cylZ(0, 0, 4, 0, 4, M.team);
+      for (const y of [-2, 2]) m.rod(0, y, 5, 13, y, 12, 0.9, M.dark);
+      m.box(-3, 3, -4, 4, 3, 7, M.steel);
+      return m;
+    },
+    // Dengiz qal'asi: qirg'oqdagi tosh qal'a, katta to'p
+    seafort(on) {
+      const m = VX.model(64, 64, 26);
+      base(m, 32, 32, 3);
+      m.prism([[-26, -12], [-12, -26], [12, -26], [26, -12], [26, 12], [12, 26], [-12, 26], [-26, 12]], 3, 14, M.rock);
+      m.paint(-26, 26, -26, 26, 12, 14, M.concrete, (x, y) => (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0);
+      m.cylZ(0, 0, 12, 14, 16, M.steel);
+      m.box(-22, -18, 18, 22, 14, 18, light(on));
+      return { body: m, h: 30, turret: 'cannonT', pivot: [0, 0, 16] };
+    },
     house(on) {
       const m = VX.model(64, 64, 46);
       m.box(-28, 28, -28, 28, 0, 1.5, M.concrete);
@@ -440,6 +539,21 @@ TB.VXB = (function () {
       return { body: m, h: 40, neutral: true };
     },
   };
+
+  // Devor bo'laklari: 4 qo'shni bitmaskasi (1 shimol, 2 sharq, 4 janub, 8 g'arb) bo'yicha ulanadi
+  function wallModel(mask) {
+    const m = VX.model(32, 32, 16);
+    m.box(-6, 6, -6, 6, 0, 12, M.concrete);
+    m.box(-7, 7, -7, 7, 12, 14, M.steel);
+    if (mask & 1) m.box(-5, 5, -16, -6, 0, 11, M.concrete);
+    if (mask & 4) m.box(-5, 5, 6, 16, 0, 11, M.concrete);
+    if (mask & 2) m.box(6, 16, -5, 5, 0, 11, M.concrete);
+    if (mask & 8) m.box(-16, -6, -5, 5, 0, 11, M.concrete);
+    m.paint(-16, 16, -16, 16, 10, 11, M.team, (x, y) => Math.abs(x) <= 5 || Math.abs(y) <= 5);
+    return { body: m, h: 14 };
+  }
+  for (let k = 0; k < 16; k++) DEF['wall' + k] = () => wallModel(k);
+  DEF.wall = () => wallModel(10);
 
   // Qurilish bosqichi: model balandligining bir qismi va iskala
   function scaffold(src, frac) {

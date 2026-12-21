@@ -25,6 +25,18 @@ TB.E = (function () {
   }
   E.markBld = markBld;
 
+  // Ko'p qavatli Fuqaro binosi: har qavatga 5 robot
+  E.garCap = (b) => (TB.BUILDINGS[b.kind].garrison || 0) * (b.floors || 1);
+  // Kuch maydoni generatori: atrofidagi o'z binolariga kamroq zarar (energiya yetarli bo'lsa)
+  E.fieldMult = function (S, b) {
+    if (S.players[b.owner].lowPower) return 1;
+    for (const g of S.entities) {
+      if (g.dead || g.t !== 'b' || g.owner !== b.owner || g.built < 1) continue;
+      const f = TB.BUILDINGS[g.kind].field;
+      if (f && Math.hypot(g.x - b.x, g.y - b.y) <= f.radius * T) return f.mult;
+    }
+    return 1;
+  };
   E.createBuilding = function (S, owner, kind, tx, ty, instant) {
     const d = TB.BUILDINGS[kind];
     const b = {
@@ -73,7 +85,7 @@ TB.E = (function () {
     let best = null, bd = 1e9;
     const r = rangeTiles * T;
     for (const e of S.entities) {
-      if (e.dead || !E.isEnemy(e.owner, src.owner)) continue;
+      if (e.dead || !E.isEnemy(e.owner, src.owner) || e.kind === 'wall') continue;   // devorga faqat buyruq bilan otiladi
       if (src.owner === 0 ? !E.visibleToPlayer(S, e) : E.cloakedFrom(e, src.owner)) continue;
       if (w && !E.canHit(w, e)) continue;
       const d = E.distTo(src, e);
@@ -415,6 +427,7 @@ TB.E = (function () {
   };
   // Mustahkamlik ko'paytmasi: kelgan zarar shunga bo'linadi (HP ni oshirish bilan teng)
   E.toughness = function (S, e) {
+    if (e.kind === 'house') return e.floors || 1;   // ko'p qavatli: har qavat 900 HP
     if (e.owner > 1) return 1;
     if (e.t === 'b') return E.perk(S, e.owner, 'bldHp') * (TB.BUILDINGS[e.kind].defense ? E.perk(S, e.owner, 'defHp') : 1);
     if (e.kind === 'harvester') return E.perk(S, e.owner, 'harvHp');
@@ -441,6 +454,7 @@ TB.E = (function () {
     if (amt <= 0) return;
     if (tgt.t === 'u') amt *= 1 - 0.1 * TB.rank(tgt.kills || 0);
     if (tgt.markT > S.time) amt *= 1.25;                       // Soya razvedkachi belgisi
+    if (tgt.t === 'b' && tgt.owner < 2) amt *= E.fieldMult(S, tgt);   // Kuch maydoni generatori
     // Qo'chqor: old tomondan kelgan zarar kamroq
     if (td.frontArmor && src && src.x !== undefined && Math.abs(U.angDiff(tgt.dir, Math.atan2(src.y - tgt.y, src.x - tgt.x))) < 1.1) amt *= td.frontArmor;
     // Qalqon tanki: zarar avval qalqonga tushadi
@@ -544,7 +558,7 @@ TB.E = (function () {
     const b = S.byId.get(u.order.target);
     const eng = TB.UNITS[u.kind].engineer;
     const bad = !b || b.dead || b.t !== 'b' ||
-      (u.order.type === 'enter' && (!b.garrison || TB.UNITS[u.kind].big || TB.UNITS[u.kind].air || b.garrison.length >= TB.BUILDINGS[b.kind].garrison || (b.owner !== 2 && b.owner !== u.owner))) ||
+      (u.order.type === 'enter' && (!b.garrison || TB.UNITS[u.kind].big || TB.UNITS[u.kind].air || b.garrison.length >= E.garCap(b) || (b.owner !== 2 && b.owner !== u.owner))) ||
       (u.order.type === 'capture' && (b.kind === 'house' || (b.owner === u.owner && b.hp >= TB.BUILDINGS[b.kind].hp)));
     if (bad) { u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; u.path = null; return; }
     if (E.distTo(u, b) < T * 0.7) {
@@ -697,7 +711,7 @@ TB.E = (function () {
   function nearestRefinery(S, u) {
     let best = null, bd = 1e9;
     for (const e of S.entities) {
-      if (e.dead || e.t !== 'b' || e.kind !== 'refinery' || e.owner !== u.owner || e.built < 1) continue;
+      if (e.dead || e.t !== 'b' || !(e.kind === 'refinery' || TB.BUILDINGS[e.kind].dock) || e.owner !== u.owner || e.built < 1) continue;
       const d = Math.hypot(e.x - u.x, e.y - u.y);
       if (d < bd) { bd = d; best = e; }
     }
@@ -780,7 +794,7 @@ TB.E = (function () {
           const amt = Math.min(40, u.cargo);
           u.cargo -= amt;
           const p = S.players[u.owner];
-          const gain = amt * (p.incomeMult || 1) * E.perk(S, u.owner, 'ore');
+          const gain = amt * (p.incomeMult || 1) * E.perk(S, u.owner, 'ore') * (TB.BUILDINGS[r.kind].dock || 1);
           p.credits += gain; p.stats.harvested += gain;
           if (u.owner === 0) TB.Audio.play('cash');
         }
@@ -972,6 +986,36 @@ TB.E = (function () {
         const cost = (heal / d.hp) * d.cost * 0.3;
         if (p.credits >= cost) { p.credits -= cost; b.hp += heal; }
       } else b.repairing = false;
+    }
+    // Qum-ruda bozori: taymer bilan daromad
+    if (d.income && b.owner < 2) {
+      b.incT = (b.incT || 0) + dt;
+      if (b.incT >= d.income.every) {
+        b.incT = 0; p.credits += d.income.amount; p.stats.harvested += d.income.amount;
+        if (b.owner === 0) TB.Audio.play('cash');
+      }
+    }
+    // Ustaxona: Temir qo'l yaqindagi o'z robot va texnikasini bepul ta'mirlaydi
+    if (d.repairArm && b.owner < 2) {
+      b.armT = (b.armT || 0) - dt;
+      if (b.armT <= 0) {
+        b.armT = 0.5;
+        let best = null, bd = 1e9;
+        for (const u of S.entities) {
+          if (u.dead || u.t !== 'u' || u.owner !== b.owner) continue;
+          const ud = TB.UNITS[u.kind];
+          if (ud.air || ud.naval || u.hp >= ud.hp) continue;
+          const dd = E.distTo(u, b);
+          if (dd <= d.repairArm.radius * T && dd < bd) { bd = dd; best = u; }
+        }
+        b.armTarget = best ? best.id : 0;
+        if (best) {
+          const ud = TB.UNITS[best.kind];
+          best.hp = Math.min(ud.hp, best.hp + ud.hp * d.repairArm.rate * 0.5);
+          b.tdir = Math.atan2(best.y - b.y, best.x - b.x);
+          S.effects.push({ type: 'spark', x: best.x, y: best.y, z: 8, t: 0, dur: 0.3, r: 3 });
+        }
+      }
     }
     if (d.superweapon && b.owner !== 2) {
       const before = b.charge;
@@ -1167,13 +1211,19 @@ TB.E = (function () {
       const ux = Math.floor(e.x / T), uy = Math.floor(e.y / T);
       if (ux >= tx && ux < tx + d.w && uy >= ty && uy < ty + d.h) return false;
     }
+    // Qirg'oq binosi (Dengiz qal'asi): yonida suv bo'lishi kerak
+    if (d.coastal) {
+      let wet = false;
+      for (let y = ty - 1; y <= ty + d.h && !wet; y++) for (let x = tx - 1; x <= tx + d.w; x++) if (x >= 0 && y >= 0 && x < S.W && y < S.H && S.terrain[y * S.W + x] === TB.T.WATER) { wet = true; break; }
+      if (!wet) return false;
+    }
     if (opts.ignoreAdj) return true;
-    // O'z binolariga yaqin bo'lishi kerak
+    // O'z binolariga yaqin bo'lishi kerak (devor qurish maydonini kengaytirmaydi)
     for (const e of S.entities) {
-      if (e.dead || e.t !== 'b' || e.owner !== owner || e.kind === 'house') continue;
+      if (e.dead || e.t !== 'b' || e.owner !== owner || e.kind === 'house' || e.kind === 'wall' || e.kind === 'workshop') continue;
       const gx = Math.max(e.tx - (tx + d.w), tx - (e.tx + e.w), 0);
       const gy = Math.max(e.ty - (ty + d.h), ty - (e.ty + e.h), 0);
-      if (Math.max(gx, gy) <= (d.naval ? 8 : 3)) return true;
+      if (Math.max(gx, gy) <= (d.naval ? 8 : d.wall ? 6 : 3)) return true;
     }
     return false;
   };
@@ -1200,6 +1250,36 @@ TB.E = (function () {
     return b;
   };
   function d_h(kind) { return TB.BUILDINGS[kind].h; }
+  // Devor chizig'i: birinchi bo'lak navbatdagi tayyor devor, qolganlari darhol pulga quriladi
+  E.wallLine = function (tx0, ty0, tx1, ty1) {
+    const pts = [], dx = tx1 - tx0, dy = ty1 - ty0;
+    // to'g'ri chiziq: asosiy o'q bo'ylab, keyin burchak (L shakl)
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      for (let i = 0; i <= Math.abs(dx); i++) pts.push([tx0 + Math.sign(dx) * i, ty0]);
+      for (let i = 1; i <= Math.abs(dy); i++) pts.push([tx1, ty0 + Math.sign(dy) * i]);
+    } else {
+      for (let i = 0; i <= Math.abs(dy); i++) pts.push([tx0, ty0 + Math.sign(dy) * i]);
+      for (let i = 1; i <= Math.abs(dx); i++) pts.push([tx0 + Math.sign(dx) * i, ty1]);
+    }
+    return pts.slice(0, 40);
+  };
+  E.placeWallLine = function (S, owner, tx0, ty0, tx1, ty1) {
+    const q = S.players[owner].queues.defense;
+    if (!q || !q.ready || q.list[0] !== 'wall') return 0;
+    const pts = E.wallLine(tx0, ty0, tx1, ty1);
+    let n = 0;
+    const firstIdx = pts.findIndex(([x, y]) => E.canPlace(S, owner, 'wall', x, y));
+    if (firstIdx < 0 || !E.place(S, owner, pts[firstIdx][0], pts[firstIdx][1], 'defense')) return 0;
+    n = 1;
+    const p = S.players[owner], cost = E.costOf(S, owner, 'wall');
+    for (let i = firstIdx + 1; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (p.credits < cost) break;
+      if (!E.canPlace(S, owner, 'wall', x, y)) continue;
+      p.credits -= cost; E.createBuilding(S, owner, 'wall', x, y, false); n++;
+    }
+    return n;
+  };
 
   E.computePower = function (S) {
     for (let o = 0; o < S.players.length; o++) {
