@@ -188,6 +188,16 @@ TB.UI = (function () {
       }
       return;
     }
+    // Köprik: oddiy buyruqda ustidan yuriladi, Ctrl bilan buziladi
+    if (target && target.kind === 'bridge') {
+      if (attackMove) {
+        for (const u of units) if (TB.UNITS[u.kind].weapon) E.orderAttack(S, u, target);
+        ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ff5050' };
+        TB.Audio.play('attack');
+        return;
+      }
+      target = null;
+    }
     if (target && target.t === 'b') {
       const engs = units.filter((u) => TB.UNITS[u.kind].engineer);
       const inf = units.filter((u) => TB.UNITS[u.kind].infantry && TB.UNITS[u.kind].weapon && !TB.UNITS[u.kind].big);

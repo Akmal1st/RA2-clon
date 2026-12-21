@@ -105,6 +105,29 @@ const r = await p.evaluate(() => {
     for (let i = W; i < W * S.H - 2 * W && mixed < 0; i++) if (H2[i] !== H2[i + 1] && TB.BUILDABLE[S.terrain[i]] && TB.BUILDABLE[S.terrain[i + 1]]) mixed = i;
     out.cliff.placeMixed = mixed >= 0 && TB.E.canPlace(S, 1, 'power', mixed % W, (mixed / W) | 0, { ignoreAdj: true });
   }
+  // 8. jarlik va köprik: köprik orqali qisqa yöl; buzilsa aylanma yöl, ustidagi birlik qulaydi; Şar-muhandis tiklaydi
+  {
+    const W = S.W, brs = S.entities.filter((e) => e.kind === 'bridge' && !e.dead);
+    out.bridge = { n: brs.length, chasm: S.terrain.filter((t) => t === TB.T.CHASM).length };
+    const br = brs[0];
+    if (br) {
+      const along = br.w >= br.h, t0 = br.tiles[0], t1 = br.tiles[br.tiles.length - 1];
+      const a = along ? t0 - 1 : t0 - W, b2 = along ? t1 + 1 : t1 + W;
+      const p1 = TB.Path.find(S, a % W, (a / W) | 0, b2 % W, (b2 / W) | 0, W * S.H, 'land') || [];
+      out.bridge.withLen = p1.length; out.bridge.usesBridge = p1.some((t) => br.tiles.includes(t));
+      const victim = TB.E.createUnit(S, 0, 'rifle', (t0 % W) * T + T / 2, ((t0 / W) | 0) * T + T / 2);
+      TB.E.kill(S, br, 1, null);
+      out.bridge.victimDead = !!victim.dead; out.bridge.ruins = S.ruins.length;
+      const p2 = TB.Path.find(S, a % W, (a / W) | 0, b2 % W, (b2 / W) | 0, W * S.H, 'land') || [];
+      out.bridge.withoutLen = p2.length;
+      out.bridge.detourOk = p2.length > p1.length && !p2.some((t) => S.terrain[t] === TB.T.CHASM) && p2[p2.length - 1] === b2;
+      const eng = TB.E.createUnit(S, 0, 'engineer', (a % W) * T + T / 2, ((a / W) | 0) * T + T / 2);
+      for (let i = 0; i < 30 * 22; i++) TB.Game.step(S, TB.TICK);
+      out.bridge.rebuilt = S.entities.some((e) => e.kind === 'bridge' && !e.dead && e.tiles.includes(t0)) && S.ruins.length === 0 && !eng.dead;
+      const p3 = TB.Path.find(S, a % W, (a / W) | 0, b2 % W, (b2 / W) | 0, W * S.H, 'land') || [];
+      out.bridge.afterLen = p3.length;
+    }
+  }
   return out;
 });
 console.log(JSON.stringify(r));
@@ -113,6 +136,7 @@ if (errs.length) fail(errs.join('\n'));
 if (r.ok < 100) fail("yöllar topilmadi");
 if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
 if (!r.cliff.found || r.cliff.pathBad || r.cliff.crossed || !r.cliff.arrived || r.cliff.pathLen < 2 || r.cliff.placeMixed) fail('jarlik devori: ' + JSON.stringify(r.cliff));
+if (r.bridge.n < 2 || !r.bridge.chasm || !r.bridge.usesBridge || !r.bridge.victimDead || r.bridge.ruins !== 1 || !r.bridge.detourOk || !r.bridge.rebuilt || r.bridge.afterLen !== r.bridge.withLen) fail('köprik: ' + JSON.stringify(r.bridge));
 for (const m of r.relief) if (m.maxDiff > 1 || m.asym || !m.flatBase || !m.enemy || m.levels < 3) fail('relyef: ' + JSON.stringify(m));
 if (r.wellOnPath || r.walkedOnWell) fail('birlik qazuv minorasi ustidan yurdi');
 if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");

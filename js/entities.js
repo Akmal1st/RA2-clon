@@ -20,6 +20,13 @@ TB.E = (function () {
   E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
 
   function markBld(S, b, val) {
+    // köprik: katakni band qilmaydi, aksincha jarlik ustidan ötishni ochadi
+    if (b.kind === 'bridge') {
+      if (!b.tiles || !S.brg) return;
+      for (const t of b.tiles) S.brg[t] = val ? 1 : 0;
+      S.bldVer = (S.bldVer || 0) + 1;
+      return;
+    }
     for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) S.bld[y * S.W + x] = val;
     S.bldVer = (S.bldVer || 0) + 1; // yo'l topish hududlari qayta hisoblansin
   }
@@ -54,6 +61,34 @@ TB.E = (function () {
     S.entities.push(b); S.byId.set(b.id, b);
     markBld(S, b, b.id);
     return b;
+  };
+
+  // Köprik: jarlik kataklari (tögri chiziq) ustida neytral bino
+  E.createBridge = function (S, tiles) {
+    const xs = tiles.map((t) => t % S.W), ys = tiles.map((t) => (t / S.W) | 0);
+    const tx = Math.min(...xs), ty = Math.min(...ys);
+    const b = E.createBuilding(S, 2, 'bridge', tx, ty, true);
+    b.w = Math.max(...xs) - tx + 1; b.h = Math.max(...ys) - ty + 1;
+    b.x = (tx + b.w / 2) * T; b.y = (ty + b.h / 2) * T;
+    b.tiles = tiles.slice(); b.seen = false;
+    markBld(S, b, b.id);
+    return b;
+  };
+  // Buzilgan köprik: yonida 20 soniya turgan Şar-muhandis uni tiklaydi
+  E.updateRuins = function (S, dt) {
+    for (const r of S.ruins) {
+      const cx = r.x, cy = r.y;
+      const eng = S.entities.find((u) => !u.dead && u.t === 'u' && TB.UNITS[u.kind].engineer && (u.owner === 0 || u.owner === 1) && Math.hypot(u.x - cx, u.y - cy) < T * (1.6 + r.tiles.length * 0.5));
+      if (!eng) { r.rep = 0; continue; }
+      r.rep = (r.rep || 0) + dt; r.by = eng.owner;
+      if (r.rep >= 20) {
+        r.done = true;
+        const b = E.createBridge(S, r.tiles); b.seen = true;
+        if (eng.owner === 0) S.events.push({ type: 'ready', text: 'Köprik tiklandi' });
+        TB.Audio.play('place', cx, cy);
+      }
+    }
+    S.ruins = S.ruins.filter((r) => !r.done);
   };
 
   E.createUnit = function (S, owner, kind, x, y) {
@@ -488,6 +523,17 @@ TB.E = (function () {
     const victim = S.players[e.owner];
     if (e.t === 'b') {
       markBld(S, e, 0);
+      if (e.kind === 'bridge') {
+        // ustidagi yerdagi birliklar jarlikka qulaydi
+        const set = new Set(e.tiles);
+        for (const u of S.entities) {
+          if (u.dead || u.t !== 'u' || E.isAir(u) || TB.UNITS[u.kind].naval) continue;
+          if (set.has(Math.floor(u.y / T) * S.W + Math.floor(u.x / T))) E.kill(S, u, killerOwner, src);
+        }
+        S.ruins = S.ruins || [];
+        S.ruins.push({ tiles: e.tiles.slice(), x: e.x, y: e.y, rep: 0 });
+        if (e.seen) S.events.push({ type: 'alert', x: e.x, y: e.y, text: 'Köprik buzildi!' });
+      }
       if (e.garrison && e.garrison.length) E.evacuate(S, e);
       victim.stats.buildingsLost++;
       if (killerOwner >= 0 && killerOwner !== e.owner) S.players[killerOwner].stats.buildingsDestroyed++;

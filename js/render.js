@@ -346,6 +346,7 @@ TB.R = (function () {
       sand: ['#7a6644', '#927b52', '#a99060', '#bea46f', '#cfb67f', '#dec793'].map(hx),
       gravel: ['#35322c', '#47433b', '#5a554b', '#6d675b', '#80796b', '#958d7d'].map(hx),
       forest: ['#14230e', '#1c3113', '#253f17', '#2f4d1c', '#3b5d22', '#4a6e2a'].map(hx),
+      chasm: ['#0b0907', '#120e0a', '#19130d', '#211911', '#2a2016', '#33271b'].map(hx),
       deep: ['#0a1a2b', '#0d2235', '#112b41', '#15344d', '#1a3e59', '#204a67'].map(hx),
       shallow: ['#174566', '#1d5479', '#24638b', '#2f749b', '#3e86aa', '#5199b8'].map(hx),
     };
@@ -391,7 +392,7 @@ TB.R = (function () {
         }
         e = up ? h + 0.5 : dn ? h - 0.5 : h;
       }
-      HE[i] = e;
+      HE[i] = S.terrain[i] === TB.T.CHASM ? e - 3 : e;   // jarlik: chuqur yoriq, devorlari özi chiziladi
     }
     // Tabiiy egri qirg'oq (B uslubi): balandlik ham shovqin bilan siljigan nuqtada o'qiladi
     const heAt = (wx, wy, px, py) => {
@@ -439,7 +440,8 @@ TB.R = (function () {
           }
         } else {
           let ramp;
-          if (t === 1) ramp = RAMP.sand;
+          if (t === 6) ramp = RAMP.chasm;
+          else if (t === 1) ramp = RAMP.sand;
           else if (t === 3) ramp = RAMP.gravel;
           else if (t === 4) ramp = RAMP.forest;
           else {
@@ -524,12 +526,12 @@ TB.R = (function () {
     // Mini-xarita
     const m = document.createElement('canvas'); m.width = W; m.height = Hh;
     const mg = m.getContext('2d');
-    const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805'];
+    const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805', '#120d08'];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MC[S.terrain[y * W + x]]; mg.fillRect(x, y, 1, 1); }
     // Relyef: baland joylar yorug'roq, chuqurliklar qorong'iroq; jarlik chetlari to'q chiziq, qiyaliklar qum rang
     if (S.height) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, t = S.terrain[i];
-      if (t === 5 || t === 2) continue;
+      if (t === 5 || t === 2 || t === 6) continue;
       const h = S.height[i];
       if (S.ramp && S.ramp[i]) { mg.fillStyle = 'rgba(200,170,110,0.55)'; mg.fillRect(x, y, 1, 1); continue; }
       if (h > 0) { mg.fillStyle = `rgba(255,250,210,${0.13 * h})`; mg.fillRect(x, y, 1, 1); }
@@ -1020,6 +1022,35 @@ TB.R = (function () {
     }
     return e.kind;
   }
+  // Köprik: taxta qoplama, yon to'siqlar va ostidagi tayanchlar (oddiy poligonlar)
+  function drawBridge(g, e, L) {
+    const along = e.w >= e.h;                 // köprik qaysi yo'nalishda chözilgan
+    const x0 = e.tx * T, y0 = e.ty * T, x1 = (e.tx + e.w) * T, y1 = (e.ty + e.h) * T;
+    const m = 2;                              // qirg'oqqa biroz kirib turadi
+    const ax = along ? x0 - m : x0 + 3, ay = along ? y0 + 3 : y0 - m, bx = along ? x1 + m : x1 - 3, by = along ? y1 - 3 : y1 + m;
+    const P = [L(ax, ay), L(bx, ay), L(bx, by), L(ax, by)];
+    const f = e.hp / TB.BUILDINGS.bridge.hp, dk = f < 0.5 ? 0.75 : 1;
+    const col = (r, gg, b) => `rgb(${r * dk | 0},${gg * dk | 0},${b * dk | 0})`;
+    const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fill(); };
+    const drop = (p, d) => [p[0], p[1] + d];
+    // tayanchlar (old tomondagi qirra ostida)
+    poly([P[3], P[2], drop(P[2], 7), drop(P[3], 7)], col(58, 44, 30));
+    poly([P[1], P[2], drop(P[2], 7), drop(P[1], 7)], col(74, 56, 38));
+    // qoplama
+    poly(P, col(132, 100, 64));
+    g.strokeStyle = col(92, 68, 42); g.lineWidth = 1;
+    const n = Math.max(e.w, e.h) * 6;
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      const [p, q] = along ? [L(ax + (bx - ax) * t, ay), L(ax + (bx - ax) * t, by)] : [L(ax, ay + (by - ay) * t), L(bx, ay + (by - ay) * t)];
+      g.beginPath(); g.moveTo(p[0] + 0.5, p[1] + 0.5); g.lineTo(q[0] + 0.5, q[1] + 0.5); g.stroke();
+    }
+    // yon to'siqlar
+    g.strokeStyle = col(60, 46, 32); g.lineWidth = 2;
+    const rails = along ? [[L(ax, ay), L(bx, ay)], [L(ax, by), L(bx, by)]] : [[L(ax, ay), L(ax, by)], [L(bx, ay), L(bx, by)]];
+    for (const [p, q] of rails) { g.beginPath(); g.moveTo(p[0], p[1] - 3); g.lineTo(q[0], q[1] - 3); g.stroke(); }
+  }
+
   function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
     const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')], team = teamOf(owner);
     const stage = b && b.built < 1 ? Math.min(4, Math.floor(b.built * 5)) : 5;
@@ -1279,7 +1310,7 @@ TB.R = (function () {
     const list = [];
     for (const e of S.entities) {
       if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
-      list.push({ d: e.x + e.y + (e.t === 'b' ? 0 : 0), e });
+      list.push({ d: e.kind === 'bridge' ? -1e9 : e.x + e.y, e });   // köprik doim birliklar ostida
     }
     for (const t of trees) {
       if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
@@ -1295,6 +1326,7 @@ TB.R = (function () {
           continue;
         }
         const e = it.e;
+        if (e.kind === 'bridge') { drawBridge(g, e, L); continue; }
         if (e.t === 'b') {
           if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z); }
           else {
@@ -1780,6 +1812,8 @@ TB.R = (function () {
     g.setTransform(kx * T, ky * T / 2, -kx * T, ky * T / 2, -R.x0 * kx, -R.y0 * ky);
     g.imageSmoothingEnabled = false;
     g.drawImage(miniBase, 0, 0);
+    g.fillStyle = '#8a6a44';   // köpriklar
+    for (const e of S.entities) if (!e.dead && e.kind === 'bridge' && e.seen) for (const t of e.tiles) g.fillRect(t % S.W, (t / S.W) | 0, 1, 1);
     g.fillStyle = '#9aa6b2';
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;

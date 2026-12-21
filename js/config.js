@@ -7,10 +7,10 @@ TB.TILE = 32;
 TB.TICK = 1 / 30;
 
 // Yer turlari
-TB.T = { GRASS: 0, SAND: 1, WATER: 2, ROCK: 3, TREE: 4, EDGE: 5 };
+TB.T = { GRASS: 0, SAND: 1, WATER: 2, ROCK: 3, TREE: 4, EDGE: 5, CHASM: 6 };
 // EDGE: izometrik to'rtburchak xaritadan tashqaridagi kataklar
-TB.PASSABLE = [true, true, false, false, false, false];
-TB.BUILDABLE = [true, true, false, false, false];
+TB.PASSABLE = [true, true, false, false, false, false, false];
+TB.BUILDABLE = [true, true, false, false, false, false, false];
 
 // Fraksiyalar (o'yinchi ulardan birini tanlaydi). TB.TEAMS — egasi bo'yicha ranglar (0: o'yinchi, 1: AI, 2: neytral)
 TB.FACTIONS = [
@@ -151,6 +151,11 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 900, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, garrison: 5,
   },
   // --- Neytral Ustaxona: Şar-muhandis egallaydi ---
+  // --- Neytral: jarlik ustidagi köprik (xarita bilan paydo böladi) ---
+  bridge: {
+    name: 'Köprik', desc: "Jarlik ustidan ötish. Ctrl bilan buyruq berilsa, buziladi; Şar-muhandis buzilgan köprik yonida 20 soniya tursa, tiklanadi.",
+    w: 1, h: 1, hp: 1500, cost: 0, power: 0, armor: 'building', sight: 0, req: [], buildable: false,
+  },
   workshop: {
     name: 'Ustaxona', desc: "Neytral bino. Şar-muhandis egallasa, egasiga ötadi: Temir qöl 4 katak içidagi robot va texnikani bepul, sekundiga 20% ta'mirlaydi.",
     w: 2, h: 2, hp: 1000, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, repairArm: { radius: 4, rate: 0.2 },

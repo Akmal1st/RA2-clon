@@ -57,8 +57,9 @@ TB.Path = (function () {
   function passable(S, i, mode) {
     if (mode === 'air') return S.terrain[i] !== TB.T.EDGE;
     if (mode === 'water') return S.terrain[i] === TB.T.WATER && !S.bld[i];
-    if (mode === 'amphib') return (TB.PASSABLE[S.terrain[i]] || S.terrain[i] === TB.T.WATER) && !S.bld[i] && !wellMask(S)[i];
-    return TB.PASSABLE[S.terrain[i]] && !S.bld[i] && !wellMask(S)[i];
+    const t = S.terrain[i], br = t === TB.T.CHASM && S.brg && S.brg[i] === 1;   // köprik ustidan ötiladi
+    if (mode === 'amphib') return (TB.PASSABLE[t] || t === TB.T.WATER || br) && !S.bld[i] && !wellMask(S)[i];
+    return (TB.PASSABLE[t] || br) && !S.bld[i] && !wellMask(S)[i];
   }
 
   // Relyef: qo'shni kataklar orasidan o'tish mumkinmi (bir xil daraja yoki qiyalik orqali bir daraja)
