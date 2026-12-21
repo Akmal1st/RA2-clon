@@ -378,6 +378,41 @@ TB.R = (function () {
       // chegara katagi (to'rtburchakdan tashqari) qirra yonida siljishsiz katakka almashtiriladi
       return t === 5 ? tAt(Math.floor(wx / T), Math.floor(wy / T)) : t;
     };
+    // ---------- Relyef: har katakning "ko'rinadigan" balandligi (qiyalik yarim daraja) ----------
+    const HE = S.height && S.relief !== false ? new Float32Array(W * Hh) : null;
+    if (HE) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, h = S.height[i];
+      let e = h;
+      if (S.ramp && S.ramp[i]) {
+        let up = false, dn = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= Hh) continue;
+          const hh = S.height[yy * W + xx]; if (hh === h + 1) up = true; else if (hh === h - 1) dn = true;
+        }
+        e = up ? h + 0.5 : dn ? h - 0.5 : h;
+      }
+      HE[i] = e;
+    }
+    // Tabiiy egri qirg'oq (B uslubi): balandlik ham shovqin bilan siljigan nuqtada o'qiladi
+    const heAt = (wx, wy, px, py) => {
+      const k = (py & 255) * N + (px & 255);
+      const ox = (nWarp[k] - 0.5) * 20 + (nWarp2[k] - 0.5) * 26, oy = (nWarp[(k + 97) & 65535] - 0.5) * 20 + (nWarp2[(k + 4111) & 65535] - 0.5) * 26;
+      let x = Math.floor((wx + ox) / T), y = Math.floor((wy + oy) / T);
+      x = x < 0 ? 0 : x >= W ? W - 1 : x; y = y < 0 ? 0 : y >= Hh ? Hh - 1 : y;
+      return HE[y * W + x];
+    };
+    // Tez yo'l: 2 katak radiusda hamma balandlik bir xil bo'lsa, devor qidirilmaydi
+    const FLAT = HE ? new Uint8Array(W * Hh) : null;
+    if (HE) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const e = HE[y * W + x]; let ok = 1;
+      for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = Math.min(W - 1, Math.max(0, x + dx)), yy = Math.min(Hh - 1, Math.max(0, y + dy));
+        if (HE[yy * W + xx] !== e) { ok = 0; break; }
+      }
+      FLAT[y * W + x] = ok;
+    }
+    const CLIFF = ['#2a221a', '#3a3024', '#4b3f30', '#5d4f3c', '#716149', '#86755a'].map(hx);
+    const LIP = hx('#c9b98c'), RIM = hx('#1b150e'), FACE = 18; // jarlik devori balandligi (piksel, bir daraja)
     for (let py = 0; py < ch; py++) {
       const sy = py + TOY;
       for (let px = 0; px < cw; px++) {
@@ -424,6 +459,36 @@ TB.R = (function () {
           if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
         }
+        const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
+        if (HE && FLAT[fi]) {
+          const h0 = HE[fi];
+          if (!isW && h0 !== 0) { const f = h0 >= 1 ? 1 + 0.1 * h0 : 0.8; col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
+        } else if (HE) {
+          // yuqoridagi (ekranda) baland yer shu nuqtani devor bilan yopadimi?
+          const h0 = heAt(wx, wy, px, py);
+          let face = 0, top = 0;
+          for (let s = 2; s <= FACE + 2; s += 2) {
+            const hu = heAt(wx - s, wy - s, px, py - s);
+            if (hu - h0 >= 0.75) { face = s; top = hu; break; }
+          }
+          if (face && !isW) {
+            // devor: vertikal qatlamlar, pastga qarab qorayadi, tepasida yorug' lab
+            const v = nSmall[(k + px * 31) & 65535] * 0.5 + ((px * 7) % 5) / 10 + bay * 0.3 - face / (FACE * 2.2);
+            col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
+            if (face > FACE - 2) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0];
+          } else if (face && isW) {
+            col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
+          } else if (!isW) {
+            // daraja bo'yicha yorug'lik: tepalik yorug'roq, chuqurlik to'qroq
+            const f = h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1;
+            if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
+            // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
+            const hd = heAt(wx + 4, wy + 4, px, py + 4);
+            if (h0 - hd >= 0.75) col = LIP;
+            // orqa qirra: tepalik ortidagi past yer bilan chegara to'q chiziq
+            else if (h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
+          }
+        }
         const o = (py * cw + px) * 4;
         d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
       }
@@ -461,6 +526,17 @@ TB.R = (function () {
     const mg = m.getContext('2d');
     const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805'];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MC[S.terrain[y * W + x]]; mg.fillRect(x, y, 1, 1); }
+    // Relyef: baland joylar yorug'roq, chuqurliklar qorong'iroq; jarlik chetlari to'q chiziq, qiyaliklar qum rang
+    if (S.height) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, t = S.terrain[i];
+      if (t === 5 || t === 2) continue;
+      const h = S.height[i];
+      if (S.ramp && S.ramp[i]) { mg.fillStyle = 'rgba(200,170,110,0.55)'; mg.fillRect(x, y, 1, 1); continue; }
+      if (h > 0) { mg.fillStyle = `rgba(255,250,210,${0.13 * h})`; mg.fillRect(x, y, 1, 1); }
+      else if (h < 0) { mg.fillStyle = 'rgba(0,0,0,0.22)'; mg.fillRect(x, y, 1, 1); }
+      const lower = (j) => S.height[j] < h && !(S.ramp && S.ramp[j]);
+      if ((x + 1 < W && lower(i + 1)) || (y + 1 < Hh && lower(i + W))) { mg.fillStyle = 'rgba(20,16,10,0.5)'; mg.fillRect(x, y, 1, 1); }
+    }
     miniBase = m;
 
     // Tuman rasmi xarita chetidan 2 katak kengroq (chetdagi qoyalar ham yopilsin)
