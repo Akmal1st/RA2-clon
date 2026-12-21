@@ -25,18 +25,13 @@ TB.FACTIONS = [
 // kemalar tezligi va qurilish vaqti, harvSpeed / harvHp — ruda yig'uvchilar, ore — rudadan daromad, defHp / defCost — himoya inshootlari,
 // vehSpeed — texnika tezligi
 TB.COLONIES = [
-  { id: 'arctic', faction: 0, name: 'Muzli Şimol', desc: "Barça binolar +15% mustahkam, ta'mirlaş 2 baravar tez",
-    perks: { bldHp: 1.15, repair: 2 } },
-  { id: 'sky', faction: 0, name: 'Osmon porti', desc: "Aerodrom va samolyotlar 20% arzon, Radar 25% arzon va 3 katak uzoqroq köradi",
-    perks: { airCost: 0.8, airSlots: 5, radarCost: 0.75, radarSight: 3 } },
-  { id: 'port', faction: 0, name: 'Port bandargohi', desc: "Kemalar 20% tez va 15% tez quriladi, ruda yiğuvçilar 15% tez",
-    perks: { navalSpeed: 1.2, navalBuild: 0.85, harvSpeed: 1.15 } },
-  { id: 'oasis', faction: 1, name: 'Vohalar', desc: "Ruda 15% köproq pul beradi",
-    perks: { ore: 1.15 } },
-  { id: 'fort', faction: 1, name: "Toğli qal'a", desc: "Himoya inşootlari 20% mustahkam va 10% arzon",
-    perks: { defHp: 1.2, defCost: 0.9 } },
-  { id: 'caravan', faction: 1, name: "Çöl karvoni", desc: "Texnika 10% tez, ruda yiğuvçilar 25% mustahkam",
-    perks: { vehSpeed: 1.1, harvHp: 1.25 } },
+  // Har bir koloniya bitta element beradi va u bitta kuchli tomonni ta'minlaydi (foizli bonuslar yo'q)
+  { id: 'arctic', faction: 0, name: 'Muzli Şimol', element: 'cryo', desc: "Kriyo tanki: duşman texnikasini muzlatib töxtatadi", perks: {} },
+  { id: 'sky', faction: 0, name: 'Osmon porti', element: 'drone', desc: "Dron tödasi: tez va arzon havo hujumi", perks: {} },
+  { id: 'port', faction: 0, name: 'Port bandargohi', element: 'seafort', water: true, desc: "Dengiz qal'asi: qirğoqdan suvga ham, quruqlikka ham otadi", perks: {} },
+  { id: 'oasis', faction: 1, name: 'Vohalar', element: 'medic', desc: "Kvadrokopter: jang maydonida robotlarni ta'mirlaydi", perks: {} },
+  { id: 'fort', faction: 1, name: "Toğli qal'a", element: 'howitzer', desc: "Gaubitsa bunkeri: 14 katak uzoqqa otadigan artilleriya", perks: {} },
+  { id: 'caravan', faction: 1, name: "Çöl karvoni", element: 'rtruck', desc: "Raketa yuk maşinasi: 8 raketalik zalp, havoga ham otadi", perks: {} },
 ];
 TB.colony = function (id) { return TB.COLONIES.find((c) => c.id === id) || null; };
 TB.coloniesOf = function (faction) { return TB.COLONIES.filter((c) => c.faction === faction); };
@@ -48,20 +43,22 @@ TB.setFactions = function (playerFaction) {
 
 // Jangovar kallak turlari va zirhga nisbatan samaradorlik
 TB.WARHEAD = {
-  // infheavy — zirhli piyoda (Temir gvardiyachi): o'qlarga chidamli, snayper/olov/artilleriyaga ojiz
-  bullet:    { none: 1.0,  light: 0.6, heavy: 0.25, building: 0.25, infheavy: 0.5 },
-  rocket:    { none: 0.3,  light: 1.0, heavy: 1.0,  building: 0.75, infheavy: 0.3 },
-  shell:     { none: 0.45, light: 0.9, heavy: 1.0,  building: 0.9,  infheavy: 0.45 },
-  artillery: { none: 1.0,  light: 0.8, heavy: 0.55, building: 1.1,  infheavy: 1.0 },
-  sniper:    { none: 1.0,  light: 0.08, heavy: 0.04, building: 0.04, infheavy: 1.0 },
-  laser:     { none: 0.8,  light: 1.0, heavy: 1.1,  building: 0.8,  infheavy: 0.8 },
-  fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0 },
-  rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0 },
-  pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0 },
-  cryo:      { none: 0.8,  light: 1.0, heavy: 1.0,  building: 0.5,  infheavy: 0.8 },
-  torpedo:   { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.8,  infheavy: 1.0 },
-  ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0 },
-  super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0 },
+  // infheavy — og'ir robot (Gorilla-mex): o'qlarga chidamli, snayper/olov/artilleriyaga ojiz
+  // robot — piyoda robotlarning metall korpusi: o'q va raketaga chidamliroq, elektromagnit zarbaga (pulse) ojiz
+  // wall — devor: faqat og'ir qurollar (raketa, snaryad, artilleriya, rels, taran, superqurol) buzadi
+  bullet:    { none: 1.0,  light: 0.6, heavy: 0.25, building: 0.25, infheavy: 0.5, robot: 0.85, wall: 0 },
+  rocket:    { none: 0.3,  light: 1.0, heavy: 1.0,  building: 0.75, infheavy: 0.3, robot: 0.35, wall: 1.0 },
+  shell:     { none: 0.45, light: 0.9, heavy: 1.0,  building: 0.9,  infheavy: 0.45, robot: 0.5, wall: 1.0 },
+  artillery: { none: 1.0,  light: 0.8, heavy: 0.55, building: 1.1,  infheavy: 1.0, robot: 0.95, wall: 1.0 },
+  sniper:    { none: 1.0,  light: 0.08, heavy: 0.04, building: 0.04, infheavy: 0.85, robot: 0.7, wall: 0 },
+  laser:     { none: 0.8,  light: 1.0, heavy: 1.1,  building: 0.8,  infheavy: 0.8, robot: 0.9, wall: 0.5 },
+  fire:      { none: 1.3,  light: 0.8, heavy: 0.4,  building: 1.0,  infheavy: 1.0, robot: 1.0, wall: 0 },
+  rail:      { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.6,  infheavy: 1.0, robot: 1.0, wall: 1.0 },
+  pulse:     { none: 1.0,  light: 1.0, heavy: 0.8,  building: 0,    infheavy: 1.0, robot: 1.3, wall: 0 },
+  cryo:      { none: 0.8,  light: 1.0, heavy: 1.0,  building: 0.5,  infheavy: 0.8, robot: 0.9, wall: 0 },
+  torpedo:   { none: 1.0,  light: 1.0, heavy: 1.0,  building: 0.8,  infheavy: 1.0, robot: 1.0, wall: 0.8 },
+  ram:       { none: 0,    light: 1.0, heavy: 1.0,  building: 0,    infheavy: 0,   robot: 0, wall: 1.0 },
+  super:     { none: 1.0,  light: 1.0, heavy: 1.0,  building: 1.0,  infheavy: 1.0, robot: 1.0, wall: 1.0 },
 };
 
 TB.BUILDINGS = {
@@ -76,7 +73,7 @@ TB.BUILDINGS = {
   },
   refinery: {
     name: 'Ruda zavodi', desc: "Rudani pulga aylantiradi. Bitta Ruda yiğuvçi bilan keladi (narxga kiritilgan).",
-    w: 3, h: 3, hp: 900, cost: 2000, sellValue: 600, power: -30, armor: 'building', sight: 5, req: ['power'],
+    w: 3, h: 3, hp: 1200, cost: 2000, sellValue: 600, power: -30, armor: 'building', sight: 5, req: ['power'],
   },
   barracks: {
     name: 'Robot zavodi', desc: "Piyoda robotlarni yiğadi.",
@@ -93,12 +90,8 @@ TB.BUILDINGS = {
     w: 2, h: 2, hp: 700, cost: 900, power: -50, armor: 'building', sight: 9, req: ['factory'],
   },
   depot: {
-    name: "Ta'mirlaş ustaxonasi", desc: "Yonidagi (3 katak) texnika va vertolyotlarni tez ta'mirlaydi: soniyasiga 12%, narxi zavod yonidagidan arzon.",
-    w: 2, h: 2, hp: 800, cost: 800, power: -20, armor: 'building', sight: 5, req: ['factory'],
-  },
-  hospital: {
-    name: 'Robot ustaxonasi', desc: "Yonidagi (3 katak) piyoda robotlarni bepul ta'mirlaydi: soniyasiga 10%.",
-    w: 2, h: 2, hp: 700, cost: 600, power: -15, armor: 'building', sight: 5, req: ['barracks'],
+    name: "Ta'mirlaş ustaxonasi", desc: "Yonidagi (3 katak) piyoda robotlar, texnika va vertolyotlarni tez ta'mirlaydi: soniyasiga 12%, narxi birlik narxining 15% iga qadar.",
+    w: 2, h: 2, hp: 800, cost: 800, power: -20, armor: 'building', sight: 5, req: ['barracks'],
   },
   turret: {
     name: 'Pulemyot minorasi', desc: "Piyodalarga qarşi mudofaa. Vertolyotlarga ham otadi.",
@@ -106,20 +99,20 @@ TB.BUILDINGS = {
     weapon: { dmg: 16, range: 5.5, rate: 0.35, warhead: 'bullet', proj: 'bullet', canAir: true }, turret: true,
   },
   cannon: {
-    name: "Töp minorasi", desc: "Texnikaga qarşi kuçli mudofaa.",
-    w: 1, h: 1, hp: 650, cost: 900, power: -25, defense: true, armor: 'building', sight: 7, req: ['factory'],
-    weapon: { dmg: 55, range: 6.5, rate: 1.7, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
+    name: "Töp minorasi", desc: "Texnikaga qarşi kuçli mudofaa. Oğir tankni yakkama-yakka yengadi.",
+    w: 1, h: 1, hp: 800, cost: 900, power: -25, defense: true, armor: 'building', sight: 7, req: ['factory'],
+    weapon: { dmg: 65, range: 6.5, rate: 1.7, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
   },
   // --- Laboratoriya (Tadqiqot markazi) mudofaasi ---
   railgun: {
     name: "Relsli töp minorasi", desc: "Uzoqqa otadi, öq çiziq böylab hamma duşmanni teşib ötadi. Sekin qayta zaryadlanadi.",
     w: 1, h: 1, hp: 900, cost: 1800, power: -60, defense: true, armor: 'building', sight: 9, req: ['tech'], faction: 0,
-    weapon: { dmg: 110, range: 9, rate: 3, warhead: 'rail', proj: 'rail' }, turret: true,
+    weapon: { dmg: 110, range: 9, rate: 2.2, warhead: 'rail', proj: 'rail' }, turret: true,
   },
   vortex: {
-    name: 'Qum girdobi minorasi', desc: "Har 2 soniyada atrofga (4 katak) qum tölqini: yerdagi duşmanlarga zarar va 3 soniya 40% sekinlaştiriş.",
+    name: 'Qum girdobi minorasi', desc: "Har 2 soniyada atrofga (6 katak) qum tölqini: yerdagi duşmanlarga zarar va 3 soniya 40% sekinlaştiriş.",
     w: 1, h: 1, hp: 1000, cost: 1600, power: -60, defense: true, armor: 'building', sight: 6, req: ['tech'], faction: 1,
-    pulse: { dmg: 30, radius: 4, rate: 2, slow: 0.4, dur: 3 },
+    pulse: { dmg: 30, radius: 6, rate: 2, slow: 0.4, dur: 3 },
   },
   tech: {
     name: 'Tadqiqot markazi', desc: "Ilğor texnologiyalar markazi.",
@@ -127,50 +120,88 @@ TB.BUILDINGS = {
   },
   airfield: {
     name: 'Aerodrom', desc: "Vertolyot va samolyotlarni işlab çiqaradi. Har bir Aerodromda 4 ta samolyot turadi va qayta qurollanadi.",
-    w: 2, h: 2, hp: 700, cost: 1000, power: -30, armor: 'building', sight: 6, req: ['radar'], produces: 'air',
+    w: 3, h: 2, hp: 900, cost: 1000, power: -30, armor: 'building', sight: 6, req: ['radar'], produces: 'air',
   },
   shipyard: {
     name: 'Kema zavodi', desc: "Suvda quriladi. Harbiy kemalar işlab çiqaradi.",
-    w: 3, h: 3, hp: 1000, cost: 1000, power: -20, armor: 'building', sight: 6, req: ['refinery'], produces: 'naval', naval: true,
+    w: 3, h: 3, hp: 1000, cost: 1000, power: -20, armor: 'building', sight: 6, req: ['refinery', 'factory'], produces: 'naval', naval: true,
   },
   superradar: {
-    name: 'Super radar', desc: "Mudofaa inşooti: energiya yetarli bölsa, butun xaritadagi qoronğu joylarni oçadi va duşman bazasini töliq körsatadi. Körinmas birliklarni oçmaydi.",
-    w: 2, h: 2, hp: 900, cost: 2500, power: -150, defense: true, armor: 'building', sight: 10, req: ['tech'], revealMap: true,
+    name: 'Super radar', desc: "Energiya yetarli bölsa, butun xaritadagi qoronğu joylarni oçadi va duşman bazasini töliq körsatadi. Körinmas birliklarni oçmaydi.",
+    w: 2, h: 2, hp: 900, cost: 2500, power: -150, armor: 'building', sight: 10, req: ['tech'], revealMap: true,
   },
   orbital: {
     name: 'Orbital zarba stansiyasi', desc: "Superqurol: har 5 daqiqada xaritaning istalgan nuqtasiga lazer zarbasi.",
-    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 0,
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 0,
     superweapon: { name: 'Orbital zarba', charge: 300, dmg: 950, radius: 3.2, delay: 2.2 },
   },
   missile: {
     name: 'Raketa şaxtasi', desc: "Superqurol: har 5 daqiqada ulkan ballistik raketa.",
-    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, defense: true, armor: 'building', sight: 5, req: ['tech'], faction: 1,
+    w: 2, h: 2, hp: 1000, cost: 3000, power: -150, armor: 'building', sight: 5, req: ['tech'], faction: 1,
     superweapon: { name: 'Ballistik raketa', charge: 300, dmg: 1100, radius: 3.6, delay: 3.5 },
   },
   // --- Koloniya obyekti (Tog'li qal'a) ---
   howitzer: {
-    name: 'Gaubitsa bunkeri', desc: "Toğli qal'a obyekti. Juda uzoqqa (14 katak) otadigan töp: 120 zarar, keng portlaş. 4 katakdan yaqinga ura olmaydi, özi uzoqni körmaydi: siz körib turgan nişonni uradi.",
-    w: 2, h: 2, hp: 1100, cost: 2200, power: -50, defense: true, armor: 'building', sight: 6, req: ['tech'], faction: 1, colony: 'fort',
+    name: 'Gaubitsa bunkeri', desc: "Toğli qal'a obyekti. Juda uzoqqa (14 katak) otadigan töp: 120 zarar, keng portlaş. 4 katakdan yaqinga ura olmaydi, 10 katakkaça özi köradi, undan uzoğini siz körsatasiz.",
+    w: 2, h: 2, hp: 1100, cost: 2200, power: -50, defense: true, armor: 'building', sight: 10, req: ['tech'], faction: 1, colony: 'fort',
     weapon: { dmg: 120, range: 14, minRange: 4, rate: 5, warhead: 'artillery', proj: 'arty', speed: 260, splash: 1.4 }, turret: true,
   },
   house: {
-    name: 'Fuqaro binosi', desc: "Piyodalar içiga kirib mudofaa qila oladi (5 tagaça).",
+    name: 'Fuqaro binosi', desc: "Qurolli robotlar içiga kirib, undan otadi: har qavatga 5 tadan (1–3 qavat). Muhandis egallay olmaydi.",
     w: 2, h: 2, hp: 900, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, garrison: 5,
+  },
+  // --- Neytral Ustaxona: Şar-muhandis egallaydi ---
+  workshop: {
+    name: 'Ustaxona', desc: "Neytral bino. Şar-muhandis egallasa, egasiga ötadi: Temir qöl 4 katak içidagi robot va texnikani bepul, sekundiga 20% ta'mirlaydi.",
+    w: 2, h: 2, hp: 1000, cost: 1000, power: 0, armor: 'building', sight: 5, req: [], buildable: false, repairArm: { radius: 4, rate: 0.2 },
+  },
+  // --- Umumiy: devor ---
+  wall: {
+    name: 'Devor', desc: "Yerdagi birliklar öta olmaydigan töşiq. Sudrab çizib quriladi, qöşni bölaklar özi ulanadi. Faqat oğir qurollar buzadi; qurilish maydonini kengaytirmaydi.",
+    w: 1, h: 1, hp: 300, cost: 100, power: 0, defense: true, armor: 'wall', sight: 1, req: [], wall: true,
+  },
+  // --- Havo mudofaasi (Radardan keyin) ---
+  ironshield: {
+    name: 'Temir qalqon', desc: "Faqat havoga: 9 katakka sekin, kuçli raketa. Samolyotlarga qarşi.",
+    w: 1, h: 1, hp: 600, cost: 700, power: -30, defense: true, armor: 'building', sight: 9, req: ['radar'], faction: 0,
+    weapon: { dmg: 130, range: 9, rate: 2.6, warhead: 'rocket', proj: 'rocket', speed: 420, canAir: true, airOnly: true }, turret: true,
+  },
+  flak: {
+    name: 'Zenit', desc: "Faqat havoga: 6 katakka tez öq. Dron va vertolyotlarga qarşi.",
+    w: 1, h: 1, hp: 600, cost: 650, power: -30, defense: true, armor: 'building', sight: 7, req: ['radar'], faction: 1,
+    weapon: { dmg: 16, range: 6, rate: 0.2, warhead: 'bullet', proj: 'bullet', canAir: true, airOnly: true }, turret: true,
+  },
+  // --- Fraksiya yordamçi binolari (Tadqiqot markazidan keyin) ---
+  forcegen: {
+    name: 'Kuç maydoni generatori', desc: "5 katak içidagi öz binolariga 25% kam zarar. Energiya yetmasa işlamaydi.",
+    w: 2, h: 2, hp: 900, cost: 1500, power: -75, armor: 'building', sight: 5, req: ['tech'], faction: 0, field: { radius: 5, mult: 0.75 },
+  },
+  bazaar: {
+    name: "Qum-ruda bozori", desc: "Har 60 soniyada +$100 (taymer binoning ustida). Ruda yiğuvçi rudani bozorga topşirsa 25% köproq pul oladi.",
+    w: 2, h: 2, hp: 900, cost: 1500, power: -30, armor: 'building', sight: 5, req: ['tech'], faction: 1, income: { every: 60, amount: 100 }, dock: 1.25,
+  },
+  // --- Koloniya obyekti (Port bandargohi) ---
+  seafort: {
+    name: "Dengiz qal'asi", desc: "Port bandargohi obyekti. Qirğoqda (suv yonida) quriladi; 10 katakka suvga ham, quruqlikka ham otadi.",
+    w: 2, h: 2, hp: 1200, cost: 1400, power: -40, defense: true, armor: 'building', sight: 10, req: ['tech'], faction: 0, colony: 'port', coastal: true,
+    weapon: { dmg: 60, range: 10, rate: 2, warhead: 'shell', proj: 'shell', speed: 420 }, turret: true,
   },
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
-TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'hospital', 'factory', 'shipyard', 'depot', 'radar', 'airfield', 'tech'];
-TB.DEFENSE_ORDER = ['turret', 'cannon', 'railgun', 'vortex', 'howitzer', 'superradar', 'orbital', 'missile'];
+// Birlik qancha balandlikda uçadi (vertolyot 40, past uçadigan dron kamroq)
+TB.alt = (d) => (d.air ? (d.hover || 40) : 0);
+TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'depot', 'factory', 'shipyard', 'radar', 'airfield', 'tech', 'forcegen', 'bazaar', 'superradar', 'orbital', 'missile'];
+TB.DEFENSE_ORDER = ['wall', 'turret', 'cannon', 'ironshield', 'flak', 'railgun', 'vortex', 'seafort', 'howitzer'];
 
 TB.UNITS = {
   rifle: {
     name: 'Android', desc: "Arzon piyoda robot. Yengil korpusli robotlarga qarşi yaxşi.",
-    cat: 'infantry', cost: 100, hp: 100, speed: 42, armor: 'none', sight: 5, radius: 5, infantry: true,
+    cat: 'infantry', cost: 100, hp: 100, speed: 42, armor: 'robot', sight: 5, radius: 5, infantry: true,
     weapon: { dmg: 14, range: 4, rate: 0.9, warhead: 'bullet', proj: 'bullet' }, req: [],
   },
   rocket: {
     name: 'Kentavr-raketa', desc: "Texnika va binolarga qarşi samarali. Vertolyotlarga ham otadi.",
-    cat: 'infantry', cost: 300, hp: 90, speed: 38, armor: 'none', sight: 6, radius: 5, infantry: true,
+    cat: 'infantry', cost: 350, hp: 120, speed: 38, armor: 'robot', sight: 6, radius: 5, infantry: true,
     weapon: { dmg: 46, range: 5.5, rate: 2.2, warhead: 'rocket', proj: 'rocket', speed: 280, canAir: true }, req: [],
   },
   scout: {
@@ -181,12 +212,12 @@ TB.UNITS = {
   ltank: {
     name: 'Yengil tank', desc: "Universal jangovar tank. Yengil zirh, tez.",
     cat: 'vehicle', cost: 700, hp: 420, speed: 62, armor: 'light', sight: 6, radius: 11, turret: true,
-    weapon: { dmg: 30, range: 5, rate: 1.4, warhead: 'shell', proj: 'shell', speed: 400 }, req: [],
+    weapon: { dmg: 37, range: 5, rate: 1.4, warhead: 'shell', proj: 'shell', speed: 400 }, req: [],
   },
   htank: {
     name: "Oğir tank", desc: "Qalin zirh, qöş stvol. Sekin.",
     cat: 'vehicle', cost: 1200, hp: 700, speed: 44, armor: 'heavy', sight: 6, radius: 13, turret: true,
-    weapon: { dmg: 34, range: 5.5, rate: 1.6, warhead: 'shell', proj: 'shell', speed: 420, twin: true }, req: ['tech'],
+    weapon: { dmg: 34, range: 5.5, rate: 1.6, warhead: 'shell', proj: 'shell', speed: 420, twin: true }, req: ['radar'],
   },
   arty: {
     name: 'Artilleriya', desc: "Uzoqdan otadi, keng zarar. Yaqin masofada ojiz.",
@@ -196,7 +227,7 @@ TB.UNITS = {
   },
   harvester: {
     name: "Ruda yiğuvçi", desc: "Ruda yiğib zavodga olib boradi.",
-    cat: 'vehicle', cost: 1400, hp: 800, speed: 46, armor: 'heavy', sight: 4, radius: 12, capacity: 700,
+    cat: 'vehicle', cost: 1400, hp: 600, speed: 46, armor: 'heavy', sight: 4, radius: 12, capacity: 700,
     req: ['refinery'],
   },
   mcv: {
@@ -206,12 +237,12 @@ TB.UNITS = {
   // --- Fraksiyaga xos birliklar ---
   sniper: {
     name: 'Ştativ-snayper', desc: "Uç oyoqli robot. Juda uzoqdan yengil korpusli robotni bir öq bilan yöq qiladi.",
-    cat: 'infantry', cost: 600, hp: 80, speed: 36, armor: 'none', sight: 9, radius: 5, infantry: true, faction: 0,
-    weapon: { dmg: 125, range: 8, rate: 3, warhead: 'sniper', proj: 'bullet' }, req: ['radar'],
+    cat: 'infantry', cost: 600, hp: 80, speed: 36, armor: 'robot', sight: 9, radius: 5, infantry: true, faction: 0,
+    weapon: { dmg: 145, range: 8, rate: 3, warhead: 'sniper', proj: 'bullet' }, req: ['radar'],
   },
   grenad: {
     name: 'Minomyot-android', desc: "Orqasidagi minomyot va granatomyot bilan guruhlarga keng zarar beradi.",
-    cat: 'infantry', cost: 250, hp: 115, speed: 36, armor: 'none', sight: 6, radius: 5, infantry: true, faction: 1,
+    cat: 'infantry', cost: 250, hp: 115, speed: 36, armor: 'robot', sight: 6, radius: 5, infantry: true, faction: 1,
     weapon: { dmg: 42, range: 5, rate: 2, warhead: 'artillery', proj: 'grenade', speed: 170, splash: 0.9 }, req: [],
   },
   // Ichki nomlar (laser, flame) eski saqlashlar bilan moslik uchun saqlangan
@@ -228,24 +259,24 @@ TB.UNITS = {
     weapon: { dmg: 20, range: 3.5, rate: 0.3, warhead: 'fire', proj: 'flame', splash: 0.8 }, req: ['tech'],
   },
   shadow: {
-    name: 'Soya-android', desc: "2 soniya qimirlamasa körinmas böladi (3 katak yaqindagi duşman payqaydi). Uzoqni köradi, urgan nişoni 10 soniya 25% köproq zarar oladi.",
-    cat: 'infantry', cost: 800, hp: 90, speed: 40, armor: 'none', sight: 11, radius: 5, infantry: true, faction: 0, cloak: true,
+    name: 'Soya-android', desc: "2 soniya qimirlamasa körinmas böladi (3 katak yaqindagi duşman payqaydi). Uzoqni köradi, urgan nişoni 10 soniya 25% köproq zarar oladi. Jangçi emas, razvedkaçi.",
+    cat: 'infantry', cost: 800, hp: 90, speed: 40, armor: 'robot', sight: 11, radius: 5, infantry: true, faction: 0, cloak: true,
     weapon: { dmg: 15, range: 5, rate: 1.1, warhead: 'bullet', proj: 'bullet', mark: 10 }, req: ['tech'],
   },
   guard: {
-    name: 'Gorilla-mex', desc: "Oğir zirhli piyoda robot, ikki qölida minigun: öqlardan yarim zarar oladi. Snayper, olov va artilleriya unga töliq ta'sir qiladi.",
-    cat: 'infantry', cost: 550, hp: 280, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, faction: 1,
-    weapon: { dmg: 10, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet', splash: 0 }, req: ['tech'],
+    name: 'Gorilla-mex', desc: "Oğir zirhli piyoda robot, ikki qölida minigun: öqlardan yarim zarar oladi. Snayper, olov va artilleriya unga töliq ta'sir qiladi. Katta, şuning uçun fuqaro binolariga sığmaydi.",
+    cat: 'infantry', cost: 550, hp: 280, speed: 32, armor: 'infheavy', sight: 6, radius: 6, infantry: true, big: true, faction: 1,
+    weapon: { dmg: 12, range: 4.5, rate: 0.2, warhead: 'bullet', proj: 'bullet', splash: 0 }, req: ['tech'],
   },
   // --- Umumiy maxsus birliklar ---
   engineer: {
     name: 'Şar-muhandis', desc: "Duşman binosini egallaydi yoki öz binosini töliq ta'mirlaydi.",
-    cat: 'infantry', cost: 500, hp: 75, speed: 34, armor: 'none', sight: 4, radius: 5, infantry: true, engineer: true, req: [],
+    cat: 'infantry', cost: 500, hp: 75, speed: 34, armor: 'robot', sight: 4, radius: 5, infantry: true, engineer: true, req: [],
   },
   heli: {
-    name: 'Hujumçi vertolyot', desc: "Uçadi, yer nişonlariga raketa otadi. Unga faqat raketaçi, razvedka maşinasi, pulemyot minorasi va patrul kemasi ura oladi.",
+    name: 'Hujumçi vertolyot', desc: "Uçadi, yer nişonlariga raketa otadi. Unga faqat havoga otadigan qurollar ura oladi: Kentavr-raketa, razvedka maşinasi, pulemyot minorasi, patrul kemasi, Dron tödasi, Raketa yuk maşinasi va Radar kreyseri.",
     cat: 'air', cost: 1200, hp: 280, speed: 115, armor: 'light', sight: 7, radius: 12, air: true,
-    weapon: { dmg: 36, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
+    weapon: { dmg: 55, range: 5, rate: 1.5, warhead: 'rocket', proj: 'rocket', speed: 330 }, req: [],
   },
   // --- Laboratoriya samolyotlari: o'q-dorisi tugasa Aerodromga qaytib qayta qurollanadi ---
   jet: {
@@ -267,30 +298,25 @@ TB.UNITS = {
   },
   // --- Koloniya obyektlari (Tadqiqot markazidan keyin, faqat o'z koloniyasida) ---
   cryo: {
-    name: 'Kriyo tank', desc: "Muzli Şimol obyekti. Muzlatuvçi nur: sekundiga 45 zarar va 50% sekinlaştiriş; 3 soniya uzluksiz urilgan nişon 2 soniya muzlab qoladi (yurolmaydi, otolmaydi).",
+    name: 'Kriyo tank', desc: "Muzli Şimol obyekti. Muzlatuvçi nur: sekundiga 40 zarar va 50% sekinlaştiriş; 3 soniya uzluksiz urilgan nişon 2 soniya muzlab qoladi (yurolmaydi, otolmaydi).",
     cat: 'vehicle', cost: 1100, hp: 650, speed: 54, armor: 'heavy', sight: 6, radius: 12, turret: true, faction: 0, colony: 'arctic',
-    weapon: { dmg: 18, range: 5.5, rate: 0.4, warhead: 'cryo', proj: 'cryo', slow: 0.5, freeze: { after: 3, dur: 2 } }, req: ['tech'],
+    weapon: { dmg: 16, range: 5.5, rate: 0.4, warhead: 'cryo', proj: 'cryo', slow: 0.5, freeze: { after: 3, dur: 2 } }, req: ['tech'],
   },
   drone: {
     name: "Dron tödasi", desc: "Osmon porti obyekti. 3 ta kiçik tez dron: har zarbada uçtasi 10 dan uradi. 4 zarbadan keyin Aerodromga qaytib qayta qurollanadi.",
-    cat: 'air', cost: 700, hp: 140, speed: 240, armor: 'light', sight: 6, radius: 10, air: true, plane: true, faction: 0, colony: 'sky',
+    cat: 'air', cost: 700, hp: 140, speed: 160, armor: 'light', sight: 6, radius: 10, air: true, plane: true, faction: 0, colony: 'sky',
     ammo: 4, rearm: 6,
     weapon: { dmg: 10, range: 4, rate: 0.5, warhead: 'bullet', proj: 'bullet', burst: 3, canAir: true }, req: ['tech'],
   },
-  amphib: {
-    name: 'Amfibiya tanki', desc: "Port bandargohi obyekti (Kema zavodida). Suvda ham, quruqlikda ham yuradi: daryo yoki köl orqali kutilmagan tomondan hujum qiladi. Töpi 35 zarar.",
-    cat: 'naval', cost: 800, hp: 480, speed: 60, armor: 'light', sight: 6, radius: 12, turret: true, amphib: true, faction: 0, colony: 'port',
-    weapon: { dmg: 35, range: 5, rate: 1.5, warhead: 'shell', proj: 'shell', speed: 400 }, req: ['tech'],
-  },
   medic: {
-    name: 'Kvadrokopter', desc: "Vohalar obyekti. Qurolsiz uçar ta'mir droni; 3 katak içidagi öz piyoda robotlarini sekundiga 12 HP ta'mirlaydi.",
-    cat: 'infantry', cost: 400, hp: 100, speed: 40, armor: 'none', sight: 5, radius: 5, infantry: true, faction: 1, colony: 'oasis',
+    name: 'Kvadrokopter', desc: "Vohalar obyekti. Qurolsiz past uçadigan ta'mir droni; 3 katak içidagi öz piyoda robotlarini sekundiga 12 HP ta'mirlaydi. Yerdagi qurollar ura olmaydi, faqat havoga otadiganlar.",
+    cat: 'infantry', cost: 400, hp: 100, speed: 48, armor: 'robot', sight: 5, radius: 5, infantry: true, air: true, hover: 14, faction: 1, colony: 'oasis',
     healer: { rate: 12, radius: 3 }, req: ['tech'],
   },
   rtruck: {
-    name: 'Raketa yuk maşinasi', desc: "Çöl karvoni obyekti. 8 ta raketa zalpi (45 dan, masofa 10), söng 8 soniya qayta öqlaydi. Vertolyotlarga ham otadi.",
+    name: 'Raketa yuk maşinasi', desc: "Çöl karvoni obyekti. 8 ta raketa zalpi (45 dan, masofa 8), söng 8 soniya qayta öqlaydi. Vertolyotlarga ham otadi.",
     cat: 'vehicle', cost: 1200, hp: 420, speed: 64, armor: 'light', sight: 7, radius: 12, turret: true, faction: 1, colony: 'caravan',
-    weapon: { dmg: 45, range: 10, rate: 0.18, warhead: 'rocket', proj: 'rocket', speed: 300, salvo: 8, reload: 8, canAir: true }, req: ['tech'],
+    weapon: { dmg: 45, range: 8, rate: 0.18, warhead: 'rocket', proj: 'rocket', speed: 300, salvo: 8, reload: 8, canAir: true }, req: ['tech'],
   },
   // --- Laboratoriya kemalari ---
   cruiser: {
@@ -299,7 +325,7 @@ TB.UNITS = {
     weapon: { dmg: 40, range: 8, rate: 1.2, warhead: 'rocket', proj: 'rocket', speed: 380, canAir: true, airOnly: true }, req: ['tech'],
   },
   sub: {
-    name: 'Qum suvosti kemasi', desc: "Suv ostida körinmas. Torpedasi kemalar va qirğoqdagi binolarga 140 zarar beradi. Otgandan keyin 3 soniya körinib qoladi; yaqin (2 katak) duşman yoki Radar kreyseri foş qiladi.",
+    name: 'Legion suvosti kemasi', desc: "Suv ostida körinmas. Torpedasi kemalar va qirğoqdagi binolarga 140 zarar beradi. Otgandan keyin 3 soniya körinib qoladi; yaqin (2 katak) duşman yoki Radar kreyseri foş qiladi.",
     cat: 'naval', cost: 1300, hp: 500, speed: 56, armor: 'light', sight: 7, radius: 13, naval: true, faction: 1, sub: true,
     weapon: { dmg: 140, range: 6, rate: 3.5, warhead: 'torpedo', proj: 'torpedo', speed: 170, torpedo: true }, req: ['tech'],
   },

@@ -5,8 +5,8 @@ TB.AI = (function () {
   const E = () => TB.E;
   const PLAN = [
     ['power', 1], ['refinery', 1], ['barracks', 1], ['power', 2], ['factory', 1], ['turret', 1],
-    ['refinery', 2], ['depot', 1], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['tech', 1],
-    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['howitzer', 1], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2], ['hospital', 1],
+    ['refinery', 2], ['depot', 1], ['radar', 1], ['power', 3], ['turret', 2], ['cannon', 1], ['AA', 1], ['tech', 1],
+    ['power', 4], ['airfield', 1], ['shipyard', 1], ['cannon', 2], ['LAB', 1], ['SUPP', 1], ['howitzer', 1], ['seafort', 1], ['AA', 2], ['power', 5], ['power', 6], ['SUPER', 1], ['barracks', 2],
     ['power', 7], ['factory', 2], ['turret', 3], ['cannon', 3], ['power', 8],
   ];
 
@@ -122,6 +122,7 @@ TB.AI = (function () {
     // 1. Qurilish: binolar va mudofaa alohida navbatda, parallel quriladi
     const sup = p.faction === 0 ? 'orbital' : 'missile';
     const lab = p.faction === 0 ? 'railgun' : 'vortex';
+    const aa = p.faction === 0 ? 'ironshield' : 'flak', supp = p.faction === 0 ? 'forcegen' : 'bazaar';
     for (const cat of TB.STRUCT_CATS) {
       const bq = p.queues[cat];
       if (bq.ready) {
@@ -140,9 +141,11 @@ TB.AI = (function () {
           for (let [k, n] of PLAN) {
             if (k === 'SUPER') k = sup;
             if (k === 'LAB') k = lab;
+            if (k === 'AA') k = aa;
+            if (k === 'SUPP') k = supp;
             if (E().catOf(k) !== cat) continue;
             if (ai.skip[k] && S.time < ai.skip[k]) continue;
-            if (k === 'shipyard' && !ai.water) continue;
+            if ((k === 'shipyard' || k === 'seafort') && !ai.water) continue;
             if ((counts[k] || 0) < n && E().available(S, 1, k).ok) { next = k; break; }
           }
           if (!next && p.credits > 2500) {
@@ -204,7 +207,6 @@ TB.AI = (function () {
       const ships = ['gunboat'];
       if (counts.radar) ships.push('destroyer');
       if (counts.tech) ships.push(p.faction === 0 ? 'cruiser' : 'sub');
-      if (counts.tech && E().available(S, 1, 'amphib').ok) ships.push('amphib');
       E().enqueue(S, 1, pick(ships));
     }
 
@@ -227,8 +229,9 @@ TB.AI = (function () {
       if (u.dead || u.owner !== 1 || u.kind !== 'engineer' || u.order.type === 'capture') continue;
       let best = null, bd = 1e9;
       for (const e of S.entities) {
-        if (e.dead || e.owner !== 0 || e.t !== 'b' || !known(S, e)) continue;
-        const d = Math.hypot(e.x - u.x, e.y - u.y) + (e.kind === 'turret' || e.kind === 'cannon' ? 2000 : 0);
+        const shop = e.kind === 'workshop' && e.owner !== 1;   // neytral yoki o'yinchining Ustaxonasi
+        if (e.dead || e.t !== 'b' || (e.owner !== 0 && !shop) || (e.owner === 0 && !known(S, e)) || e.kind === 'wall') continue;
+        const d = Math.hypot(e.x - u.x, e.y - u.y) + (e.kind === 'turret' || e.kind === 'cannon' ? 2000 : 0) - (shop ? 1500 : 0);
         if (d < bd) { bd = d; best = e; }
       }
       if (best) E().orderEnter(S, u, best);
@@ -238,9 +241,9 @@ TB.AI = (function () {
     ai.garT = (ai.garT || 0) - 1;
     if (ai.garT <= 0) {
       ai.garT = 20;
-      const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < TB.BUILDINGS.house.garrison && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
+      const house = S.entities.find((e) => !e.dead && e.kind === 'house' && (e.owner === 2 || e.owner === 1) && e.garrison.length < TB.E.garCap(e) && Math.hypot(e.x - base.x, e.y - base.y) < T * 26);
       if (house) {
-        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !e.wave && e.order.type === 'idle').slice(0, Math.min(2, TB.BUILDINGS.house.garrison - house.garrison.length));
+        const inf = S.entities.filter((e) => !e.dead && e.owner === 1 && TB.UNITS[e.kind] && TB.UNITS[e.kind].infantry && TB.UNITS[e.kind].weapon && !TB.UNITS[e.kind].big && !e.wave && e.order.type === 'idle').slice(0, Math.min(2, TB.E.garCap(house) - house.garrison.length));
         for (const u of inf) { u.garrisoning = true; E().orderEnter(S, u, house); }
       }
     }
@@ -249,9 +252,9 @@ TB.AI = (function () {
     const gx = base.x + (playerBase.x - base.x) * 0.22, gy = base.y + (playerBase.y - base.y) * 0.22;
     ai.gather = { x: gx, y: gy };
 
-    // Og'ir shikastlanganlarni chekintirish: texnika ustaxonaga (yo'q bo'lsa zavodga), piyoda gospitalga
+    // Og'ir shikastlanganlarni chekintirish: texnika ustaxonaga (yo'q bo'lsa zavodga), piyoda ham ustaxonaga
     const mine = (k) => S.entities.find((e) => !e.dead && e.owner === 1 && e.kind === k && e.built >= 1);
-    const depot = mine('depot') || mine('factory'), hosp = mine('hospital');
+    const depot = mine('depot') || mine('factory'), hosp = mine('depot');
     for (const u of army) {
       const d = TB.UNITS[u.kind];
       if (d.air || d.naval) continue;

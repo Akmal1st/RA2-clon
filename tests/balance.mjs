@@ -22,7 +22,7 @@ await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeou
 
 // 1. AI o'yinlari
 const LAB = { 0: ['railgun', 'shadow', 'laser', 'jet', 'cruiser'], 1: ['vortex', 'guard', 'flame', 'bomber', 'sub'] };
-const OWN = { arctic: 'cryo', sky: 'drone', port: 'amphib', oasis: 'medic', fort: 'howitzer', caravan: 'rtruck' };
+const OWN = { arctic: 'cryo', sky: 'drone', port: 'seafort', oasis: 'medic', fort: 'howitzer', caravan: 'rtruck' };
 for (const c of TB_COLONIES()) {
   const r = await page.evaluate(({ colony, aiFaction }) => {
     const S = TB.Game.newState({ seed: 11, size: 64, difficulty: 'hard', faction: 1 - aiFaction, aiColony: colony });
@@ -46,7 +46,7 @@ for (const c of TB_COLONIES()) {
   if (r.colony !== c.colony) fail(`AI koloniyasi ${c.colony} emas: ${r.colony}`);
   if (r.techAt < 0) fail(`AI (${c.colony}) Tadqiqot markazini qurmadi`);
   if (lab.length < 2) fail(`AI (${c.colony}) laboratoriya obyektlarini deyarli qurmadi: ${lab.join(', ')}`);
-  if (!own && OWN[c.colony] !== 'amphib') fail(`AI (${c.colony}) koloniya obyektini qurmadi`);
+  if (!own && OWN[c.colony] !== 'seafort') fail(`AI (${c.colony}) koloniya obyektini qurmadi`);
 }
 
 function TB_COLONIES() {
@@ -56,7 +56,7 @@ function TB_COLONIES() {
 // 2. Teng narxli duellar ($6000 dan)
 const DUELS = [
   ['htank', 'htank'], ['ltank', 'ltank'],
-  ['laser', 'htank'], ['flame', 'htank'], ['laser', 'flame'], ['cryo', 'htank'], ['rtruck', 'arty'], ['amphib', 'ltank'],
+  ['laser', 'htank'], ['flame', 'htank'], ['laser', 'flame'], ['cryo', 'htank'], ['rtruck', 'arty'], ['heli', 'ltank'],
   ['guard', 'rifle'], ['guard', 'sniper'], ['guard', 'rocket'],
 ];
 const rows = await page.evaluate((DUELS) => {

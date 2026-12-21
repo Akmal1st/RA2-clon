@@ -225,15 +225,6 @@ TB.VXM = (function () {
       return m;
     },
     // Amfibiya tanki: qayiqsimon germetik korpus, yon tomonda gusenitsalar, orqada eshkak-vintlar
-    amphib(f) {
-      const m = VX.model(32, 20, 10);
-      tracks(m, -11, 11, 5.5, 9, 4, f);
-      m.prism([[15, 0], [9, 6.5], [-12, 6.5], [-14, 4], [-14, -4], [-12, -6.5], [9, -6.5]], 2.5, 6.5, M.team);
-      m.prism([[14, 0], [9, 5.5], [-11, 5.5], [-13, 3.5], [-13, -3.5], [-11, -5.5], [9, -5.5]], 6.5, 7.2, M.olive);
-      m.sbox(-15, -13, 2, 4, 2, 4.5, M.dark);
-      m.prism([[15, 0], [9, 6.5], [-12, 6.5], [-14, 4], [-14, -4], [-12, -6.5], [9, -6.5]], 2.5, 3.4, M.teamB);
-      return { hull: m, turret: this.scoutT(), pivot: [0, 0, 7] };
-    },
     // Dron to'dasi: uchta kichik to'rt parrakli dron
     drone() {
       const m = VX.model(28, 28, 5);
