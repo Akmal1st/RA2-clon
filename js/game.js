@@ -28,10 +28,11 @@ TB.Game = (function () {
     };
   }
 
-  function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null]) {
-    const m = TB.Map.generate(seed, size, shape);
+  function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null], relief = true) {
+    const m = TB.Map.generate(seed, size, shape, relief);
     return {
       seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
+      height: m.height, ramp: m.ramp, relief,
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
       time: 0, players: [mkPlayer(0, difficulty, faction, colonies[0]), mkPlayer(1, difficulty, 1 - faction, colonies[1]), mkPlayer(2, difficulty, 2)],
@@ -67,7 +68,8 @@ TB.Game = (function () {
   function newMission(m, difficulty) {
     TB.setFactions(m.faction);
     // Kampaniyada koloniya bobga bog'langan: hikoya o'zgarmaydi
-    const S = baseState(m.seed, m.size, difficulty, m.faction, 'rect', [m.colony || TB.coloniesOf(m.faction)[0].id, m.aiColony || TB.coloniesOf(1 - m.faction)[0].id]);
+    // Kampaniya xaritalari hozircha tekis (missiyalar tekis xaritaga moslab yozilgan)
+    const S = baseState(m.seed, m.size, difficulty, m.faction, 'rect', [m.colony || TB.coloniesOf(m.faction)[0].id, m.aiColony || TB.coloniesOf(1 - m.faction)[0].id], !!m.relief);
     TB.Campaign.setup(S, m);
     placeHouses(S);
     return S;
@@ -112,7 +114,7 @@ TB.Game = (function () {
     let explored = '';
     for (let i = 0; i < S.explored.length; i++) explored += S.explored[i] ? '1' : '0';
     return {
-      v: 2, shape: S.shape, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
+      v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
@@ -122,7 +124,8 @@ TB.Game = (function () {
     const faction = (d.players[0] && d.players[0].faction) || 0;
     TB.setFactions(faction);
     // v1 saqlashlar romb xaritada o'ynalgan: o'sha shakl qayta yaratiladi
-    const S = baseState(d.seed, d.size, d.difficulty, faction, d.shape || 'diamond');
+    // v3 dan boshlab xaritada relyef bor; eskilari tekis holda qayta yaratiladi
+    const S = baseState(d.seed, d.size, d.difficulty, faction, d.shape || 'diamond', [null, null], d.v >= 3 && d.relief !== false);
     S.time = d.time; S.nextId = d.nextId; S.lastAlert = d.lastAlert || -99;
     S.ore = Uint16Array.from(d.ore);
     for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;

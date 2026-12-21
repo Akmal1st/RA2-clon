@@ -56,6 +56,25 @@ const r = await p.evaluate(() => {
   let onWell = false;
   for (let i = 0; i < 30 * 20 && ru.path; i++) { TB.Game.step(S, TB.TICK); if (Math.floor(ru.y / T) * S.W + Math.floor(ru.x / T) === w) onWell = true; }
   out.walkedOnWell = onWell;
+  // 6. relyef: bazalar tekis, qo'shni farq <= 1, simmetriya, dushman bazasiga qiyaliklar orqali yetiladi
+  out.relief = [];
+  for (const [seed, size] of [[1, 48], [42, 64], [123, 64], [4242, 64]]) {
+    const m = TB.Map.generate(seed, size);
+    const { W, H, terrain, height, ramp, starts } = m, N = W * H;
+    let maxDiff = 0, asym = 0, levels = new Set();
+    for (let i = 0; i < N; i++) {
+      if (!TB.PASSABLE[terrain[i]]) continue;
+      levels.add(height[i]);
+      if (height[i] !== height[N - 1 - i] || ramp[i] !== ramp[N - 1 - i]) asym++;
+      const x = i % W;
+      if (x + 1 < W && TB.PASSABLE[terrain[i + 1]]) maxDiff = Math.max(maxDiff, Math.abs(height[i] - height[i + 1]));
+      if (i + W < N && TB.PASSABLE[terrain[i + W]]) maxDiff = Math.max(maxDiff, Math.abs(height[i] - height[i + W]));
+    }
+    const flatBase = starts.every((s) => { for (let oy = -6; oy <= 6; oy++) for (let ox = -6; ox <= 6; ox++) { const i = (s.y + oy) * W + s.x + ox; if (TB.PASSABLE[terrain[i]] && height[i] !== 0) return false; } return true; });
+    const seen = new Uint8Array(N), q = [starts[0].y * W + starts[0].x]; seen[q[0]] = 1;
+    while (q.length) { const i = q.pop(); for (const k of [1, -1, W, -W]) { const j = i + k; if (j < 0 || j >= N || seen[j] || !TB.PASSABLE[terrain[j]]) continue; const d = height[j] - height[i]; if (d === 0 || (Math.abs(d) === 1 && (ramp[i] || ramp[j]))) { seen[j] = 1; q.push(j); } } }
+    out.relief.push({ seed, maxDiff, asym, flatBase, levels: levels.size, enemy: !!seen[starts[1].y * W + starts[1].x] });
+  }
   return out;
 });
 console.log(JSON.stringify(r));
@@ -63,6 +82,7 @@ const fail = (m) => { console.error('XATO:', m); process.exitCode = 1; };
 if (errs.length) fail(errs.join('\n'));
 if (r.ok < 100) fail("yöllar topilmadi");
 if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
+for (const m of r.relief) if (m.maxDiff > 1 || m.asym || !m.flatBase || !m.enemy || m.levels < 3) fail('relyef: ' + JSON.stringify(m));
 if (r.wellOnPath || r.walkedOnWell) fail('birlik qazuv minorasi ustidan yurdi');
 if (r.crowdMoving > 0) fail(r.crowdMoving + " ta tank olomonda tiqilib qoldi");
 await b.close();

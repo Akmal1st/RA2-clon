@@ -461,6 +461,17 @@ TB.R = (function () {
     const mg = m.getContext('2d');
     const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805'];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MC[S.terrain[y * W + x]]; mg.fillRect(x, y, 1, 1); }
+    // Relyef: baland joylar yorug'roq, chuqurliklar qorong'iroq; jarlik chetlari to'q chiziq, qiyaliklar qum rang
+    if (S.height) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, t = S.terrain[i];
+      if (t === 5 || t === 2) continue;
+      const h = S.height[i];
+      if (S.ramp && S.ramp[i]) { mg.fillStyle = 'rgba(200,170,110,0.55)'; mg.fillRect(x, y, 1, 1); continue; }
+      if (h > 0) { mg.fillStyle = `rgba(255,250,210,${0.13 * h})`; mg.fillRect(x, y, 1, 1); }
+      else if (h < 0) { mg.fillStyle = 'rgba(0,0,0,0.22)'; mg.fillRect(x, y, 1, 1); }
+      const lower = (j) => S.height[j] < h && !(S.ramp && S.ramp[j]);
+      if ((x + 1 < W && lower(i + 1)) || (y + 1 < Hh && lower(i + W))) { mg.fillStyle = 'rgba(20,16,10,0.5)'; mg.fillRect(x, y, 1, 1); }
+    }
     miniBase = m;
 
     // Tuman rasmi xarita chetidan 2 katak kengroq (chetdagi qoyalar ham yopilsin)
