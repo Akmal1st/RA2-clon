@@ -654,6 +654,9 @@ TB.VXM = (function () {
     for (let k = 0; k < n; k++) {
       const cx = (R(v, k, 5) - 0.5) * 20, cy = (R(v, k, 6) - 0.5) * 20, r = 1.6 + R(v, k, 7) * 1.6, h = 3 + R(v, k, 8) * 5;
       m.fill(cx - r, cx + r, cy - r, cy + r, 0, h, M.ore, (x, y, z) => Math.abs(x - cx) + Math.abs(y - cy) <= r * (1 - z / (h + 0.5)) + 0.4);
+      // zang dog'lari (pastda) va uchida yorqin uchqun: qoyalardan ajralib tursin
+      m.paint(cx - r, cx + r, cy - r, cy + r, 0, h * 0.45, M.rust, (x, y) => (Math.floor(x * 1.7 + y * 2.3 + k) & 3) === 0);
+      m.paint(cx - 0.6, cx + 0.6, cy - 0.6, cy + 0.6, h - 1.2, h, M.lightB);
     }
     return m;
   }
