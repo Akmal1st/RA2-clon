@@ -105,6 +105,27 @@ const r = await p.evaluate(() => {
     for (let i = W; i < W * S.H - 2 * W && mixed < 0; i++) if (H2[i] !== H2[i + 1] && TB.BUILDABLE[S.terrain[i]] && TB.BUILDABLE[S.terrain[i + 1]]) mixed = i;
     out.cliff.placeMixed = mixed >= 0 && TB.E.canPlace(S, 1, 'power', mixed % W, (mixed / W) | 0, { ignoreAdj: true });
   }
+  // 7b. harakatdagi tank yo'lida turgan birliklarni surib yubormaydi, o'zi aylanib o'tadi
+  {
+    let tx0 = -1, ty0 = -1;
+    for (let y = 4; y < S.H - 4 && tx0 < 0; y++) for (let x = 4; x < S.W - 14; x++) {
+      let ok = true;
+      for (let k = -1; k <= 12 && ok; k++) for (let o = -2; o <= 2; o++) { const i = (y + o) * S.W + x + k; if (!TB.Path.passable(S, i, 'land') || S.height[i] !== S.height[y * S.W + x] || S.ramp[i]) { ok = false; break; } }
+      if (ok && !S.entities.some((e) => !e.dead && Math.hypot(e.x - (x + 6) * T, e.y - y * T) < 10 * T)) { tx0 = x; ty0 = y; }
+    }
+    out.push = { found: tx0 >= 0 };
+    if (tx0 >= 0) {
+      const cx = (tx0 + 6) * T + T / 2, cy = ty0 * T + T / 2;
+      const still = [TB.E.createUnit(S, 0, 'htank', cx, cy), TB.E.createUnit(S, 0, 'rifle', cx + 3 * T, cy)];
+      const mover = TB.E.createUnit(S, 0, 'htank', tx0 * T + T / 2, cy);
+      TB.E.orderMove(S, mover, (tx0 + 12) * T + T / 2, cy);
+      const p0 = still.map((s) => [s.x, s.y]);
+      for (let i = 0; i < 30 * 20 && mover.path; i++) TB.Game.step(S, TB.TICK);
+      out.push.moved = still.map((s, k) => Math.round(Math.hypot(s.x - p0[k][0], s.y - p0[k][1])));
+      out.push.arrived = Math.hypot(mover.x - ((tx0 + 12) * T + T / 2), mover.y - cy) < T * 1.5;
+      for (const s of still.concat(mover)) TB.E.kill(S, s, -1, null);
+    }
+  }
   // 8. jarlik va köprik: köprik orqali qisqa yöl; buzilsa aylanma yöl, ustidagi birlik qulaydi; Şar-muhandis tiklaydi
   {
     const W = S.W, brs = S.entities.filter((e) => e.kind === 'bridge' && !e.dead);
@@ -136,6 +157,7 @@ if (errs.length) fail(errs.join('\n'));
 if (r.ok < 100) fail("yöllar topilmadi");
 if (r.smoothPts * 3 > r.tilePath) fail("yöl tekislanmadi");
 if (!r.cliff.found || r.cliff.pathBad || r.cliff.crossed || !r.cliff.arrived || r.cliff.pathLen < 2 || r.cliff.placeMixed) fail('jarlik devori: ' + JSON.stringify(r.cliff));
+if (!r.push.found || !r.push.arrived || r.push.moved.some((m) => m > 8)) fail('itarish: ' + JSON.stringify(r.push));
 if (r.bridge.n < 2 || !r.bridge.chasm || !r.bridge.usesBridge || !r.bridge.victimDead || r.bridge.ruins !== 1 || !r.bridge.detourOk || !r.bridge.rebuilt || r.bridge.afterLen !== r.bridge.withLen) fail('köprik: ' + JSON.stringify(r.bridge));
 for (const m of r.relief) if (m.maxDiff > 1 || m.asym || !m.flatBase || !m.enemy || m.levels < 3) fail('relyef: ' + JSON.stringify(m));
 if (r.wellOnPath || r.walkedOnWell) fail('birlik qazuv minorasi ustidan yurdi');

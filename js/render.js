@@ -1310,7 +1310,9 @@ TB.R = (function () {
     const list = [];
     for (const e of S.entities) {
       if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
-      list.push({ d: e.kind === 'bridge' ? -1e9 : e.x + e.y, e });   // köprik doim birliklar ostida
+      // Chizish tartibi: bino — oldingi (ekranda eng pastki) burchagi bo'yicha, shunda qo'shni binolar
+      // va ularning yonidagi birliklar bir-birining ustiga chiqib qolmaydi; köprik doim birliklar ostida
+      list.push({ d: e.kind === 'bridge' ? -1e9 : e.t === 'b' ? (e.tx + e.w + e.ty + e.h) * T - T * 0.9 : e.x + e.y, e });
     }
     for (const t of trees) {
       if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;

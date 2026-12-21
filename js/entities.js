@@ -1372,9 +1372,29 @@ TB.E = (function () {
           const min = (ru + rv) * 0.8;
           if (d >= min) continue;
           if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
-          const push = (min - d) * 0.5;
+          const push = min - d;
           const nx = dx / d, ny = dy / d;
-          const um = u.path ? 0.3 : 1, vm = v.path ? 0.3 : 1;
+          // Kim chetga chiqadi: harakatdagi birlik turganni surib yubormaydi, o'zi aylanib o'tadi;
+          // kichik birlik (robot) katta texnikani itarmaydi. Ikkalasi ham turgan bo'lsa — sekin ajraladi.
+          const mu = !!u.path, mv = !!v.path;
+          // manzilga yetib qolgan (2 katak ichida) birlik o'z guruhdoshlari orasiga sekin kiradi
+          const near = (m) => { const g = m.path && m.path[m.path.length - 1]; return g && Math.hypot(g.x - m.x, g.y - m.y) < T * 2.5; };
+          if (mu !== mv && !(u.owner === v.owner && near(mu ? u : v))) {
+            // faqat harakatdagisi chetga suriladi va yon tomonga sirpanib aylanib o'tadi
+            const m = mu ? u : v, sgn = mu ? -1 : 1;
+            const px = nx * sgn, py = ny * sgn;               // turgan birlikdan harakatdagisiga
+            const wp = m.path[m.pi] || m.path[m.path.length - 1];
+            let hx = wp ? wp.x - m.x : 0, hy = wp ? wp.y - m.y : 0; const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
+            // yo'nalish to'siqqa qarab bo'lsa — o'ng tomonga burilib o'tadi
+            const head = -(px * hx + py * hy);
+            let sx = -hy, sy = hx; if (sx * px + sy * py < 0) { sx = -sx; sy = -sy; }
+            const slide = head > 0.3 ? push * 0.9 : 0;
+            tryShift(S, m, px * push + sx * slide, py * push + sy * slide);
+            continue;
+          }
+          // ikkalasi ham turgan yoki ikkalasi ham harakatda: kichigi kattasini kamroq suradi
+          const k = mu ? 0.5 : 0.25, sum = ru + rv;
+          const um = rv / sum * k * 2, vm = ru / sum * k * 2;
           tryShift(S, u, -nx * push * um, -ny * push * um);
           tryShift(S, v, nx * push * vm, ny * push * vm);
         }
