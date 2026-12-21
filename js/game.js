@@ -32,7 +32,7 @@ TB.Game = (function () {
     const m = TB.Map.generate(seed, size, shape, relief);
     return {
       seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
-      height: m.height, ramp: m.ramp, relief,
+      height: m.height, ramp: m.ramp, relief, bridgeSpots: m.bridges || [], brg: new Uint8Array(m.W * m.H), ruins: [],
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
       time: 0, players: [mkPlayer(0, difficulty, faction, colonies[0]), mkPlayer(1, difficulty, 1 - faction, colonies[1]), mkPlayer(2, difficulty, 2)],
@@ -61,6 +61,7 @@ TB.Game = (function () {
       });
     });
     placeHouses(S);
+    for (const br of S.bridgeSpots) TB.E.createBridge(S, br.tiles);
     return S;
   }
 
@@ -115,7 +116,7 @@ TB.Game = (function () {
     for (let i = 0; i < S.explored.length; i++) explored += S.explored[i] ? '1' : '0';
     return {
       v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
-      ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId,
+      ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId, ruins: S.ruins || [],
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
     };
@@ -151,6 +152,7 @@ TB.Game = (function () {
       S.entities.push(e); S.byId.set(e.id, e);
       if (e.t === 'b') TB.E.markBld(S, e, e.id);
     }
+    S.ruins = Array.isArray(d.ruins) ? d.ruins : [];
     return S;
   }
 
@@ -269,6 +271,7 @@ TB.Game = (function () {
     if (S.repT <= 0) { S.repT = 1; fieldRepair(S); }
     TB.E.updateProjectiles(S, dt);
     TB.E.updateStrikes(S, dt);
+    if (S.ruins && S.ruins.length) TB.E.updateRuins(S, dt);
     // Yonayotgan binolardan tutun
     for (const e of S.entities) {
       if (e.dead || e.t !== 'b') continue;

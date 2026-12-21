@@ -172,12 +172,90 @@ TB.Map = (function () {
       if (!a && !b2 && round > 0) break;
     }
     if (relief) limitSlopes(W, H, height); // oxirgi kafolat: qo'shni farq hech qachon 1 dan oshmaydi
+    const bridges = relief ? carveRavines(R, W, H, terrain, height, ramp, ore, road, starts, allWells) : [];
     const T = TB.TILE;
     // Ekrandagi o'ynaladigan to'rtburchak (Iso.toScreen koordinatalarida)
     const box = rect ? { x0: -a * T, x1: a * T, y0: ((W - a) * T) / 2, y1: ((W + a) * T) / 2 }
       : { x0: -H * T, x1: W * T, y0: 0, y1: ((W + H) * T) / 2 };
 
-    return { W, H, terrain, ore, height, ramp, wells: allWells.filter((w) => terrain[w] !== TB.T.EDGE), starts, shape, rect: box };
+    return { W, H, terrain, ore, height, ramp, bridges, wells: allWells.filter((w) => terrain[w] !== TB.T.EDGE), starts, shape, rect: box };
+  }
+
+  // ---- Jarliklar: tor (1–2 katak), uzun yoriqlar; har birida bitta ko'prik, atrofidan doim aylanma yo'l bor ----
+  function reachCount(W, H, terrain, height, ramp, from) {
+    const N = W * H, seen = new Uint8Array(N), q = [from]; seen[from] = 1; let n = 1;
+    while (q.length) {
+      const i = q.pop(), x = i % W;
+      for (const j of [x + 1 < W ? i + 1 : -1, x > 0 ? i - 1 : -1, i + W < N ? i + W : -1, i - W]) {
+        if (j < 0 || seen[j] || !TB.PASSABLE[terrain[j]] || !stepOk(height, ramp, i, j)) continue;
+        seen[j] = 1; n++; q.push(j);
+      }
+    }
+    return { n, seen };
+  }
+  function carveRavines(R, W, H, terrain, height, ramp, ore, road, starts, wells) {
+    const N = W * H, CH = TB.T.CHASM, bridges = [];
+    const wellSet = new Set(wells);
+    const s0 = starts[0].y * W + starts[0].x, s1 = starts[1].y * W + starts[1].x;
+    const want = W >= 64 ? 2 : 1;
+    for (let attempt = 0; attempt < 40 && bridges.length < want * 2; attempt++) {
+      // boshlanish: ikkala bazadan uzoqda
+      const x0 = 6 + Math.floor(R() * (W - 12)), y0 = 6 + Math.floor(R() * (H - 12));
+      if (starts.some((s) => Math.hypot(s.x - x0, s.y - y0) < 17)) continue;
+      const len = 9 + Math.floor(R() * 7), wide = R() < 0.5;
+      let ang = R() * Math.PI * 2, fx = x0, fy = y0;
+      const tiles = [];
+      const ok = (x, y) => {
+        if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false;
+        const i = y * W + x, m = N - 1 - i;
+        if (starts.some((s) => Math.hypot(s.x - x, s.y - y) < 14)) return false;
+        // boshqa jarlikka yaqin emas (ikki yoriq qo'shilib ketmasin)
+        for (let oy = -5; oy <= 5; oy++) for (let ox = -5; ox <= 5; ox++) {
+          const xx = x + ox, yy = y + oy;
+          if (xx >= 0 && yy >= 0 && xx < W && yy < H && terrain[yy * W + xx] === CH) return false;
+        }
+        for (const k of [i, m]) if (!(terrain[k] === 0 || terrain[k] === 1 || terrain[k] === 4) || ramp[k] || wellSet.has(k) || ore[k] > 0) return false;
+        // atrofida qiyalik bo'lmasin (qiyalik yo'li jarlikka tiralmasin)
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + dy) * W + x + dx; if (ramp[j] || ramp[N - 1 - j]) return false; }
+        return true;
+      };
+      for (let s = 0; s < len; s++) {
+        const x = Math.round(fx), y = Math.round(fy);
+        if (!ok(x, y)) break;
+        tiles.push(y * W + x);
+        if (wide) { const ox = Math.round(-Math.sin(ang)), oy = Math.round(Math.cos(ang)); if (ok(x + ox, y + oy)) tiles.push((y + oy) * W + x + ox); }
+        ang += (R() - 0.5) * 0.7; fx += Math.cos(ang); fy += Math.sin(ang);
+      }
+      if (tiles.length < 8) continue;
+      const before = reachCount(W, H, terrain, height, ramp, s0).n;
+      const saved = tiles.map((i) => [terrain[i], terrain[N - 1 - i]]);
+      for (const i of tiles) { terrain[i] = CH; terrain[N - 1 - i] = CH; }
+      const after = reachCount(W, H, terrain, height, ramp, s0);
+      // ko'priksiz ham dushman bazasiga yetiladi va xaritaning boshqa qismi uzilib qolmaydi
+      if (!after.seen[s1] || after.n < before - tiles.length * 2 - 6) {
+        tiles.forEach((i, k) => { terrain[i] = saved[k][0]; terrain[N - 1 - i] = saved[k][1]; });
+        continue;
+      }
+      // ko'prik: to'g'ri chiziq bo'ylab bir xil darajadagi ikki qirg'oq orasida (yo'l yaqinida afzal)
+      let best = null, bestS = -1e9;
+      const mid = tiles[tiles.length >> 1];
+      for (const i of tiles) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        let a = i - dy * W - dx;
+        if (terrain[a] === CH) continue;
+        const span = [];
+        let j = i;
+        while (terrain[j] === CH && span.length < 3) { span.push(j); j += dy * W + dx; }
+        const b = j;
+        if (terrain[b] === CH || !TB.PASSABLE[terrain[a]] || !TB.PASSABLE[terrain[b]] || height[a] !== height[b] || ramp[a] || ramp[b]) continue;
+        const sc = (road[a] || road[b] ? 20 : 0) - Math.hypot((i % W) - (mid % W), ((i / W) | 0) - ((mid / W) | 0));
+        if (sc > bestS) { bestS = sc; best = { tiles: span, dx, dy, h: height[a] }; }
+      }
+      if (!best) { tiles.forEach((i, k) => { terrain[i] = saved[k][0]; terrain[N - 1 - i] = saved[k][1]; }); continue; }
+      for (const i of tiles) { ore[i] = 0; ore[N - 1 - i] = 0; }
+      for (const i of best.tiles) { height[i] = best.h; height[N - 1 - i] = best.h; }
+      bridges.push({ tiles: best.tiles.slice() }, { tiles: best.tiles.map((i) => N - 1 - i).reverse() });
+    }
+    return bridges;
   }
 
   // Qo'shni kataklar farqi 1 dan oshmasin: baland tomon pasaytiriladi (yagona natijaga yaqinlashadi)

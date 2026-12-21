@@ -20,6 +20,13 @@ TB.E = (function () {
   E.tileOf = (u) => [Math.floor(u.x / T), Math.floor(u.y / T)];
 
   function markBld(S, b, val) {
+    // köprik: katakni band qilmaydi, aksincha jarlik ustidan ötishni ochadi
+    if (b.kind === 'bridge') {
+      if (!b.tiles || !S.brg) return;
+      for (const t of b.tiles) S.brg[t] = val ? 1 : 0;
+      S.bldVer = (S.bldVer || 0) + 1;
+      return;
+    }
     for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) S.bld[y * S.W + x] = val;
     S.bldVer = (S.bldVer || 0) + 1; // yo'l topish hududlari qayta hisoblansin
   }
@@ -54,6 +61,34 @@ TB.E = (function () {
     S.entities.push(b); S.byId.set(b.id, b);
     markBld(S, b, b.id);
     return b;
+  };
+
+  // Köprik: jarlik kataklari (tögri chiziq) ustida neytral bino
+  E.createBridge = function (S, tiles) {
+    const xs = tiles.map((t) => t % S.W), ys = tiles.map((t) => (t / S.W) | 0);
+    const tx = Math.min(...xs), ty = Math.min(...ys);
+    const b = E.createBuilding(S, 2, 'bridge', tx, ty, true);
+    b.w = Math.max(...xs) - tx + 1; b.h = Math.max(...ys) - ty + 1;
+    b.x = (tx + b.w / 2) * T; b.y = (ty + b.h / 2) * T;
+    b.tiles = tiles.slice(); b.seen = false;
+    markBld(S, b, b.id);
+    return b;
+  };
+  // Buzilgan köprik: yonida 20 soniya turgan Şar-muhandis uni tiklaydi
+  E.updateRuins = function (S, dt) {
+    for (const r of S.ruins) {
+      const cx = r.x, cy = r.y;
+      const eng = S.entities.find((u) => !u.dead && u.t === 'u' && TB.UNITS[u.kind].engineer && (u.owner === 0 || u.owner === 1) && Math.hypot(u.x - cx, u.y - cy) < T * (1.6 + r.tiles.length * 0.5));
+      if (!eng) { r.rep = 0; continue; }
+      r.rep = (r.rep || 0) + dt; r.by = eng.owner;
+      if (r.rep >= 20) {
+        r.done = true;
+        const b = E.createBridge(S, r.tiles); b.seen = true;
+        if (eng.owner === 0) S.events.push({ type: 'ready', text: 'Köprik tiklandi' });
+        TB.Audio.play('place', cx, cy);
+      }
+    }
+    S.ruins = S.ruins.filter((r) => !r.done);
   };
 
   E.createUnit = function (S, owner, kind, x, y) {
@@ -488,6 +523,17 @@ TB.E = (function () {
     const victim = S.players[e.owner];
     if (e.t === 'b') {
       markBld(S, e, 0);
+      if (e.kind === 'bridge') {
+        // ustidagi yerdagi birliklar jarlikka qulaydi
+        const set = new Set(e.tiles);
+        for (const u of S.entities) {
+          if (u.dead || u.t !== 'u' || E.isAir(u) || TB.UNITS[u.kind].naval) continue;
+          if (set.has(Math.floor(u.y / T) * S.W + Math.floor(u.x / T))) E.kill(S, u, killerOwner, src);
+        }
+        S.ruins = S.ruins || [];
+        S.ruins.push({ tiles: e.tiles.slice(), x: e.x, y: e.y, rep: 0 });
+        if (e.seen) S.events.push({ type: 'alert', x: e.x, y: e.y, text: 'Köprik buzildi!' });
+      }
       if (e.garrison && e.garrison.length) E.evacuate(S, e);
       victim.stats.buildingsLost++;
       if (killerOwner >= 0 && killerOwner !== e.owner) S.players[killerOwner].stats.buildingsDestroyed++;
@@ -1326,9 +1372,29 @@ TB.E = (function () {
           const min = (ru + rv) * 0.8;
           if (d >= min) continue;
           if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
-          const push = (min - d) * 0.5;
+          const push = min - d;
           const nx = dx / d, ny = dy / d;
-          const um = u.path ? 0.3 : 1, vm = v.path ? 0.3 : 1;
+          // Kim chetga chiqadi: harakatdagi birlik turganni surib yubormaydi, o'zi aylanib o'tadi;
+          // kichik birlik (robot) katta texnikani itarmaydi. Ikkalasi ham turgan bo'lsa — sekin ajraladi.
+          const mu = !!u.path, mv = !!v.path;
+          // manzilga yetib qolgan (2 katak ichida) birlik o'z guruhdoshlari orasiga sekin kiradi
+          const near = (m) => { const g = m.path && m.path[m.path.length - 1]; return g && Math.hypot(g.x - m.x, g.y - m.y) < T * 2.5; };
+          if (mu !== mv && !(u.owner === v.owner && near(mu ? u : v))) {
+            // faqat harakatdagisi chetga suriladi va yon tomonga sirpanib aylanib o'tadi
+            const m = mu ? u : v, sgn = mu ? -1 : 1;
+            const px = nx * sgn, py = ny * sgn;               // turgan birlikdan harakatdagisiga
+            const wp = m.path[m.pi] || m.path[m.path.length - 1];
+            let hx = wp ? wp.x - m.x : 0, hy = wp ? wp.y - m.y : 0; const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
+            // yo'nalish to'siqqa qarab bo'lsa — o'ng tomonga burilib o'tadi
+            const head = -(px * hx + py * hy);
+            let sx = -hy, sy = hx; if (sx * px + sy * py < 0) { sx = -sx; sy = -sy; }
+            const slide = head > 0.3 ? push * 0.9 : 0;
+            tryShift(S, m, px * push + sx * slide, py * push + sy * slide);
+            continue;
+          }
+          // ikkalasi ham turgan yoki ikkalasi ham harakatda: kichigi kattasini kamroq suradi
+          const k = mu ? 0.5 : 0.25, sum = ru + rv;
+          const um = rv / sum * k * 2, vm = ru / sum * k * 2;
           tryShift(S, u, -nx * push * um, -ny * push * um);
           tryShift(S, v, nx * push * vm, ny * push * vm);
         }

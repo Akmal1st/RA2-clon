@@ -182,18 +182,18 @@ TB.VXB = (function () {
       windowsY(m, -18, 18, 22, 5, 8, 6);
       for (const [x, y] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) m.box(x - 3, x + 3, y - 3, y + 3, 12, 15, M.steel);
       // to'rt oyoqli panjarali minora: tepaga torayadi, har 5 voksel ko'ndalang bog'lovchi
-      m.fill(-14, 14, -14, 14, 12, 50, M.steel, (x, y, z) => {
+      m.fill(-14, 14, -14, 14, 12, 42, M.steel, (x, y, z) => {
         const r = 12 - (z - 12) * 0.2, ax = Math.abs(x), ay = Math.abs(y);
         if (ax > r + 1 || ay > r + 1) return false;
         const edgeX = Math.abs(ax - r) < 1.3, edgeY = Math.abs(ay - r) < 1.3;
         return (edgeX && edgeY) || ((edgeX || edgeY) && (Math.floor(z) % 5 === 0 || Math.abs(Math.max(ax, ay) - r) < 1.3 && Math.abs((ax + ay) - (z % 10) * 2.4) < 1.4));
       });
-      m.box(-6, 6, -6, 6, 48, 52, M.dark);
-      m.box(-7, 7, -7, 7, 50, 51, M.team);
-      for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) m.box(x - 1, x + 1, y - 1, y + 1, 52, 54, light(on, M.lightR));
+      m.box(-6, 6, -6, 6, 40, 44, M.dark);
+      m.box(-7, 7, -7, 7, 42, 43, M.team);
+      for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) m.box(x - 1, x + 1, y - 1, y + 1, 44, 46, light(on, M.lightR));
       m.box(-18, -14, 14, 18, 12, 22, M.steel); m.box(-17, -15, 15, 17, 22, 24, light(!on, M.lightB));
       emblem(m, 10, 0, 12, 5);
-      return { body: m, h: 58, part: { kind: 'bigdish', pivot: [0, 0, 54] } };
+      return { body: m, h: 50, part: { kind: 'bigdish', pivot: [0, 0, 46] } };
     },
     bigdish(a) {
       const m = VX.model(40, 40, 22);
@@ -212,49 +212,36 @@ TB.VXB = (function () {
     },
     // Ruda qazib chiqaruvchi mexanizm (oltin chiqish joyi): beton maydoncha, panjarali burg'ulash minorasi,
     // yuqori-past yuruvchi burg'u, dvigatel, va oltin bo'laklarini chetga chiqaradigan konveyer. a — animatsiya fazasi.
+    // Qazuv inshooti: ixcham uch oyoqli burg'u (bir katak, past — binolar va tanklardan baland emas)
     minerig(a) {
-      const m = VX.model(34, 34, 40);
+      const m = VX.model(26, 26, 22);
       const ph = Math.sin(a), on = Math.cos(a) > 0;
-      m.box(-13, 13, -13, 13, 0, 2, M.concrete);
-      m.paint(-13, 13, -13, 13, 1, 2, M.lightY, (x, y) => (Math.abs(x) > 11.5 || Math.abs(y) > 11.5) && Math.floor((x + y + 40) / 2) % 2 === 0);
-      m.paint(-13, 13, -13, 13, 1, 2, M.dark, (x, y) => (Math.abs(x) > 11.5 || Math.abs(y) > 11.5) && Math.floor((x + y + 40) / 2) % 2 === 1);
-      // quduq og'zi: po'lat halqa, ichida oltin yaltiraydi
-      m.fill(-5, 5, -5, 5, 2, 4, M.steel, (x, y) => { const r = Math.hypot(x, y); return r <= 5 && r >= 3.4; });
-      m.fill(-3.4, 3.4, -3.4, 3.4, 1.4, 2.2, M.gold, (x, y) => Math.hypot(x, y) < 3.4);
-      // to'rt oyoqli panjarali minora
-      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        m.rod(sx * 9, sy * 9, 2, sx * 2, sy * 2, 30, 0.6, M.steel);
-        m.box(sx * 9 - 1.5, sx * 9 + 1.5, sy * 9 - 1.5, sy * 9 + 1.5, 2, 3, M.dark);
+      m.box(-9, 9, -9, 9, 0, 1.5, M.concrete);
+      m.paint(-9, 9, -9, 9, 0.8, 1.5, M.lightY, (x, y) => (Math.abs(x) > 7.8 || Math.abs(y) > 7.8) && Math.floor((x + y + 40) / 2) % 2 === 0);
+      m.paint(-9, 9, -9, 9, 0.8, 1.5, M.dark, (x, y) => (Math.abs(x) > 7.8 || Math.abs(y) > 7.8) && Math.floor((x + y + 40) / 2) % 2 === 1);
+      // quduq og'zi: po'lat halqa, ichida ruda
+      m.fill(-3.5, 3.5, -3.5, 3.5, 1.5, 3, M.steel, (x, y) => { const r = Math.hypot(x, y); return r <= 3.5 && r >= 2.2; });
+      m.fill(-2.2, 2.2, -2.2, 2.2, 1, 1.8, M.ore, (x, y) => Math.hypot(x, y) < 2.2);
+      // uch oyoqli minora va halqalar
+      const L = [[6, 5], [-6, 5], [0, -7]];
+      for (const [sx, sy] of L) m.rod(sx, sy, 1.5, sx * 0.15, sy * 0.15, 17, 0.5, M.steel);
+      for (const z of [7, 12]) {
+        const r = 1 - (z - 1.5) / 18;
+        for (let i = 0; i < 3; i++) m.rod(L[i][0] * r, L[i][1] * r, z, L[(i + 1) % 3][0] * r, L[(i + 1) % 3][1] * r, z, 0.3, M.steel);
       }
-      for (const z of [10, 18, 25]) {
-        const r = 9 - (z - 2) * 0.25;
-        for (const [ax, ay, bx, by] of [[r, r, r, -r], [r, -r, -r, -r], [-r, -r, -r, r], [-r, r, r, r]]) m.rod(ax, ay, z, bx, by, z, 0.35, M.steel);
-      }
-      m.rod(9, 9, 2, -7, 7, 10, 0.3, M.steel); m.rod(-9, -9, 2, 7, -7, 10, 0.3, M.steel);
-      // tepa blok, signal chirog'i
-      m.box(-3, 3, -3, 3, 29, 33, M.lightY);
-      m.box(-1, 1, -1, 1, 33, 35, on ? M.lightR : M.dark);
-      // burg'u: tepadan quduqqa tushadigan quvur va yuqori-past yuruvchi kallak
-      const hz = 9 + ph * 3;
-      m.rod(0, 0, 29, 0, 0, hz, 0.7, M.steel);
-      m.box(-2.4, 2.4, -2.4, 2.4, hz - 2, hz + 1, M.dark);
-      m.box(-2.6, 2.6, -2.6, 2.6, hz - 0.5, hz, M.lightY);
-      m.rod(0, 0, hz - 2, 0, 0, 2, 0.6, M.steel);
-      // dvigatel bloki va mo'risi
-      m.box(-12, -5, 5, 12, 2, 8, M.olive);
-      m.paint(-12.1, -4.9, 4.9, 12.1, 2, 8, M.dark, (x, y, z) => z > 4 && z < 6.5 && Math.floor(y) % 2 === 0 && x < -11);
-      m.box(-11, -9, 7, 9, 8, 13, M.dark);
-      if (on) m.box(-11, -9, 7, 9, 13, 14, M.rock);
-      m.rod(-5, 8, 6, -2, 2, 12, 0.4, M.dark);
-      // konveyer: quduqdan o'ngga, oltin bo'laklari harakatlanadi
-      m.slope(4, 15, -4, -1, 4, 4, 9, M.tread);
-      m.box(14, 16, -4.5, -0.5, 2, 9, M.steel);
-      for (let k = 0; k < 3; k++) {
-        const t = ((a / (Math.PI * 2)) + k / 3) % 1, x = 5 + t * 9, z = 4.6 + t * 4.6;
-        m.box(x - 0.8, x + 0.8, -3.2, -1.8, z, z + 1.4, M.ore);
-      }
-      // to'kilgan ruda uyumi
-      m.fill(10, 16, -12, -4, 2, 6, M.ore, (x, y, z) => ((x - 13) / 3) ** 2 + ((y + 8) / 4) ** 2 + ((z - 2) / 4) ** 2 <= 1);
+      // tepa blok va signal chirog'i
+      m.box(-2, 2, -2, 2, 16, 19, M.lightY);
+      m.box(-0.8, 0.8, -0.8, 0.8, 19, 20.5, on ? M.lightR : M.dark);
+      // burg'u: yuqori-past yuruvchi kallak
+      const hz = 6 + ph * 2;
+      m.rod(0, 0, 16, 0, 0, hz, 0.5, M.steel);
+      m.box(-1.6, 1.6, -1.6, 1.6, hz - 1.5, hz + 0.5, M.dark);
+      // kichik dvigatel bloki va mo'ri
+      m.box(4, 8.5, -8.5, -4, 1.5, 5, M.olive);
+      m.box(5, 6.5, -7.5, -6, 5, 8, M.dark);
+      if (on) m.box(5, 6.5, -7.5, -6, 8, 8.8, M.rock);
+      // qazib chiqarilgan ruda uyumi
+      m.fill(-8.5, -3, -8.5, -3, 1.5, 4, M.ore, (x, y, z) => ((x + 6) / 2.6) ** 2 + ((y + 6) / 2.6) ** 2 + ((z - 1.5) / 2.5) ** 2 <= 1);
       return m;
     },
     dish(a) {
@@ -273,10 +260,10 @@ TB.VXB = (function () {
     },
     // Pulemyot minorasi: beton dot (minora alohida)
     turret() {
-      const m = VX.model(32, 32, 12);
-      m.fill(-14, 14, -14, 14, 0, 9, M.concrete, (x, y, z) => Math.hypot(x, y) <= 13 - z * 0.35);
+      const m = VX.model(32, 32, 15);
+      m.fill(-14, 14, -14, 14, 0, 13, M.concrete, (x, y, z) => Math.hypot(x, y) <= 13 - z * 0.33);
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; m.sphere(Math.cos(a) * 12.5, Math.sin(a) * 12.5, 2, 2.5, M.khaki, 0); }
-      return { body: m, h: 14, turret: 'turretT', pivot: [0, 0, 9] };
+      return { body: m, h: 18, turret: 'turretT', pivot: [0, 0, 13] };
     },
     turretT() {
       const m = VX.model(24, 12, 6);
@@ -403,12 +390,12 @@ TB.VXB = (function () {
       base(m, 32, 32);
       m.box(-26, 26, -26, 26, 2, 12, M.white);
       m.box(-26, 26, -26, 26, 10, 12, M.team);
-      m.fill(-14, 14, -14, 14, 12, 44, M.steel, (x, y, z) => Math.hypot(x, y) <= 10 - (z - 12) * 0.22);
-      m.fill(-16, 16, -16, 16, 40, 50, M.white, (x, y, z) => { const r = Math.hypot(x, y); return r < 16 && Math.abs(z - (40 + r * r / 40)) < 1.2; });
-      m.cylZ(0, 0, 2, 44, 58, M.dark);
-      m.sphere(0, 0, 58, 2.6, charge > 0.99 ? M.lightB : charge > 0.5 ? M.violet : M.glass);
+      m.fill(-14, 14, -14, 14, 12, 37, M.steel, (x, y, z) => Math.hypot(x, y) <= 10 - (z - 12) * 0.26);
+      m.fill(-16, 16, -16, 16, 33, 43, M.white, (x, y, z) => { const r = Math.hypot(x, y); return r < 16 && Math.abs(z - (33 + r * r / 40)) < 1.2; });
+      m.cylZ(0, 0, 2, 37, 50, M.dark);
+      m.sphere(0, 0, 50, 2.6, charge > 0.99 ? M.lightB : charge > 0.5 ? M.violet : M.glass);
       for (const [x, y] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) { m.cylZ(x, y, 2, 12, 28, M.steel); m.box(x - 1, x + 1, y - 1, y + 1, 28, 30, light(on, M.lightB)); }
-      return { body: m, h: 60 };
+      return { body: m, h: 52 };
     },
     // Raketa shaxtasi: yerdagi qopqoqli shaxta, raketa tayyor bo'lganda qopqoq ochiladi
     missile(on, charge) {
