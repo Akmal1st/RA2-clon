@@ -182,18 +182,18 @@ TB.VXB = (function () {
       windowsY(m, -18, 18, 22, 5, 8, 6);
       for (const [x, y] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) m.box(x - 3, x + 3, y - 3, y + 3, 12, 15, M.steel);
       // to'rt oyoqli panjarali minora: tepaga torayadi, har 5 voksel ko'ndalang bog'lovchi
-      m.fill(-14, 14, -14, 14, 12, 50, M.steel, (x, y, z) => {
+      m.fill(-14, 14, -14, 14, 12, 42, M.steel, (x, y, z) => {
         const r = 12 - (z - 12) * 0.2, ax = Math.abs(x), ay = Math.abs(y);
         if (ax > r + 1 || ay > r + 1) return false;
         const edgeX = Math.abs(ax - r) < 1.3, edgeY = Math.abs(ay - r) < 1.3;
         return (edgeX && edgeY) || ((edgeX || edgeY) && (Math.floor(z) % 5 === 0 || Math.abs(Math.max(ax, ay) - r) < 1.3 && Math.abs((ax + ay) - (z % 10) * 2.4) < 1.4));
       });
-      m.box(-6, 6, -6, 6, 48, 52, M.dark);
-      m.box(-7, 7, -7, 7, 50, 51, M.team);
-      for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) m.box(x - 1, x + 1, y - 1, y + 1, 52, 54, light(on, M.lightR));
+      m.box(-6, 6, -6, 6, 40, 44, M.dark);
+      m.box(-7, 7, -7, 7, 42, 43, M.team);
+      for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) m.box(x - 1, x + 1, y - 1, y + 1, 44, 46, light(on, M.lightR));
       m.box(-18, -14, 14, 18, 12, 22, M.steel); m.box(-17, -15, 15, 17, 22, 24, light(!on, M.lightB));
       emblem(m, 10, 0, 12, 5);
-      return { body: m, h: 58, part: { kind: 'bigdish', pivot: [0, 0, 54] } };
+      return { body: m, h: 50, part: { kind: 'bigdish', pivot: [0, 0, 46] } };
     },
     bigdish(a) {
       const m = VX.model(40, 40, 22);
@@ -260,10 +260,10 @@ TB.VXB = (function () {
     },
     // Pulemyot minorasi: beton dot (minora alohida)
     turret() {
-      const m = VX.model(32, 32, 12);
-      m.fill(-14, 14, -14, 14, 0, 9, M.concrete, (x, y, z) => Math.hypot(x, y) <= 13 - z * 0.35);
+      const m = VX.model(32, 32, 15);
+      m.fill(-14, 14, -14, 14, 0, 13, M.concrete, (x, y, z) => Math.hypot(x, y) <= 13 - z * 0.33);
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; m.sphere(Math.cos(a) * 12.5, Math.sin(a) * 12.5, 2, 2.5, M.khaki, 0); }
-      return { body: m, h: 14, turret: 'turretT', pivot: [0, 0, 9] };
+      return { body: m, h: 18, turret: 'turretT', pivot: [0, 0, 13] };
     },
     turretT() {
       const m = VX.model(24, 12, 6);
@@ -390,12 +390,12 @@ TB.VXB = (function () {
       base(m, 32, 32);
       m.box(-26, 26, -26, 26, 2, 12, M.white);
       m.box(-26, 26, -26, 26, 10, 12, M.team);
-      m.fill(-14, 14, -14, 14, 12, 44, M.steel, (x, y, z) => Math.hypot(x, y) <= 10 - (z - 12) * 0.22);
-      m.fill(-16, 16, -16, 16, 40, 50, M.white, (x, y, z) => { const r = Math.hypot(x, y); return r < 16 && Math.abs(z - (40 + r * r / 40)) < 1.2; });
-      m.cylZ(0, 0, 2, 44, 58, M.dark);
-      m.sphere(0, 0, 58, 2.6, charge > 0.99 ? M.lightB : charge > 0.5 ? M.violet : M.glass);
+      m.fill(-14, 14, -14, 14, 12, 37, M.steel, (x, y, z) => Math.hypot(x, y) <= 10 - (z - 12) * 0.26);
+      m.fill(-16, 16, -16, 16, 33, 43, M.white, (x, y, z) => { const r = Math.hypot(x, y); return r < 16 && Math.abs(z - (33 + r * r / 40)) < 1.2; });
+      m.cylZ(0, 0, 2, 37, 50, M.dark);
+      m.sphere(0, 0, 50, 2.6, charge > 0.99 ? M.lightB : charge > 0.5 ? M.violet : M.glass);
       for (const [x, y] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) { m.cylZ(x, y, 2, 12, 28, M.steel); m.box(x - 1, x + 1, y - 1, y + 1, 28, 30, light(on, M.lightB)); }
-      return { body: m, h: 60 };
+      return { body: m, h: 52 };
     },
     // Raketa shaxtasi: yerdagi qopqoqli shaxta, raketa tayyor bo'lganda qopqoq ochiladi
     missile(on, charge) {
