@@ -247,7 +247,7 @@ TB.VXM = (function () {
       m.paint(7, 13, -8.1, 8.1, 9, 11.5, M.glass);
       m.box(-14, 5, -8.5, 8.5, 7, 11, M.khaki);           // bunker devori
       m.box(-13, 4, -7.5, 7.5, 7, 11, 0);                 // bunker ichi
-      if (cargo > 0) m.fill(-13, 4, -7.5, 7.5, 7, 7.2 + cargo * 0.9, M.gold, (x, y, z) => z < 7.2 + cargo * 0.9 - Math.abs(y) * 0.12);
+      if (cargo > 0) m.fill(-13, 4, -7.5, 7.5, 7, 7.2 + cargo * 0.9, M.ore, (x, y, z) => z < 7.2 + cargo * 0.9 - Math.abs(y) * 0.12);
       m.box(15, 17, -7, 7, 1, 4, M.steel);                // old kurak
       m.paint(15, 17, -7, 7, 1, 4, M.dark, (x, y) => Math.floor(y) % 2 === 0);
       m.sbox(-14, 14, 8.5, 9, 5, 6, M.team);              // jamoa chizig'i
@@ -648,12 +648,12 @@ TB.VXM = (function () {
     }
     return m;
   }
-  // Ruda: n ta oltin kristall (yer ustida turtib chiqqan prizmalar)
+  // Ruda: n ta temir ruda kristali (yer ustida turtib chiqqan prizmalar)
   function ore(n, v) {
     const m = VX.model(30, 30, 10);
     for (let k = 0; k < n; k++) {
       const cx = (R(v, k, 5) - 0.5) * 20, cy = (R(v, k, 6) - 0.5) * 20, r = 1.6 + R(v, k, 7) * 1.6, h = 3 + R(v, k, 8) * 5;
-      m.fill(cx - r, cx + r, cy - r, cy + r, 0, h, M.gold, (x, y, z) => Math.abs(x - cx) + Math.abs(y - cy) <= r * (1 - z / (h + 0.5)) + 0.4);
+      m.fill(cx - r, cx + r, cy - r, cy + r, 0, h, M.ore, (x, y, z) => Math.abs(x - cx) + Math.abs(y - cy) <= r * (1 - z / (h + 0.5)) + 0.4);
     }
     return m;
   }

@@ -1144,9 +1144,9 @@ TB.R = (function () {
         if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue;
         const s = 2.5 + H(x, y, k + 99) * 2.5;
         g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(px + 2, py + 1, s * 1.2, s * 0.5, 0, 0, 7); g.fill();
-        g.fillStyle = '#8a6a12';
+        g.fillStyle = '#4c5560';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s, py); g.lineTo(px, py + s * 0.5); g.fill();
-        g.fillStyle = '#f2d24c';
+        g.fillStyle = '#a4afbb';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s * 0.1, py + s * 0.4); g.fill();
         g.fillStyle = 'rgba(255,255,220,0.8)'; g.fillRect(px - s * 0.4, py - s * 1.8, 1, s);
       }
@@ -1704,7 +1704,7 @@ TB.R = (function () {
     g.setTransform(kx * T, ky * T / 2, -kx * T, ky * T / 2, -R.x0 * kx, -R.y0 * ky);
     g.imageSmoothingEnabled = false;
     g.drawImage(miniBase, 0, 0);
-    g.fillStyle = '#d4b030';
+    g.fillStyle = '#9aa6b2';
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
       if (S.ore[i] > 0 && S.explored[i]) g.fillRect(x, y, 1, 1);

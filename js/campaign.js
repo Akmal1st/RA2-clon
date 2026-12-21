@@ -27,7 +27,7 @@ TB.Campaign = (function () {
       objectives: [
         { type: 'build', kind: 'hq', text: "Ştabni joylaştiring", hint: "Köçma ştabni bosib tanlang, keyin D tugmasini yoki pastdagi «Joylaştiriş» tugmasini bosing." },
         { type: 'build', kind: 'power', text: "Elektr stansiyasini quring", hint: "«Binolar» bölimidan Elektr stansiyasini bosing. Tayyor bölgaç, ştab yonidagi böş joyga qöying." },
-        { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yiğuvçi maşina keladi. U oltin rangli rudani yiğib pulga aylantiradi." },
+        { type: 'build', kind: 'refinery', text: "Ruda zavodini quring", hint: "Ruda zavodi bilan birga yiğuvçi maşina keladi. U temir rangli rudani yiğib pulga aylantiradi." },
         { type: 'build', kind: 'barracks', text: "Robot zavodi quring", hint: "Robot zavodi piyoda robotlarni yiğadi. Energiya yetmasa, quriliş sekinlaşadi: paneldagi energiya körsatkiçiga qarang." },
         { type: 'train', kind: 'rifle', n: 4, text: "4 ta android tayyorlang", hint: "«Piyoda» bölimida Androidni 4 marta bosing. Robotlar zavoddan çiqib keladi." },
         { type: 'destroyAll', text: "Duşman postini yöq qiling", hint: "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), söng duşman binosini öng tugma bilan bosing (telefonda şunçaki bosing)." },
