@@ -187,7 +187,11 @@ TB.AI = (function () {
       if (counts.tech && E().available(S, 1, 'medic').ok && S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'medic').length < 2) inf.push('medic');
       // Vaqti-vaqti bilan muhandis
       const engs = S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === 'engineer').length;
-      if (S.time > 200 && engs < 1 && p.credits > 1200 && Math.random() < 0.25) E().enqueue(S, 1, 'engineer');
+      // Tadqiqot markazidan keyin fraksiya robotini kamida bir marta albatta tayyorlaydi
+      const sigInf = p.faction === 0 ? 'shadow' : 'guard';
+      ai.made = ai.made || {};
+      if (counts.tech && !ai.made[sigInf] && E().available(S, 1, sigInf).ok) { E().enqueue(S, 1, sigInf); ai.made[sigInf] = 1; }
+      else if (S.time > 200 && engs < 1 && p.credits > 1200 && Math.random() < 0.25) E().enqueue(S, 1, 'engineer');
       else E().enqueue(S, 1, pick(inf));
     }
     if (counts.factory && vq.list.length < 2 && p.credits > 800 + reserve) {
@@ -195,7 +199,11 @@ TB.AI = (function () {
       if (counts.tech) opts.push('htank', 'htank', p.faction === 0 ? 'laser' : 'flame', p.faction === 0 ? 'laser' : 'flame');
       if (counts.radar) opts.push('arty');
       for (const k of ['cryo', 'rtruck']) if (counts.tech && E().available(S, 1, k).ok) opts.push(k, k);
-      E().enqueue(S, 1, pick(opts));
+      // fraksiya tanki ham kamida bir marta
+      const sigVeh = p.faction === 0 ? 'laser' : 'flame';
+      ai.made = ai.made || {};
+      if (counts.tech && !ai.made[sigVeh] && E().available(S, 1, sigVeh).ok) { E().enqueue(S, 1, sigVeh); ai.made[sigVeh] = 1; }
+      else E().enqueue(S, 1, pick(opts));
     }
     if (counts.airfield && !p.queues.air.list.length && p.credits > 1500 && Math.random() < 0.5) {
       const plane = p.faction === 0 ? 'jet' : 'bomber';
