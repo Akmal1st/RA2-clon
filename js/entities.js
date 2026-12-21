@@ -438,8 +438,11 @@ TB.E = (function () {
     const d = TB.UNITS[u.kind];
     if (d.naval) return E.perk(S, u.owner, 'navalSpeed');
     if (u.frozenT > S.time) return 0;                          // Kriyo tank muzlatgan
-    const slow = u.slowT > S.time ? 1 - (u.slowK || 0) : 1;   // Qum girdobi / Kriyo sekinlashtirishi
-    if (d.air || d.infantry) return slow;
+    let slow = u.slowT > S.time ? 1 - (u.slowK || 0) : 1;   // Qum girdobi / Kriyo sekinlashtirishi
+    if (d.air) return slow;
+    // qiyalikda yerdagi birliklar 25% sekinroq
+    if (S.relief && S.ramp && S.ramp[Math.floor(u.y / T) * S.W + Math.floor(u.x / T)]) slow *= 0.75;
+    if (d.infantry) return slow;
     return slow * E.perk(S, u.owner, 'vehSpeed') * (u.kind === 'harvester' ? E.perk(S, u.owner, 'harvSpeed') : 1);
   };
   E.sightOf = function (S, e) {
@@ -1205,6 +1208,8 @@ TB.E = (function () {
       if (S.bld[i] || S.ore[i] > 0 || (S.wells && S.wells.includes(i))) return false;
       if (d.naval ? S.terrain[i] !== TB.T.WATER : !TB.BUILDABLE[S.terrain[i]]) return false;
       if (owner === 0 && !S.explored[i]) return false;
+      // relyef: bino faqat bir darajada, qiyalik ustiga qurilmaydi
+      if (S.relief && S.height && !d.naval && (S.ramp[i] || S.height[i] !== S.height[ty * S.W + tx])) return false;
     }
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || e.id === opts.ignoreUnit || E.isAir(e)) continue;
@@ -1334,7 +1339,11 @@ TB.E = (function () {
     const nx = u.x + dx, ny = u.y + dy;
     const tx = Math.floor(nx / T), ty = Math.floor(ny / T);
     if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H) return;
-    if (!TB.Path.passable(S, ty * S.W + tx, E.moveMode(u.kind))) return;
+    const mode = E.moveMode(u.kind), ni = ty * S.W + tx;
+    if (!TB.Path.passable(S, ni, mode)) return;
+    // itarilganda ham jarlik devoridan o'tib ketmaydi
+    const ci = Math.floor(u.y / T) * S.W + Math.floor(u.x / T);
+    if (ci !== ni && !TB.Path.step(S, ci, ni, mode)) return;
     u.x = nx; u.y = ny;
   }
 

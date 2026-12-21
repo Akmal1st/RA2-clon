@@ -61,6 +61,22 @@ TB.Path = (function () {
     return TB.PASSABLE[S.terrain[i]] && !S.bld[i] && !wellMask(S)[i];
   }
 
+  // Relyef: qo'shni kataklar orasidan o'tish mumkinmi (bir xil daraja yoki qiyalik orqali bir daraja)
+  function step(S, i, j, mode) {
+    if (mode === 'air' || mode === 'water' || !S.relief || !S.height) return true;
+    const d = S.height[j] - S.height[i];
+    return d === 0 || ((d === 1 || d === -1) && (S.ramp[i] === 1 || S.ramp[j] === 1));
+  }
+  // Diagonal qadam: ikki yon katak ham o'tiladigan va to'rttalasi bir xil darajada (qiyalikni burchakdan kesmaydi)
+  function diagOk(S, cur, a, b, ni, mode) {
+    if (!passable(S, a, mode) || !passable(S, b, mode)) return false;
+    if (mode === 'air' || mode === 'water' || !S.relief || !S.height) return true;
+    const h = S.height[cur];
+    return S.height[a] === h && S.height[b] === h && S.height[ni] === h;
+  }
+  // Ramp ustida yurish sekinroq (25%)
+  function rampAt(S, i) { return !!(S.relief && S.ramp && S.ramp[i]); }
+
   // ---------- Hududlar ----------
   // Har bir rejim uchun bog'langan qismlar (flood fill). Binolar o'zgarganda (S.bldVer) qayta hisoblanadi.
   // Maqsad boshqa hududda bo'lsa, A* butun xaritani behuda qidirmaydi: eng yaqin erishiladigan katakka boradi.
@@ -87,7 +103,7 @@ TB.Path = (function () {
           if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
           const ni = ny * W + nx;
           if (lab[ni] || !passable(S, ni, mode)) continue;
-          if (dx && dy && (!passable(S, cy * W + nx, mode) || !passable(S, ny * W + cx, mode))) continue;
+          if (dx && dy ? !diagOk(S, cur, cy * W + nx, ny * W + cx, ni, mode) : !step(S, cur, ni, mode)) continue;
           lab[ni] = id; stack[sp++] = ni;
         }
       }
@@ -175,8 +191,9 @@ TB.Path = (function () {
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const ni = ny * W + nx;
         if (!passable(S, ni, mode) && ni !== start) continue;
-        if (dx && dy && (!passable(S, cy * W + nx, mode) || !passable(S, ny * W + cx, mode))) continue;
+        if (dx && dy ? !diagOk(S, cur, cy * W + nx, ny * W + cx, ni, mode) : !step(S, cur, ni, mode)) continue;
         let ng = g[cur] + (dx && dy ? 1.414 : 1);
+        if (rampAt(S, ni) && mode !== 'air') ng += 0.33;
         if (avoid && avoid[ni] && ni !== target) ng += 2.5;
         if (wide && nearWall(S, nx, ny, mode)) ng += 0.35;
         if (stamp[ni] !== gen || ng < g[ni]) {
@@ -210,11 +227,15 @@ TB.Path = (function () {
     if (L < 1) return true;
     const nx = -dy / L * r, ny = dx / L * r;
     const steps = Math.ceil(L / 6);
+    // relyefda to'g'ri chiziq faqat bir xil darajada (qiyalik va devorlar orqali emas)
+    const rel = S.relief && S.height && mode !== 'water';
+    const h0 = rel ? S.height[Math.min(H - 1, Math.max(0, Math.floor(ay / T))) * W + Math.min(W - 1, Math.max(0, Math.floor(ax / T)))] : 0;
     for (let k = 0; k <= steps; k++) {
       const t = k / steps, px = ax + dx * t, py = ay + dy * t;
       for (const o of [0, 1, -1]) {
         const tx = Math.floor((px + nx * o) / T), ty = Math.floor((py + ny * o) / T);
         if (tx < 0 || ty < 0 || tx >= W || ty >= H || !passable(S, ty * W + tx, mode)) return false;
+        if (rel && (S.height[ty * W + tx] !== h0 || S.ramp[ty * W + tx])) return false;
       }
     }
     return true;
@@ -236,5 +257,5 @@ TB.Path = (function () {
     return out;
   }
 
-  return { find, nearestFree, passable, reachable, regions, smooth, clearLine };
+  return { find, nearestFree, passable, reachable, regions, smooth, clearLine, step, rampAt };
 })();
