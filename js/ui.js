@@ -1082,7 +1082,7 @@ TB.UI = (function () {
     overlay(`<h2>Qöllanma</h2>
       <div class="help">
         <p><b>Maqsad:</b> duşmanning barça binolarini (va köçma ştabini) yöq qiling.</p>
-        <p><b>Iqtisod:</b> Elektr stansiyasi → Ruda zavodi quring. Yiğuvçi oltin rangli rudani yiğib pulga aylantiradi. Energiya yetmasa, quriliş sekinlaşadi va minoralar sust otadi.</p>
+        <p><b>Iqtisod:</b> Elektr stansiyasi → Ruda zavodi quring. Yiğuvçi temir rangli rudani yiğib pulga aylantiradi. Energiya yetmasa, quriliş sekinlaşadi va minoralar sust otadi.</p>
         <table class="tbl small">
           <tr><td>Çap tugma / ramka</td><td>Tanlaş (Shift — qöşiş, ikki marta bosiş — bir turdagilar)</td></tr>
           <tr><td>Öng tugma</td><td>Yuriş / hujum / ruda yiğiş / yiğiliş nuqtasi</td></tr>

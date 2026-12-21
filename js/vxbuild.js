@@ -251,10 +251,10 @@ TB.VXB = (function () {
       m.box(14, 16, -4.5, -0.5, 2, 9, M.steel);
       for (let k = 0; k < 3; k++) {
         const t = ((a / (Math.PI * 2)) + k / 3) % 1, x = 5 + t * 9, z = 4.6 + t * 4.6;
-        m.box(x - 0.8, x + 0.8, -3.2, -1.8, z, z + 1.4, M.gold);
+        m.box(x - 0.8, x + 0.8, -3.2, -1.8, z, z + 1.4, M.ore);
       }
-      // to'kilgan oltin uyumi
-      m.fill(10, 16, -12, -4, 2, 6, M.gold, (x, y, z) => ((x - 13) / 3) ** 2 + ((y + 8) / 4) ** 2 + ((z - 2) / 4) ** 2 <= 1);
+      // to'kilgan ruda uyumi
+      m.fill(10, 16, -12, -4, 2, 6, M.ore, (x, y, z) => ((x - 13) / 3) ** 2 + ((y + 8) / 4) ** 2 + ((z - 2) / 4) ** 2 <= 1);
       return m;
     },
     dish(a) {
@@ -484,7 +484,7 @@ TB.VXB = (function () {
         for (const [cx, cy] of [[x, y], [x + 15, y], [x, y + 13], [x + 15, y + 13]]) m.box(cx, cx + 1, cy, cy + 1, 7, 14, M.wood);
         m.slope(x - 1, x + 17, y - 1, y + 15, 14, 18, 8, M.team);
       }
-      m.fill(8, 26, 8, 26, 2, 12, M.gold, (x, y, z) => Math.hypot(x - 17, y - 17) < 9 - z * 0.7);   // ruda uyumi
+      m.fill(8, 26, 8, 26, 2, 12, M.ore, (x, y, z) => Math.hypot(x - 17, y - 17) < 9 - z * 0.7);   // ruda uyumi
       m.box(-6, -2, 10, 14, 2, 12, M.steel); m.box(-10, 2, 11, 13, 12, 13, M.steel);
       m.box(-2, 2, -2, 2, 18, 20, light(on));
       return { body: m, h: 22 };

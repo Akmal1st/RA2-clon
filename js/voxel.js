@@ -104,6 +104,7 @@ TB.VX = (function () {
     27: { name: 'rock', r: ['#2c2924', '#433f37', '#5d574c', '#787064', '#958c7e'], hl: '#b8af9e' },
     28: { name: 'bark', r: ['#1e140b', '#2f2012', '#42301b', '#574026', '#6c5232'], hl: '#8a6c48' },
     29: { name: 'leafL', r: ['#1d300f', '#2c4815', '#3f621d', '#567f27', '#729c34'], hl: '#a3c561' },
+    30: { name: 'ore', r: ['#1a1e23', '#30363e', '#4c5560', '#727d89', '#a4afbb'], hl: '#eef4fb', metal: 1.3 },   // temir ruda
     24: { name: 'blood', r: ['#2a0806', '#420d09', '#5c130d', '#761c12', '#8e2518'], hl: '#a83020' },
   };
   const M = {}; for (const k in MAT) M[MAT[k].name] = +k;

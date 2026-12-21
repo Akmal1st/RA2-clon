@@ -40,11 +40,25 @@ TB.Path = (function () {
   }
 
   // mode: 'land' (standart), 'water' (kemalar), 'air' (hamma joy)
+  // Qazuv minoralari turgan kataklar: yerdagi birliklar ustidan yurmaydi
+  const wellCache = new WeakMap();
+  let lastS = null, lastM = null;   // tez yo'l: oxirgi holat uchun to'g'ridan-to'g'ri
+  function wellMask(S) {
+    if (S === lastS) return lastM;
+    let m = wellCache.get(S);
+    if (!m || m.length !== S.W * S.H) {
+      m = new Uint8Array(S.W * S.H);
+      for (const w of S.wells || []) m[w] = 1;
+      wellCache.set(S, m);
+    }
+    lastS = S; lastM = m;
+    return m;
+  }
   function passable(S, i, mode) {
     if (mode === 'air') return S.terrain[i] !== TB.T.EDGE;
     if (mode === 'water') return S.terrain[i] === TB.T.WATER && !S.bld[i];
-    if (mode === 'amphib') return (TB.PASSABLE[S.terrain[i]] || S.terrain[i] === TB.T.WATER) && !S.bld[i];
-    return TB.PASSABLE[S.terrain[i]] && !S.bld[i];
+    if (mode === 'amphib') return (TB.PASSABLE[S.terrain[i]] || S.terrain[i] === TB.T.WATER) && !S.bld[i] && !wellMask(S)[i];
+    return TB.PASSABLE[S.terrain[i]] && !S.bld[i] && !wellMask(S)[i];
   }
 
   // ---------- Hududlar ----------
