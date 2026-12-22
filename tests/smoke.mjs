@@ -620,24 +620,39 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
           const tag = key.startsWith('vb|hq|') ? 'hq' : key.startsWith('vh|heli|') ? 'heli' : null;
           if (tag) {
             sp.c.__tag = tag + '-c';
-            if (sp.sh && sp.sh.c) sp.sh.c.__tag = tag + '-sh';
+            if (sp.sh && sp.sh.c) { sp.sh.c.__tag = tag + '-sh'; sp.sh.c.__isShadow = true; }
           }
         }
         return sp;
       };
       const origDI = CanvasRenderingContext2D.prototype.drawImage;
       const order = [];
+      // Soyalar bitta niqobga yig'iladi: asosiy kanvasga to'g'ridan-to'g'ri soya chizilmasligi
+      // va niqobda ustma-ust tushgan soyalar to'liq qora (alpha 255) bo'lib qolishi tekshiriladi
+      const [sx, sy] = TB.Iso.toScreen(hq.x, hq.y);
+      const c = document.createElement('canvas'); c.width = 480; c.height = 320;
+      const mainCtx = c.getContext('2d');
+      const acc = document.createElement('canvas'); acc.width = 480; acc.height = 320;
+      const accCtx = acc.getContext('2d');
+      let shDirect = 0;
       CanvasRenderingContext2D.prototype.drawImage = function (src, ...rest) {
         if (src && src.__tag) order.push(src.__tag);
+        if (src && src.__isShadow) {
+          if (this === mainCtx) shDirect++;
+          else origDI.call(accCtx, src, ...rest);
+        }
         return origDI.call(this, src, ...rest);
       };
-      const [sx, sy] = TB.Iso.toScreen(hq.x, hq.y);
-      try { render(S, { x: sx - 240, y: sy - 160 }); }
+      try { R.draw(mainCtx, S, { x: sx - 240, y: sy - 160 }, cleanUI(), 1, 1, 1); }
       finally { CanvasRenderingContext2D.prototype.drawImage = origDI; TB.VX.sprite = origSprite; }
       out.shadowOrder = order;
       const lastSh = Math.max(order.indexOf('hq-sh'), order.indexOf('heli-sh'));
       const firstC = Math.min(order.indexOf('hq-c') >= 0 ? order.indexOf('hq-c') : 999, order.indexOf('heli-c') >= 0 ? order.indexOf('heli-c') : 999);
       out.shadowsGroundLayer = order.includes('hq-sh') && order.includes('heli-sh') && order.includes('hq-c') && order.includes('heli-c') && lastSh < firstC;
+      const ad = accCtx.getImageData(0, 0, acc.width, acc.height).data;
+      let maxA = 0;
+      for (let i = 3; i < ad.length; i += 4) if (ad[i] > maxA) maxA = ad[i];
+      out.shadowMask = { shDirect, maxA };
     }
     return out;
   });
@@ -648,6 +663,7 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (r.landedAlt[0] !== 40 || r.landedAlt[1] !== 3) fail('qo\'ngan samolyot balandligi: ' + JSON.stringify(r));
   if (r.shadowSplit.semi !== 0 || !r.shadowSplit.hasSh || r.shadowSplit.shPx < 20) fail('soya alohida qatlamga ajratilmadi: ' + JSON.stringify(r.shadowSplit));
   if (!r.shadowsGroundLayer) fail('soyalar yer qatlamida obyektlardan oldin chizilmadi: ' + JSON.stringify(r.shadowOrder));
+  if (r.shadowMask.shDirect !== 0 || r.shadowMask.maxA !== 255) fail('soyalar yagona niqobda birlashtirilmadi (ustma-ust qorayishi): ' + JSON.stringify(r.shadowMask));
 }
 
 // 6) Bino atrofidagi devor ringi va harakatlanuvchi birliklar atrofida
@@ -673,7 +689,12 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
         if (x >= tx && x < tx + d.w && y >= ty && y < ty + d.h) continue;
         E.createBuilding(S, 0, 'wall', x, y, true); wallCount++;
       }
-      for (const uk of unitKinds) E.createUnit(S, 0, uk, (tx + d.w + 1) * T, (ty + d.h + 1) * T);
+      // Har bir harakatlanuvchi obyekt bino atrofiga alohida joyga qo'yiladi (ustma-ust emas)
+      const cx = tx + d.w / 2, cy = ty + d.h / 2, rad = Math.max(3, Math.max(d.w, d.h) / 2 + 2.2);
+      unitKinds.forEach((uk, k) => {
+        const a = (k / unitKinds.length) * Math.PI * 2;
+        E.createUnit(S, 0, uk, (cx + Math.cos(a) * rad) * T, (cy + Math.sin(a) * rad) * T);
+      });
       const walls = S.entities.filter((e) => e.kind === 'wall');
       const sums = walls.map((w) => w.x + w.y);
       const c = b.x + b.y;

@@ -16,6 +16,10 @@ TB.R = (function () {
   // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
   let TOX = 0, TOY = 0;
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
+  // Soyalar niqobi: barcha soyalar shu kanvasga to'liq qora qilib yig'iladi va oxirida bir marta
+  // yarim shaffof qilib qo'yiladi. Har bir soyani alohida chizish ustma-ust tushgan joylarni qoraytirardi.
+  let shMask = null, shMaskCtx = null;
+  const SHADOW_ALPHA = 92;   // niqob qo'yilganda soyaning shaffofligi (255 dan)
   let trees = [], rocks = [], treeSprites = [], boulderSprites = [], vignette = null;
 
   const P = (wx, wy, z = 0) => [wx - wy + OX, (wx + wy) / 2 - z + OY];
@@ -1183,6 +1187,32 @@ TB.R = (function () {
       // Yuqori chegara baland binolar va uchuvchi birliklar uchun katta (tepadagi sprite qirqilmasin)
       return sx > -110 && sx < VW + 110 && sy > -180 && sy < VH + 140;
     };
+    // Soya qatlami: niqobni tayyorla, soyalarni yig', oxirida bir marta qo'y
+    let shCtx = null;
+    const shDefer = [];   // soyasi niqobga tushgan, o'zi keyin chiziladigan sprite'lar (ruda, quduq)
+    if (PXM) {
+      if (!shMask || shMask.width !== vw || shMask.height !== vh) {
+        shMask = document.createElement('canvas'); shMask.width = vw; shMask.height = vh;
+        shMaskCtx = shMask.getContext('2d');
+      }
+      shMaskCtx.clearRect(0, 0, vw, vh);
+      shCtx = shMaskCtx;
+    }
+    const shadowAdd = (sp, x, y, a = 1) => {
+      if (!sp || !shCtx) return;
+      shCtx.globalAlpha = a;
+      shCtx.drawImage(sp.c, x - sp.ox, y - sp.oy);
+      shCtx.globalAlpha = 1;
+    };
+    const shadowFlush = () => {
+      if (!shCtx) return;
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = SHADOW_ALPHA / 255; g.imageSmoothingEnabled = false;
+      g.drawImage(shMask, 0, 0);
+      g.restore();
+      for (const [sp, x, y] of shDefer) blit(sp, x, y);
+      shDefer.length = 0;
+    };
     const tx0 = Math.max(0, Math.floor(wx0 / T)), tx1 = Math.min(S.W - 1, Math.floor(wx1 / T));
     const ty0 = Math.max(0, Math.floor(wy0 / T)), ty1 = Math.min(S.H - 1, Math.floor(wy1 / T));
 
@@ -1238,7 +1268,8 @@ TB.R = (function () {
         const [qx, qy] = L(x * T + T / 2, y * T + T / 2);
         if (qx < -30 || qy < -30 || qx > VW * Z + 30 || qy > VH * Z + 30) continue;
         const osp = oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z);
-        blit(osp, qx, qy); if (osp.sh) blit(osp.sh, qx, qy);
+        shadowAdd(osp.sh, qx, qy);
+        shDefer.push([osp, qx, qy]);
       }
       // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1256,7 +1287,8 @@ TB.R = (function () {
         if (!S.explored[w]) continue;
         const [qx, qy] = L((w % S.W) * T + T / 2, ((w / S.W) | 0) * T + T / 2);
         const wsp = wellSprite(Math.floor(time * 8 + w) % 16, Z);
-        blit(wsp, qx, qy); if (wsp.sh) blit(wsp.sh, qx, qy);
+        shadowAdd(wsp.sh, qx, qy);
+        shDefer.push([wsp, qx, qy]);
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1348,12 +1380,9 @@ TB.R = (function () {
             else if (TB.VXM.has(e.kind)) sh = vehicleHullSprite(e, time, Z).sh;
           }
         }
-        if (sh) {
-          if (it.e && it.e.cloaked) g.globalAlpha = 0.4;
-          blit(sh, x, y);
-          if (it.e && it.e.cloaked) g.globalAlpha = 1;
-        }
+        if (sh) shadowAdd(sh, x, y, it.e && it.e.cloaked ? 0.4 : 1);
       }
+      shadowFlush();
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     }
 

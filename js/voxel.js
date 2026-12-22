@@ -277,7 +277,9 @@ TB.VX = (function () {
           const o = py * W + px;
           if (!shadow[o] || mat[o]) continue;
           const q = ((py - by0) * bw + (px - bx0)) * 4;
-          sd[q] = 0; sd[q + 1] = 0; sd[q + 2] = 0; sd[q + 3] = 92;
+          // To'liq qora (shaffoflikni render.js beradi): soyalar bitta niqobga yig'ilganda
+          // ustma-ust tushgan joylar qorayib ketmasligi uchun niqob butunlay to'liq bo'lishi kerak
+          sd[q] = 0; sd[q + 1] = 0; sd[q + 2] = 0; sd[q + 3] = 255;
         }
         shg.putImageData(shImg, 0, 0);
         sh = { c: shc, ox: ox - bx0, oy: oy - by0 };
