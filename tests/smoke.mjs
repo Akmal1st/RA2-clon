@@ -650,6 +650,48 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (!r.shadowsGroundLayer) fail('soyalar yer qatlamida obyektlardan oldin chizilmadi: ' + JSON.stringify(r.shadowOrder));
 }
 
+// 6) Bino atrofidagi devor ringi va harakatlanuvchi birliklar atrofida
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, R = TB.R, T = TB.TILE;
+    const out = {};
+    const kinds = Object.keys(TB.BUILDINGS).filter((k) => !['wall', 'bridge'].includes(k) && !TB.BUILDINGS[k].naval);
+    const unitKinds = Object.keys(TB.UNITS).filter((k) => !TB.UNITS[k].naval);
+    for (const kind of kinds) {
+      const S = G.newState({ seed: 21, size: 48, difficulty: 'easy', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.length = 0; S.byId.clear();
+      S.effects = []; S.strikes = []; S.projectiles = [];
+      S.terrain.fill(TB.T.GRASS); if (S.height) S.height.fill(0); if (S.ramp) S.ramp.fill(0);
+      S.ore.fill(0); S.explored.fill(1); S.visible.fill(1);
+      R.buildTerrain(S);
+      const d = TB.BUILDINGS[kind];
+      const tx = 14, ty = 14;
+      const b = E.createBuilding(S, 0, kind, tx, ty, true);
+      let wallCount = 0;
+      for (let y = ty - 1; y <= ty + d.h; y++) for (let x = tx - 1; x <= tx + d.w; x++) {
+        if (x >= tx && x < tx + d.w && y >= ty && y < ty + d.h) continue;
+        E.createBuilding(S, 0, 'wall', x, y, true); wallCount++;
+      }
+      for (const uk of unitKinds) E.createUnit(S, 0, uk, (tx + d.w + 1) * T, (ty + d.h + 1) * T);
+      const walls = S.entities.filter((e) => e.kind === 'wall');
+      const sums = walls.map((w) => w.x + w.y);
+      const c = b.x + b.y;
+      out[kind] = { wantWalls: wallCount, gotWalls: walls.length, wantUnits: unitKinds.length,
+        gotUnits: S.entities.filter((e) => e.t === 'u').length,
+        minWallSum: Math.min(...sums), maxWallSum: Math.max(...sums), bSum: c };
+    }
+    return out;
+  });
+  for (const k of Object.keys(r)) {
+    if (r[k].gotWalls !== r[k].wantWalls) fail('bino ' + k + ' atrofidagi devor ringi: ' + JSON.stringify(r[k]));
+    if (r[k].gotUnits !== r[k].wantUnits) fail('bino ' + k + ' atrofidagi birliklar: ' + JSON.stringify(r[k]));
+    // Qatlam tartibi: yonga/g'arigolda walllar bino qatlamiga oldin (sum kichikroq),
+    // ston/yong'da walllar keyin (sum kattaroq)
+    if (!(r[k].minWallSum < r[k].bSum && r[k].maxWallSum > r[k].bSum)) fail("bino " + k + " atrofidagi ring qatlam tartibi noto'g'ri: " + JSON.stringify(r[k]));
+  }
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');
