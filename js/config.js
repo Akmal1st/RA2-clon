@@ -193,8 +193,8 @@ TB.BUILDINGS = {
   },
 };
 // Menyu tartibi texnologiya bosqichlari bo'yicha (arzon va erta ochilgani birinchi)
-// Birlik qancha balandlikda uçadi (vertolyot 40, past uçadigan dron kamroq)
-TB.alt = (d) => (d.air ? (d.hover || 40) : 0);
+// Birlik qancha balandlikda uçadi (vertolyot 40, past uçadigan dron kamroq); qöngan samolyot yerga yaqin
+TB.alt = (d, e) => (d.air ? (e && e.landed ? 3 : (d.hover || 40)) : 0);
 TB.BUILD_ORDER = ['power', 'refinery', 'barracks', 'depot', 'factory', 'shipyard', 'radar', 'airfield', 'tech', 'forcegen', 'bazaar', 'superradar', 'orbital', 'missile'];
 TB.DEFENSE_ORDER = ['wall', 'turret', 'cannon', 'ironshield', 'flak', 'railgun', 'vortex', 'seafort', 'howitzer'];
 

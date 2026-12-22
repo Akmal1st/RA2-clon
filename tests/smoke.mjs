@@ -419,6 +419,186 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (miss.length) fail(`yon panel (${faction}/${colony}): ` + miss.join(', '));
 }
 
+// Tuzatishlar regressiyasi: neytral Ustaxona, tuman/superqurol, saqlash, ğalaba sharti, navbat puli
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, T = TB.TILE, out = {};
+    // 1. Neytral Ustaxonani muhandis egallaydi, oddiy uy egallanmaydi
+    {
+      const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+      S.ai.mode = 'off';
+      const ws = E.createBuilding(S, 2, 'workshop', 20, 20, true);
+      const house = E.createBuilding(S, 2, 'house', 30, 20, true);
+      const e1 = E.createUnit(S, 0, 'engineer', ws.x - 10, ws.y);
+      const e2 = E.createUnit(S, 0, 'engineer', house.x - 10, house.y);
+      E.orderEnter(S, e1, ws); E.orderEnter(S, e2, house);
+      for (let i = 0; i < 300 && !ws.dead && ws.owner !== 0; i++) G.step(S, 0.05);
+      for (let i = 0; i < 20; i++) G.step(S, 0.05);
+      out.workshop = ws.owner;
+      out.house = house.owner;
+    }
+    // 2. Superqurol: tuman ichiga otilmaydi; zarba neytralga teşmaydi; saqlashda zarba qoladi
+    {
+      const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { if (e.owner === 1) e.dead = true; });
+      const b = E.createBuilding(S, 0, 'orbital', 10, 10, true);
+      const sw = TB.BUILDINGS.orbital.superweapon;
+      b.charge = sw.charge;
+      const tx = 24.5 * T, ty = 24.5 * T;
+      const house = E.createBuilding(S, 2, 'house', 22, 24, true);
+      const hp0 = house.hp;
+      out.fogBlocked = !E.fireSuper(S, b, tx, ty) && b.charge === sw.charge;
+      S.explored.fill(1); S.visible.fill(1);
+      const enemy = E.createUnit(S, 1, 'ltank', tx, ty);
+      out.fired = E.fireSuper(S, b, tx, ty) && b.charge === 0;
+      const S2 = G.deserialize(JSON.parse(JSON.stringify(G.serialize(S))));
+      out.savedStrike = S2.strikes.length === 1;
+      S2.visible.fill(1);
+      for (let i = 0; i < 120; i++) E.updateStrikes(S2, 0.05);
+      out.neutralSafe = house.hp === hp0;
+      out.enemyDead = S2.entities.find((e) => e.id === enemy.id).dead;
+    }
+    // 3. Nafaqat devor/köprik qolsa — baza yöq hisoblanadi
+    {
+      const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { if (e.owner === 1) e.dead = true; });
+      E.createBuilding(S, 1, 'wall', 20, 20, true);
+      S.winT = 0; G.step(S, TB.TICK);
+      out.wallOnlyWin = S.over;
+      const S2 = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+      S2.ai.mode = 'off';
+      S2.entities.forEach((e) => { if (e.owner === 0) e.dead = true; });
+      E.createBuilding(S2, 0, 'wall', 20, 20, true);
+      S2.winT = 0; G.step(S2, TB.TICK);
+      out.wallOnlyLoss = S2.over;
+    }
+    // 4. Talab yo'qolsa to'plangan pul qaytariladi va keyingi birlik oldinga ötadi
+    {
+      const S = G.newState({ seed: 77, size: 48, difficulty: 'normal', faction: 0 });
+      S.ai.mode = 'off'; S.players[0].credits = 1000;
+      E.createBuilding(S, 0, 'power', 14, 14, true);
+      E.createBuilding(S, 0, 'power', 14, 18, true);
+      E.createBuilding(S, 0, 'factory', 18, 14, true);
+      G.step(S, TB.TICK);
+      const q = S.players[0].queues.vehicle;
+      q.list = ['htank', 'ltank']; q.progress = 300;
+      const c0 = S.players[0].credits;
+      G.step(S, TB.TICK);
+      out.refunded = S.players[0].credits >= c0; // 300 qaytdi, shu qadamda ltankga ozgina sarflandi
+      out.head = q.list[0];
+      for (let i = 0; i < 60 * 30; i++) G.step(S, 0.5 / 30); // 30 s (past kuchda ham yetadi)
+      out.ltankBuilt = S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === 'ltank' && e.id > 0) && !q.list.includes('ltank');
+      out.htankKept = q.list.includes('htank');
+    }
+    return out;
+  });
+  console.log('tuzatishlar', JSON.stringify(r));
+  if (r.workshop !== 0) fail('neytral Ustaxona egallanmadi: ' + JSON.stringify(r));
+  if (r.house !== 2) fail('fuqaro binosi egallandi: ' + JSON.stringify(r));
+  if (!r.fogBlocked || !r.fired || !r.savedStrike || !r.enemyDead) fail('superqurol tekshiruvi/saqlash: ' + JSON.stringify(r));
+  if (!r.neutralSafe) fail('superzarba neytralga zarar berdi: ' + JSON.stringify(r));
+  if (r.wallOnlyWin !== 'win' || r.wallOnlyLoss !== 'loss') fail('devor/köprik ğalaba shartiga xalaqit berdi: ' + JSON.stringify(r));
+  if (!r.refunded || r.head !== 'ltank' || !r.ltankBuilt || !r.htankKept) fail('navbat puli/birligi: ' + JSON.stringify(r));
+}
+
+// Render qatlamlari: havo birliklari bino ustida, tuman effektlarni yopadi, HP tuman ustida,
+// qo'ngan samolyot balandligi va mini-xaritada ko'prik rangi
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, R = TB.R, T = TB.TILE;
+    const cleanUI = () => ({ selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1, inside: false } });
+    const render = (S, cam, w = 480, h = 320) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      R.draw(c.getContext('2d'), S, cam, cleanUI(), 1, 1, 1);
+      return c;
+    };
+    const out = {};
+    // 1) Uchuvchi birlik (orqada turgan bo'lsa ham) bino ustida chiziladi
+    {
+      const S = G.newState({ seed: 11, size: 48, difficulty: 'easy', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { e.dead = true; });
+      S.effects = []; S.strikes = []; S.projectiles = [];
+      S.explored.fill(1); S.visible.fill(1);
+      const hq = E.createBuilding(S, 0, 'hq', 20, 20, true);
+      E.createUnit(S, 0, 'heli', hq.x - 2, hq.y - 2);
+      R.buildTerrain(S);
+      const order = [];
+      const orig = TB.VX.sprite;
+      TB.VX.sprite = function (key, make) {
+        if (key.startsWith('vb|hq|')) order.push('bino');
+        if (key.startsWith('vh|heli|')) order.push('heli');
+        return orig.call(this, key, make);
+      };
+      const [sx, sy] = TB.Iso.toScreen(hq.x, hq.y);
+      try { render(S, { x: sx - 240, y: sy - 160 }); } finally { TB.VX.sprite = orig; }
+      out.airAfterBuilding = order.lastIndexOf('heli') > order.lastIndexOf('bino') && order.includes('bino') && order.includes('heli');
+    }
+    // 2) Tuman snaryad/effektlarni yopadi, lekin HP chizig'ini yopmaydi
+    {
+      const S = G.newState({ seed: 12, size: 48, difficulty: 'easy', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { e.dead = true; });
+      S.effects = []; S.strikes = []; S.projectiles = [];
+      S.terrain.fill(TB.T.GRASS); if (S.height) S.height.fill(0); if (S.ramp) S.ramp.fill(0);
+      S.explored.fill(0); S.visible.fill(0);
+      R.buildTerrain(S);
+      const cx = 20 * T, cy = 20 * T;
+      const [sx, sy] = TB.Iso.toScreen(cx, cy);
+      const cam = { x: sx - 240, y: sy - 160 };
+      S.effects.push({ type: 'exp', x: cx, y: cy, z: 0, t: 0.05, dur: 0.35, r: 45 });
+      // Ko'rinadigan rejimda effekt yorqin
+      S.explored.fill(1); S.visible.fill(1);
+      let lit = 0;
+      { const c = render(S, cam), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) lit++; }
+      // Tumanda effekt yopiladi
+      S.explored.fill(0); S.visible.fill(0);
+      let fogBright = 0;
+      { const c = render(S, cam), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) fogBright++; }
+      out.fxUnderFog = lit > 20 && fogBright === 0;
+      // Tuman ostida ham o'z birlikning HP chizig'i (yashil) ko'rinadi
+      S.effects = [];
+      const u = E.createUnit(S, 0, 'rifle', cx, cy);
+      u.hp = Math.round(TB.UNITS.rifle.hp * 0.8);
+      const c = render(S, cam), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let hpGreen = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] === 60 && d[i + 1] === 207 && d[i + 2] === 90) hpGreen++;
+      out.hpAboveFog = hpGreen > 5;
+    }
+    // 3) Mini-xaritada ko'prik neytral bino rangi bilan qoplanmaydi
+    {
+      const S = G.newState({ seed: 13, size: 48, difficulty: 'easy', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { e.dead = true; });
+      S.ore.fill(0); S.explored.fill(1); S.visible.fill(1);
+      E.createBridge(S, [24 * S.W + 24]);
+      S.entities[S.entities.length - 1].seen = true;
+      R.buildTerrain(S);
+      const c = document.createElement('canvas'); c.width = 480; c.height = 240;
+      const g = c.getContext('2d');
+      R.drawMinimap(g, S, { x: -1e6, y: -1e6 }, 480, 240, true);
+      const MR = R.miniRect(S), kx = 480 / (MR.x1 - MR.x0), ky = 240 / (MR.y1 - MR.y0);
+      const px = ((24 + 0.5) * T - (24 + 0.5) * T - MR.x0) * kx;
+      const py = (((24 + 0.5) * T + (24 + 0.5) * T) / 2 - MR.y0) * ky;
+      const d = g.getImageData(Math.round(px), Math.round(py), 1, 1).data;
+      out.bridgeOwn = d[0] === 138 && d[1] === 106 && d[2] === 68;
+      out.bridgeColor = [d[0], d[1], d[2]].join(',');
+    }
+    // 4) Qo'ngan samolyot balandligi yerda (3), uchayotgani havoda (40)
+    out.landedAlt = [TB.alt(TB.UNITS.jet), TB.alt(TB.UNITS.jet, { landed: true })];
+    return out;
+  });
+  console.log('render qatlamlari', JSON.stringify(r));
+  if (!r.airAfterBuilding) fail('havo birligi bino ustida chizilmadi: ' + JSON.stringify(r));
+  if (!r.fxUnderFog || !r.hpAboveFog) fail('tuman qatlami: ' + JSON.stringify(r));
+  if (!r.bridgeOwn) fail('mini-xaritada ko\'prik rangi: ' + JSON.stringify(r));
+  if (r.landedAlt[0] !== 40 || r.landedAlt[1] !== 3) fail('qo\'ngan samolyot balandligi: ' + JSON.stringify(r));
+}
+
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');

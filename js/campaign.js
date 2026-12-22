@@ -222,7 +222,16 @@ TB.Campaign = (function () {
   // ---------- Vazifalarni tekshirish ----------
   function tagged(S, tag) { return S.entities.find((e) => e.tag === tag); }
   function hasBase(S, owner) {
-    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house') || e.kind === 'mcv'));
+    return S.entities.some((e) => !e.dead && e.owner === owner &&
+      ((e.t === 'b' && e.kind !== 'house' && e.kind !== 'wall' && e.kind !== 'bridge') || e.kind === 'mcv'));
+  }
+  function countUnits(S, owner, kind) {
+    let n = S.entities.filter((e) => !e.dead && e.owner === owner && e.kind === kind).length;
+    for (const b of S.entities) {
+      if (b.dead || !b.garrison) continue;
+      for (const g of b.garrison) if (g.owner === owner && g.kind === kind) n++;
+    }
+    return n;
   }
 
   function objectiveState(S, o) {
@@ -231,13 +240,13 @@ TB.Campaign = (function () {
       case 'build': return S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === o.kind && e.built >= 1) ? 'done' : '';
       case 'destroyAll': return hasBase(S, 1) ? '' : 'done';
       case 'destroyKind': return S.entities.some((e) => !e.dead && e.owner === 1 && e.kind === o.kind) ? '' : 'done';
-      case 'destroyTag': { const b = tagged(S, o.tag); return !b || b.dead || b.owner === 0 ? 'done' : ''; }
+      case 'destroyTag': { const b = tagged(S, o.tag); return !b || b.dead ? 'done' : ''; }
       case 'survive': return S.time >= o.time ? 'done' : '';
       case 'deadline': return S.time >= o.time ? 'fail' : 'hold';
       case 'protect': { const b = tagged(S, o.tag); return !b || b.dead || b.owner !== 0 ? 'fail' : 'hold'; }
       case 'capture': { const b = tagged(S, o.tag); if (!b || b.dead) return 'fail'; return b.owner === 0 ? 'done' : ''; }
       case 'harvest': return p.stats.harvested >= o.amount ? 'done' : '';
-      case 'train': return S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length >= o.n ? 'done' : '';
+      case 'train': return countUnits(S, 0, o.kind) >= o.n ? 'done' : '';
     }
     return '';
   }
@@ -282,7 +291,7 @@ TB.Campaign = (function () {
       if ((o.type === 'survive' || o.type === 'deadline') && !S.mission.done[i]) text += ' · ' + TB.U.fmtTime(Math.max(0, o.time - S.time));
       if (o.type === 'harvest' && !S.mission.done[i]) text += ` · $${Math.floor(S.players[0].stats.harvested)}`;
       if (o.type === 'destroyKind' && !S.mission.done[i]) text += ' · ' + S.entities.filter((e) => !e.dead && e.owner === 1 && e.kind === o.kind).length + ' ta qoldi';
-      if (o.type === 'train' && !S.mission.done[i]) text += ' · ' + Math.min(o.n, S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length) + '/' + o.n;
+      if (o.type === 'train' && !S.mission.done[i]) text += ' · ' + Math.min(o.n, countUnits(S, 0, o.kind)) + '/' + o.n;
       return { text, state: S.mission.done[i] ? 'done' : (S.mission.failed === o.text ? 'fail' : '') };
     });
     // Ketma-ket missiyada keyingi vazifalar yashirin, joriy vazifa maslahati ko'rsatiladi

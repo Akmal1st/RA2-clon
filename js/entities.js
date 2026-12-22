@@ -334,7 +334,7 @@ TB.E = (function () {
     const r = src.t === 'b' ? 12 : d.radius + 2;
     const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
     const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
-    const mz = E.isAir(src) ? TB.alt(E.def(src)) - 2 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? TB.alt(TB.UNITS[tgt.kind]) : 6;
+    const mz = E.isAir(src) ? TB.alt(E.def(src), src) - 2 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? TB.alt(TB.UNITS[tgt.kind], tgt) : 6;
     src.firedT = S.time;
     if (src.t === 'u' && d.ammo) src.ammo = Math.max(0, (src.ammo ?? d.ammo) - 1);
     S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
@@ -345,6 +345,7 @@ TB.E = (function () {
       S.effects.push({ type: 'beam', x: mx, y: my, z: mz, x2: ex, y2: ey, z2: 6, t: 0, dur: 0.5, team: src.owner, wide: 1 });
       for (const e of S.entities) {
         if (e.dead || !E.isEnemy(e.owner, src.owner) || E.isAir(e)) continue;
+        if (e !== tgt && !E.seenBy(S, src.owner, e)) continue;   // tuman/ko'rinmas nishonga teşmaydi
         const k = U.clamp(((e.x - mx) * (ex - mx) + (e.y - my) * (ey - my)) / (L * L), 0, 1);
         const px = mx + (ex - mx) * k, py = my + (ey - my) * k;
         const near = e.t === 'b' ? E.distTo({ x: px, y: py }, e) < 4 : Math.hypot(e.x - px, e.y - py) < TB.UNITS[e.kind].radius + 6;
@@ -379,7 +380,7 @@ TB.E = (function () {
       E.damage(S, tgt, w.dmg * ownerMult, w.warhead, src);
       const r = (w.splash || 0) * T;
       for (const e of S.entities) {
-        if (e.dead || e === tgt || !E.isEnemy(e.owner, src.owner) || E.isAir(e)) continue;
+        if (e.dead || e === tgt || !E.isEnemy(e.owner, src.owner) || E.isAir(e) || !E.seenBy(S, src.owner, e)) continue;
         const dd = e.t === 'b' ? E.distTo(tgt, e) : Math.hypot(e.x - tgt.x, e.y - tgt.y);
         if (dd < r) E.damage(S, e, w.dmg * ownerMult * 0.5, w.warhead, src);
       }
@@ -426,14 +427,14 @@ TB.E = (function () {
       if (k >= 1) {
         p.done = true;
         const src = S.byId.get(p.src) || { owner: p.owner, id: p.src, x: p.sx, y: p.sy };
-        if (tgt && !tgt.dead) {
+        if (tgt && !tgt.dead && (E.isEnemy(tgt.owner, p.owner) || tgt.kind === 'bridge')) {
           const near = tgt.t === 'b' ? E.distTo({ x: p.x, y: p.y }, tgt) < 10 : Math.hypot(tgt.x - p.x, tgt.y - p.y) < TB.UNITS[tgt.kind].radius + 10;
           if (near) E.damage(S, tgt, p.dmg, p.warhead, src);
         }
         if (p.splash) {
           const r = p.splash * T;
           for (const e of S.entities) {
-            if (e.dead || e.owner === p.owner || e.id === p.tid || E.isAir(e)) continue;
+            if (e.dead || !E.isEnemy(e.owner, p.owner) || e.id === p.tid || E.isAir(e) || !E.seenBy(S, p.owner, e)) continue;
             const d = e.t === 'b' ? E.distTo({ x: p.x, y: p.y }, e) : Math.hypot(e.x - p.x, e.y - p.y);
             if (d < r) E.damage(S, e, p.dmg * (1 - (d / r) * 0.6), p.warhead, src);
           }
@@ -562,8 +563,8 @@ TB.E = (function () {
   };
 
   E.sell = function (S, b) {
-    // null: bu binoni sotib bo'lmaydi (fuqaro binosi)
-    if (b.dead || b.t !== 'b' || b.kind === 'house') return null;
+    // null: bu binoni sotib bo'lmaydi (fuqaro binosi, köprik)
+    if (b.dead || b.t !== 'b' || b.kind === 'house' || b.kind === 'bridge') return null;
     const d = TB.BUILDINGS[b.kind];
     // sellValue: narxga kiritilgan bepul birliksiz binoning o'z qiymati (masalan, Ruda zavodi)
     let refund = Math.floor((d.sellValue || d.cost) * 0.5 * (b.hp / d.hp));
@@ -593,12 +594,14 @@ TB.E = (function () {
   // ---------- Garnizon ----------
   E.evacuate = function (S, b) {
     if (!b.garrison) return;
+    let lost = 0;
     for (const g of b.garrison) {
-      const p = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 5);
-      if (!p) continue;
+      const p = TB.Path.nearestFree(S, b.tx + (b.w >> 1), b.ty + b.h, b.tx, b.ty, 12);
+      if (!p) { if (g.owner === 0) lost++; continue; }
       const u = E.createUnit(S, g.owner, g.kind, p[0] * T + T / 2 + (Math.random() - 0.5) * 10, p[1] * T + T / 2 + (Math.random() - 0.5) * 10);
       u.hp = g.hp; u.kills = g.kills || 0;
     }
+    if (lost) S.events.push({ type: 'alert', x: b.x, y: b.y, text: `Garnizondan ${lost} ta birlik çiqa olmadi` });
     b.garrison = [];
     if (!b.dead) { b.owner = 2; b.target = 0; }
   };
@@ -608,7 +611,7 @@ TB.E = (function () {
     const eng = TB.UNITS[u.kind].engineer;
     const bad = !b || b.dead || b.t !== 'b' ||
       (u.order.type === 'enter' && (!b.garrison || TB.UNITS[u.kind].big || TB.UNITS[u.kind].air || b.garrison.length >= E.garCap(b) || (b.owner !== 2 && b.owner !== u.owner))) ||
-      (u.order.type === 'capture' && (b.kind === 'house' || (b.owner === u.owner && b.hp >= TB.BUILDINGS[b.kind].hp)));
+      (u.order.type === 'capture' && (b.kind === 'house' || b.kind === 'bridge' || b.kind === 'wall' || (b.owner === u.owner && b.hp >= TB.BUILDINGS[b.kind].hp) || (b.owner === 2 && b.kind !== 'workshop')));
     if (bad) { u.order = { type: 'idle' }; u.gx = u.x; u.gy = u.y; u.path = null; return; }
     if (E.distTo(u, b) < T * 0.7) {
       u.dead = true; // birlik binoga kiradi (statistikada yo'qotish emas)
@@ -638,7 +641,11 @@ TB.E = (function () {
   // ---------- Superqurol ----------
   E.fireSuper = function (S, b, x, y) {
     const sw = TB.BUILDINGS[b.kind].superweapon;
-    if (!sw || b.charge < sw.charge || b.dead) return false;
+    if (!sw || b.charge < sw.charge || b.dead || b.built < 1 || b.owner > 1) return false;
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (x < 0 || y < 0 || tx >= S.W || ty >= S.H) return false;
+    // O'yinchi tuman ichidagi (hali ko'rmagan) katakka ura olmaydi
+    if (b.owner === 0 && !S.explored[ty * S.W + tx]) return false;
     b.charge = 0;
     S.strikes = S.strikes || [];
     S.strikes.push({ kind: b.kind, x, y, t: 0, delay: sw.delay, dmg: sw.dmg, radius: sw.radius, owner: b.owner, sx: b.x, sy: b.y });
@@ -655,7 +662,7 @@ TB.E = (function () {
         const r = k.radius * T;
         const src = { owner: k.owner, id: 0, x: k.x, y: k.y };
         for (const e of S.entities) {
-          if (e.dead || e.owner === k.owner) continue;
+          if (e.dead || !E.isEnemy(e.owner, k.owner) || !E.seenBy(S, k.owner, e)) continue;
           const d = e.t === 'b' ? E.distTo({ x: k.x, y: k.y }, e) : Math.hypot(e.x - k.x, e.y - k.y);
           if (d < r) E.damage(S, e, k.dmg * (1 - (d / r) * 0.55), 'super', src);
         }
@@ -1194,32 +1201,53 @@ TB.E = (function () {
     const p = S.players[owner];
     for (const cat of TB.CATS) {
       const q = p.queues[cat];
-      if (!q) continue;
-      if (!q.list.length || q.ready) continue;
+      if (!q || !q.list.length || q.ready) continue;
       // Navbat boshidagi birlikning talab binosi yo'qolgan bo'lsa (masalan Tadqiqot markazi portlatilgan),
-      // butun navbat to'xtab qolmasligi uchun boshlanmagan bo'lsa keyingi mavjudini oldinga o'tkazamiz
-      if (!E.available(S, owner, q.list[0], true).ok) {
-        if (E.isStruct(cat) || q.progress > 0) continue;
+      // butun navbat to'xtab qolmasligi uchun to'plangan pulni qaytarib, keyingi mavjudini oldinga o'tkazamiz
+      const av = E.available(S, owner, q.list[0], true);
+      if (!av.ok) {
+        if (E.isStruct(cat)) {
+          const kind = q.list.shift();
+          if (q.progress > 0) p.credits += q.progress;
+          q.progress = 0; q.ready = false;
+          if (owner === 0) S.events.push({ type: 'alert', text: `${TB.BUILDINGS[kind].name} bekor qilindi: ${av.reason}` });
+          continue;
+        }
         const i = q.list.findIndex((k) => E.available(S, owner, k, true).ok);
         if (i < 0) continue;
-        q.list.unshift(q.list.splice(i, 1)[0]);
+        if (q.progress > 0) {
+          p.credits += q.progress;
+          if (owner === 0) S.events.push({ type: 'alert', text: `${TB.UNITS[q.list[0]].name} navbati vaqtinça toxtatildi: ${av.reason}` });
+          q.progress = 0;
+        }
+        if (i > 0) q.list.unshift(q.list.splice(i, 1)[0]);
       }
       const kind = q.list[0];
       const def = TB.BUILDINGS[kind] || TB.UNITS[kind];
       const cost = E.costOf(S, owner, kind);
+      if (q.progress >= cost - 0.01) {
+        if (E.isStruct(cat)) {
+          q.progress = cost; q.ready = true;
+          if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilişga tayyor' });
+        } else {
+          // Chiqish joyi yo'q bo'lsa pul ham, birlik ham yo'qolmaydi: 0.5 s da bir qayta urinamiz
+          q.retryT = (q.retryT || 0) - dt;
+          if (q.retryT <= 0) {
+            q.retryT = 0.5;
+            if (E.spawnUnit(S, owner, kind)) {
+              q.list.shift(); q.progress = 0; q.retryT = 0; q.warned = false;
+            } else if (owner === 0 && !q.warned) {
+              q.warned = true;
+              S.events.push({ type: 'alert', text: def.name + ": çiqariş joyi yo'q" });
+            }
+          }
+        }
+        continue;
+      }
       const rate = cost / E.buildTime(S, owner, kind);
       const spend = Math.min(rate * dt, cost - q.progress, p.credits);
       if (spend <= 0) continue;
       p.credits -= spend; q.progress += spend;
-      if (q.progress >= cost - 0.01) {
-        if (E.isStruct(cat)) {
-          q.ready = true;
-          if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilişga tayyor' });
-        } else {
-          q.list.shift(); q.progress = 0;
-          E.spawnUnit(S, owner, kind);
-        }
-      }
     }
   };
 
@@ -1228,8 +1256,8 @@ TB.E = (function () {
     const prodKind = TB.PRODUCER[cat];
     const p = S.players[owner];
     let b = p.primary[cat] ? S.byId.get(p.primary[cat]) : null;
-    if (!b || b.dead || b.kind !== prodKind) {
-      b = S.entities.find((e) => !e.dead && e.t === 'b' && e.kind === prodKind && e.owner === owner);
+    if (!b || b.dead || b.kind !== prodKind || b.owner !== owner || b.built < 1) {
+      b = S.entities.find((e) => !e.dead && e.t === 'b' && e.kind === prodKind && e.owner === owner && e.built >= 1);
     }
     if (!b) return null;
     const mode = E.moveMode(kind);
@@ -1327,7 +1355,7 @@ TB.E = (function () {
       const [x, y] = pts[i];
       if (p.credits < cost) break;
       if (!E.canPlace(S, owner, 'wall', x, y)) continue;
-      p.credits -= cost; E.createBuilding(S, owner, 'wall', x, y, false); n++;
+      p.credits -= cost; E.createBuilding(S, owner, 'wall', x, y, false); p.stats.buildingsBuilt++; n++;
     }
     return n;
   };
@@ -1338,10 +1366,11 @@ TB.E = (function () {
       for (const e of S.entities) {
         if (e.dead || e.t !== 'b' || e.owner !== o) continue;
         const pw = TB.BUILDINGS[e.kind].power;
-        // Faqat qurib bo'lingan binolar energiya beradi va iste'mol qiladi
-        if (e.built < 1) continue;
-        if (pw > 0) prod += pw * (0.5 + 0.5 * e.hp / TB.BUILDINGS[e.kind].hp);
-        else use -= pw;
+        // Qurilayotgan bino hali energiya bermaydi, lekin iste'moli darhol hisobga olinadi (oldindan ogohlantirish)
+        if (pw > 0) {
+          if (e.built < 1) continue;
+          prod += pw * (0.5 + 0.5 * e.hp / TB.BUILDINGS[e.kind].hp);
+        } else if (pw < 0) use -= pw;
       }
       const p = S.players[o];
       p.power = Math.round(prod); p.powerUsed = use; p.lowPower = use > prod;
@@ -1365,7 +1394,7 @@ TB.E = (function () {
         const a = grid.get(cx + ox + ',' + (cy + oy));
         if (!a) continue;
         for (const v of a) {
-          if (v.id <= u.id || E.isAir(u) !== E.isAir(v)) continue;
+          if (v.id <= u.id || E.isAir(u) !== E.isAir(v) || !!TB.UNITS[u.kind].naval !== !!TB.UNITS[v.kind].naval) continue;
           const rv = TB.UNITS[v.kind].radius;
           let dx = v.x - u.x, dy = v.y - u.y;
           let d = Math.hypot(dx, dy);

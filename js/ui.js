@@ -131,7 +131,7 @@ TB.UI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
       const d = TB.UNITS[e.kind];
-      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d) + 4 : d.infantry ? 9 : 7);
+      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7);
       const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
       const dist = Math.hypot((mx - cx) * 0.8, my - cy);
       if (dist < r && dist < bd) { bd = dist; best = e; }
@@ -211,8 +211,8 @@ TB.UI = (function () {
         TB.Audio.play('move');
         return;
       }
-      // Muhandis — dushman binosini egallaydi yoki o'zinikini ta'mirlaydi
-      if (engs.length && target.kind !== 'house' && (E.isEnemy(target.owner, 0) || (target.owner === 0 && target.hp < maxHp))) {
+      // Muhandis — dushman yoki neytral Ustaxonani egallaydi, o'zinikini ta'mirlaydi
+      if (engs.length && target.kind !== 'house' && (E.isEnemy(target.owner, 0) || (target.kind === 'workshop' && target.owner !== 0) || (target.owner === 0 && target.hp < maxHp))) {
         for (const u of engs) E.orderEnter(S, u, target);
         for (const u of units) if (!engs.includes(u)) { if (E.isEnemy(target.owner, 0)) E.orderAttack(S, u, target); }
         ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ffe050' };
@@ -230,7 +230,7 @@ TB.UI = (function () {
     let rest = units.filter((u) => u.kind !== 'harvester');
     const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
     const ti = ty * S.W + tx;
-    if (harv.length && target && target.t === 'b' && target.kind === 'refinery' && target.owner === 0) {
+    if (harv.length && target && target.t === 'b' && (target.kind === 'refinery' || TB.BUILDINGS[target.kind].dock) && target.owner === 0) {
       for (const h of harv) E.orderReturn(S, h, target);
     } else if (harv.length && S.ore[ti] > 0 && S.explored[ti]) {
       for (const h of harv) E.orderHarvest(S, h, ti);
@@ -383,6 +383,7 @@ TB.UI = (function () {
       const b = S.byId.get(ui.superTarget);
       ui.superTarget = 0;
       if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uçirildi!', 'alert');
+      else if (b) { notify("Bu yerga ura olmaysiz (tuman yoki xarita tashqarisi)", 'warn'); TB.Audio.play('error'); }
       return;
     }
     const h = pick(x, y);
@@ -416,7 +417,7 @@ TB.UI = (function () {
     if (!add) ui.selected.clear();
     const inBox = S.entities.filter((u) => {
       if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
-      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? TB.alt(TB.UNITS[u.kind]) + 4 : 6);
+      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? TB.alt(TB.UNITS[u.kind], u) + 4 : 6);
       return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
     });
     const combat = inBox.filter((u) => u.kind !== 'harvester');
@@ -466,6 +467,7 @@ TB.UI = (function () {
           const b = S.byId.get(ui.superTarget);
           ui.superTarget = 0; canvas.style.cursor = '';
           if (b && E.fireSuper(S, b, wx, wy)) notify(TB.BUILDINGS[b.kind].superweapon.name + ' uçirildi!', 'alert');
+          else if (b) { notify("Bu yerga ura olmaysiz (tuman yoki xarita tashqarisi)", 'warn'); TB.Audio.play('error'); }
           return;
         }
         if (ui.attackMove) { command(wx, wy, true, pick(ui.mouse.x, ui.mouse.y)); ui.attackMove = false; canvas.style.cursor = ''; return; }
@@ -584,7 +586,7 @@ TB.UI = (function () {
         else showPause();
         return;
       }
-      if (paused) return;
+      if (paused) { if (k === 'p') resume(); return; }
       if (k === 'm') { toggleRadar(); return; }
       if (/^[0-9]$/.test(e.key)) {
         if (e.ctrlKey || e.metaKey) {
@@ -808,7 +810,7 @@ TB.UI = (function () {
   function sellSelected() {
     for (const e of selectedEntities()) if (e.t === 'b' && e.owner === 0) {
       const r = E.sell(S, e);
-      if (r === null) notify(`${TB.BUILDINGS[e.kind].name}ni sotib bölmaydi`);
+      if (r === null) { notify(`${TB.BUILDINGS[e.kind].name}ni sotib bölmaydi`, 'warn'); TB.Audio.play('error'); }
       else notify(`${TB.BUILDINGS[e.kind].name} sotildi: +$${r}`);
     }
     ui.selected.clear(); refreshSelInfo();
@@ -1238,6 +1240,9 @@ TB.UI = (function () {
     S = state;
     toggleRadar(false);
     ui.selected.clear(); ui.placing = null; ui.attackMove = false; ui.groups = {};
+    ui.superTarget = 0; ui.wallStart = null; ui.drag = null; ui.marker = null; ui.hoverId = 0; ui.boxMode = false;
+    pan = null;
+    if (canvas) canvas.style.cursor = '';
     TB.R.buildTerrain(S);
     TB.Game.computeVisibility(S);
     resize();

@@ -117,6 +117,7 @@ TB.Game = (function () {
     return {
       v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId, ruins: S.ruins || [],
+      strikes: S.strikes || [], projectiles: S.projectiles || [],
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       cam: cam ? { x: cam.x, y: cam.y } : null,
     };
@@ -153,6 +154,9 @@ TB.Game = (function () {
       if (e.t === 'b') TB.E.markBld(S, e, e.id);
     }
     S.ruins = Array.isArray(d.ruins) ? d.ruins : [];
+    // Uçayotgan snaryadlar va superqurol zarbalari ham saqlanadi (eski saqlashlarda bölsa — bösh)
+    S.strikes = Array.isArray(d.strikes) ? d.strikes : [];
+    S.projectiles = Array.isArray(d.projectiles) ? d.projectiles : [];
     return S;
   }
 
@@ -205,7 +209,8 @@ TB.Game = (function () {
   }
 
   function alive(S, owner) {
-    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house') || e.kind === 'mcv'));
+    return S.entities.some((e) => !e.dead && e.owner === owner &&
+      ((e.t === 'b' && e.kind !== 'house' && e.kind !== 'wall' && e.kind !== 'bridge') || e.kind === 'mcv'));
   }
 
   // ---------- Simulyatsiya qadami ----------
@@ -228,7 +233,7 @@ TB.Game = (function () {
       const cost = (heal / d.hp) * d.cost * 0.15;
       if (p.credits < cost) continue;
       p.credits -= cost; u.hp += heal;
-      if (Math.random() < 0.6) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: TB.alt(d) || 8, t: 0, dur: 0.3, r: 3 });
+      if (Math.random() < 0.6) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: TB.alt(d, u) || 8, t: 0, dur: 0.3, r: 3 });
       done.add(u.id);
     }
     return done;
