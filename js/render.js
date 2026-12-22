@@ -955,6 +955,19 @@ TB.R = (function () {
   // Korpus va minora alohida keshlanadi (32 yo'nalish), shuning uchun minora mustaqil aylanadi.
   const VQ = TB.VX.QN;
   function teamOf(owner) { return TB.TEAMS[owner] ? TB.TEAMS[owner].id : 2; }
+  function vehicleHullSprite(e, time, Z) {
+    const d = TB.UNITS[e.kind], team = teamOf(e.owner);
+    const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
+    const moving = e.path && e.path.length && !d.air && !d.naval;
+    const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
+    const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
+    const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
+    const lift = TB.alt(d, e);   // qöngan samolyot yerda, uchayotgani balandda
+    return TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), () => {
+      const mdl = TB.VXM.get(e.kind, f, cargo);
+      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
+    });
+  }
   function drawVehicle(g, e, x, y, time, Z) {
     const d = TB.UNITS[e.kind], team = teamOf(e.owner);
     const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
@@ -964,10 +977,7 @@ TB.R = (function () {
     const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
     const lift = TB.alt(d, e);   // qöngan samolyot yerda, uchayotgani balandda
     if (e.cloaked) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
-    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), () => {
-      const mdl = TB.VXM.get(e.kind, f, cargo);
-      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
-    });
+    const hs = vehicleHullSprite(e, time, Z);
     g.drawImage(hs.c, x - hs.ox, y - hs.oy);
     const mdl = TB.VXM.get(e.kind, f, cargo);
     if (mdl.turret) {
@@ -993,12 +1003,15 @@ TB.R = (function () {
     const lift = pose === 5 ? 0 : TB.alt(TB.UNITS[kind]);   // past uchadigan dron (vayronasi yerda)
     return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.475, lift }));
   }
-  function drawInfantry(g, e, x, y, Z) {
-    const d = TB.UNITS[e.kind];
+  function infPose(e, d) {
     const moving = e.path && e.path.length;
     let pose = moving ? ((Math.floor(e.anim / (Math.PI / 2)) % 4) + 4) % 4 : 0;
     if (d.weapon && e.cool > d.weapon.rate * 0.78 && e.target) pose = 4;
-    const s = infSprite(e.kind, e.owner, e.dir, pose, Z);
+    return pose;
+  }
+  function drawInfantry(g, e, x, y, Z) {
+    const d = TB.UNITS[e.kind];
+    const s = infSprite(e.kind, e.owner, e.dir, infPose(e, d), Z);
     // Ko'rinmas holatdagi o'z razvedkachimiz yarim shaffof (dushman payqagani ham shunday)
     if (e.cloaked) g.globalAlpha = 0.4;
     g.drawImage(s.c, x - s.ox, y - s.oy);
@@ -1045,7 +1058,7 @@ TB.R = (function () {
     for (const [p, q] of rails) { g.beginPath(); g.moveTo(p[0], p[1] - 3); g.lineTo(q[0], q[1] - 3); g.stroke(); }
   }
 
-  function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
+  function buildingBodySprite(kind, owner, b, time, Z) {
     const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')], team = teamOf(owner);
     const stage = b && b.built < 1 ? Math.min(4, Math.floor(b.built * 5)) : 5;
     const dmg = b && stage === 5 ? (b.hp < d.hp * 0.25 ? 2 : b.hp < d.hp * 0.5 ? 1 : 0) : 0;
@@ -1054,6 +1067,10 @@ TB.R = (function () {
     const ck = ch > 0.99 ? 2 : ch > 0.5 ? 1 : 0;
     const info = TB.VXB.get(kind, stage, dmg, on, ch);
     const bs = TB.VX.sprite(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), () => TB.VX.render(info.body, 0, team, Z, { dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }));
+    return { d, team, stage, dmg, on, ch, ck, info, bs };
+  }
+  function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
+    const { d, team, stage, info, bs } = buildingBodySprite(kind, owner, b, time, Z);
     g.drawImage(bs.c, x - bs.ox, y - bs.oy);
     if (stage < 5) return;
     if (info.turretM) {
@@ -1163,7 +1180,8 @@ TB.R = (function () {
     const wy0 = Math.min(...corners.map((c) => c[1])) - 64, wy1 = Math.max(...corners.map((c) => c[1])) + 128;
     const inView = (x, y) => {
       const sx = x - y - cam.x, sy = (x + y) / 2 - cam.y;
-      return sx > -100 && sx < VW + 100 && sy > -40 && sy < VH + 140;
+      // Yuqori chegara baland binolar va uchuvchi birliklar uchun katta (tepadagi sprite qirqilmasin)
+      return sx > -110 && sx < VW + 110 && sy > -180 && sy < VH + 140;
     };
     const tx0 = Math.max(0, Math.floor(wx0 / T)), tx1 = Math.min(S.W - 1, Math.floor(wx1 / T));
     const ty0 = Math.max(0, Math.floor(wy0 / T)), ty1 = Math.min(S.H - 1, Math.floor(wy1 / T));
@@ -1219,7 +1237,8 @@ TB.R = (function () {
         if (o <= 0 || !S.explored[i]) continue;
         const [qx, qy] = L(x * T + T / 2, y * T + T / 2);
         if (qx < -30 || qy < -30 || qx > VW * Z + 30 || qy > VH * Z + 30) continue;
-        blit(oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z), qx, qy);
+        const osp = oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z);
+        blit(osp, qx, qy); if (osp.sh) blit(osp.sh, qx, qy);
       }
       // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1236,7 +1255,8 @@ TB.R = (function () {
       for (const w of S.wells) {
         if (!S.explored[w]) continue;
         const [qx, qy] = L((w % S.W) * T + T / 2, ((w / S.W) | 0) * T + T / 2);
-        blit(wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy);
+        const wsp = wellSprite(Math.floor(time * 8 + w) % 16, Z);
+        blit(wsp, qx, qy); if (wsp.sh) blit(wsp.sh, qx, qy);
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1266,6 +1286,75 @@ TB.R = (function () {
       const gr = g.createRadialGradient(px, py, 1, px, py, 14);
       gr.addColorStop(0, `rgba(255,220,90,${gl})`); gr.addColorStop(1, 'rgba(255,200,60,0)');
       g.fillStyle = gr; g.beginPath(); g.ellipse(px, py, 14, 7, 0, 0, 7); g.fill();
+    }
+
+    // Ko'priklar yer sathida: tanlash belgilari va birliklar ostida chiziladi
+    for (const e of S.entities) {
+      if (e.dead || e.kind !== 'bridge' || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
+      drawBridge(g, e, PXM ? L : P);
+    }
+
+    // Saralangan ob'ektlar: binolar, birliklar, daraxtlar
+    // Uchuvchi birliklar alohida ro'yxatda: ular yer ob'ektlari ustida chiziladi (bino/daraxt ortida qolmaydi)
+    const list = [], airList = [];
+    for (const e of S.entities) {
+      if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
+      if (e.kind === 'bridge') { list.push({ d: -1e9, e }); continue; }
+      // Chizish tartibi: bino o'z markazi (e.x + e.y) bo'yicha. Oldingi burchak bo'yicha saralash
+      // katta binoning janubi-g'arbiy devori oldida turgan birliklarni bino ortiga yashirardi.
+      const item = { d: e.x + e.y, e };
+      // Qo'ngan samolyot yerda turadi va bino/daraxtlar bilan chuqurlik bo'yicha saralanadi;
+      // faqat uchib turgan havo birliklari yer obyektlarining ustida chiziladi.
+      const flying = e.t === 'u' && TB.UNITS[e.kind].air && !e.landed;
+      if (flying) airList.push(item); else list.push(item);
+    }
+    for (const t of trees) {
+      if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
+      list.push({ d: t.x + t.y, tree: t });
+    }
+    for (const r of rocks) {
+      if (!S.explored[r.tile] || !inView(r.x, r.y)) continue;
+      list.push({ d: r.x + r.y, rock: r });
+    }
+    const byDepth = (a, b) => a.d - b.d;
+    list.sort(byDepth);
+    airList.sort(byDepth);
+    const drawList = list.concat(airList);
+
+    // Soyalar: hamma soya yer sathida, tanlash belgilaridan va obyektlarning o'zidan oldin chiziladi.
+    // Shunda havo birligi soyasi bino ustiga yoki bino soyasi yonidagi birlik ustiga tushmaydi.
+    if (PXM) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+      for (const it of drawList) {
+        let sh = null, x = 0, y = 0;
+        if (it.tree) {
+          const t = it.tree; [x, y] = L(t.x, t.y);
+          sh = treeSprite(t.v, t.s, Z).sh;
+        } else if (it.rock) {
+          const r = it.rock; [x, y] = L(r.x, r.y);
+          sh = rockSprite(r.v, r.s, Z).sh;
+        } else {
+          const e = it.e;
+          if (e.kind === 'bridge') continue;
+          if (e.t === 'b') {
+            const kind = vxVariant(S, e);
+            if (!TB.VXB.has(kind)) continue;
+            [x, y] = L(e.x, e.y);
+            sh = buildingBodySprite(kind, e.owner, e, time, Z).bs.sh;
+          } else {
+            const d = TB.UNITS[e.kind];
+            [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
+            if (d.infantry) sh = infSprite(e.kind, e.owner, e.dir, infPose(e, d), Z).sh;
+            else if (TB.VXM.has(e.kind)) sh = vehicleHullSprite(e, time, Z).sh;
+          }
+        }
+        if (sh) {
+          if (it.e && it.e.cloaked) g.globalAlpha = 0.4;
+          blit(sh, x, y);
+          if (it.e && it.e.cloaked) g.globalAlpha = 1;
+        }
+      }
+      g.setTransform(zoom, 0, 0, zoom, 0, 0);
     }
 
     // Tanlash belgilarini yer sathida chizish
@@ -1304,28 +1393,6 @@ TB.R = (function () {
       g.setLineDash([]);
     }
 
-    // Saralangan ob'ektlar: binolar, birliklar, daraxtlar
-    // Uchuvchi birliklar alohida ro'yxatda: ular yer ob'ektlari ustida chiziladi (bino/daraxt ortida qolmaydi)
-    const list = [], airList = [];
-    for (const e of S.entities) {
-      if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
-      // Chizish tartibi: bino — oldingi (ekranda eng pastki) burchagi bo'yicha, shunda qo'shni binolar
-      // va ularning yonidagi birliklar bir-birining ustiga chiqib qolmaydi; köprik doim birliklar ostida
-      const item = { d: e.kind === 'bridge' ? -1e9 : e.t === 'b' ? (e.tx + e.w + e.ty + e.h) * T - T * 0.9 : e.x + e.y, e };
-      if (e.t === 'u' && TB.UNITS[e.kind].air) airList.push(item); else list.push(item);
-    }
-    for (const t of trees) {
-      if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
-      list.push({ d: t.x + t.y, tree: t });
-    }
-    for (const r of rocks) {
-      if (!S.explored[r.tile] || !inView(r.x, r.y)) continue;
-      list.push({ d: r.x + r.y, rock: r });
-    }
-    const byDepth = (a, b) => a.d - b.d;
-    list.sort(byDepth);
-    airList.sort(byDepth);
-    const drawList = list.concat(airList);
     if (PXM) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
       for (const it of drawList) {
@@ -1340,7 +1407,7 @@ TB.R = (function () {
           continue;
         }
         const e = it.e;
-        if (e.kind === 'bridge') { drawBridge(g, e, L); continue; }
+        if (e.kind === 'bridge') continue;   // köprik allaqachon yer sathida chizilgan (HP uchun ro'yxatda qoldi)
         if (e.t === 'b') {
           if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z); }
           else {
@@ -1372,7 +1439,7 @@ TB.R = (function () {
         continue;
       }
       const e = it.e;
-      if (e.kind === 'bridge') { drawBridge(g, e, P); continue; }
+      if (e.kind === 'bridge') continue;
       if (e.t === 'b') {
         g.save();
         if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;

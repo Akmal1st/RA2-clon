@@ -590,6 +590,55 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
     }
     // 4) Qo'ngan samolyot balandligi yerda (3), uchayotgani havoda (40)
     out.landedAlt = [TB.alt(TB.UNITS.jet), TB.alt(TB.UNITS.jet, { landed: true })];
+    // 5) Soyalar alohida qatlamga ajratilgan: asosiy spriteda yarim shaffof soya pikseli yo'q,
+    //    soya kanvasi alohida qaytadi va hamma soyalar obyektlardan oldin chiziladi
+    {
+      const sp = TB.VX.render(TB.VXB.get('power', 5, 0, 1, 0).body, 0, 0, 1, {});
+      const d = sp.c.getContext('2d').getImageData(0, 0, sp.c.width, sp.c.height).data;
+      let semi = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i] < 255) semi++;
+      let shPx = 0;
+      if (sp.sh) {
+        const sd = sp.sh.c.getContext('2d').getImageData(0, 0, sp.sh.c.width, sp.sh.c.height).data;
+        for (let i = 3; i < sd.length; i += 4) if (sd[i] > 0) shPx++;
+      }
+      out.shadowSplit = { semi, hasSh: !!sp.sh, shPx };
+      // Chizish tartibi: soya kanvaslari korpus/binolardan oldin
+      const S = G.newState({ seed: 14, size: 48, difficulty: 'easy', faction: 0 });
+      S.ai.mode = 'off';
+      S.entities.forEach((e) => { e.dead = true; });
+      S.effects = []; S.strikes = []; S.projectiles = []; S.wells = [];
+      S.terrain.fill(TB.T.GRASS); if (S.height) S.height.fill(0); if (S.ramp) S.ramp.fill(0);
+      S.ore.fill(0); S.explored.fill(1); S.visible.fill(1);
+      R.buildTerrain(S);
+      const hq = E.createBuilding(S, 0, 'hq', 20, 20, true);
+      E.createUnit(S, 0, 'heli', hq.x - 24, hq.y - 24);
+      const origSprite = TB.VX.sprite;
+      TB.VX.sprite = function (key, make) {
+        const sp = origSprite.call(this, key, make);
+        if (sp && sp.c && !sp.c.__tag) {
+          const tag = key.startsWith('vb|hq|') ? 'hq' : key.startsWith('vh|heli|') ? 'heli' : null;
+          if (tag) {
+            sp.c.__tag = tag + '-c';
+            if (sp.sh && sp.sh.c) sp.sh.c.__tag = tag + '-sh';
+          }
+        }
+        return sp;
+      };
+      const origDI = CanvasRenderingContext2D.prototype.drawImage;
+      const order = [];
+      CanvasRenderingContext2D.prototype.drawImage = function (src, ...rest) {
+        if (src && src.__tag) order.push(src.__tag);
+        return origDI.call(this, src, ...rest);
+      };
+      const [sx, sy] = TB.Iso.toScreen(hq.x, hq.y);
+      try { render(S, { x: sx - 240, y: sy - 160 }); }
+      finally { CanvasRenderingContext2D.prototype.drawImage = origDI; TB.VX.sprite = origSprite; }
+      out.shadowOrder = order;
+      const lastSh = Math.max(order.indexOf('hq-sh'), order.indexOf('heli-sh'));
+      const firstC = Math.min(order.indexOf('hq-c') >= 0 ? order.indexOf('hq-c') : 999, order.indexOf('heli-c') >= 0 ? order.indexOf('heli-c') : 999);
+      out.shadowsGroundLayer = order.includes('hq-sh') && order.includes('heli-sh') && order.includes('hq-c') && order.includes('heli-c') && lastSh < firstC;
+    }
     return out;
   });
   console.log('render qatlamlari', JSON.stringify(r));
@@ -597,6 +646,8 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (!r.fxUnderFog || !r.hpAboveFog) fail('tuman qatlami: ' + JSON.stringify(r));
   if (!r.bridgeOwn) fail('mini-xaritada ko\'prik rangi: ' + JSON.stringify(r));
   if (r.landedAlt[0] !== 40 || r.landedAlt[1] !== 3) fail('qo\'ngan samolyot balandligi: ' + JSON.stringify(r));
+  if (r.shadowSplit.semi !== 0 || !r.shadowSplit.hasSh || r.shadowSplit.shPx < 20) fail('soya alohida qatlamga ajratilmadi: ' + JSON.stringify(r.shadowSplit));
+  if (!r.shadowsGroundLayer) fail('soyalar yer qatlamida obyektlardan oldin chizilmadi: ' + JSON.stringify(r.shadowOrder));
 }
 
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));

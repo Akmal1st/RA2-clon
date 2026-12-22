@@ -76,7 +76,7 @@ html, body { margin: 0; height: 100%; background: #000; color: #d6e2d0; font-fam
 .note { font-family: 'Courier New', monospace; font-weight: 700; background: rgba(8, 10, 7, 0.88); border: 1px solid #000; border-left: 4px solid #8fbf6f; }
 #game { cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAu0lEQVR4nM3WwQ2CMBTG8b/GU8MIDOAInIlDMQLjcDbGMyMwgCMYrvVgPhNjVJT32n6nhlD6fo82KaEKMVQh4pSt14dfFvCSuAt2GoyXMwBN3UaA+TpvLBZIJ1CsJekF/dQDdpL0AsVKkk+grJXkFyj/SsoRKL9KyhMoSyXlCLp9B0BTt0/PB44f5+UTDId7Zeqxeq6Ue5JVuSrU7pCE0+O9wk6ydofVbUJJJ3hX+dp/4S5Y3O9v99ZsghsdaHmXNnWsZwAAAABJRU5ErkJggg==") 0 0, default; }
 
-#notify { position: absolute; left: 12px; top: 10px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#notify { position: absolute; left: 12px; top: 10px; z-index: 8; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
 .note { background: rgba(10, 16, 10, 0.8); border-left: 3px solid #8fbf6f; padding: 5px 10px; font-size: 13px; transition: opacity 0.8s; }
 .note.alert { border-color: #ff5050; color: #ffb0a8; }
 .note.warn { border-color: #e3b52b; color: #ffe39a; }
@@ -352,7 +352,7 @@ canvas.picto { image-rendering: pixelated; pointer-events: none; }
 #minimap { display: block; }
 #btn-radar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 18px; font-size: 14px; background: rgba(20, 24, 18, 0.85); color: #ffd860; border: 1px solid #5a6052; cursor: pointer; }
 #btn-radar:hover, #btn-radar.active { background: #3a3f35; }
-#radarbig { position: absolute; z-index: 15; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 160vh - 120px, 900px); padding: 0 6px 6px; background: #22251f; border: 3px solid; border-color: #5a6052 #0b0c09 #0b0c09 #5a6052; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); }
+#radarbig { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 160vh - 120px, 900px); padding: 0 6px 6px; background: #22251f; border: 3px solid; border-color: #5a6052 #0b0c09 #0b0c09 #5a6052; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); }
 #radarbig[hidden] { display: none; }
 #radarbig .rhead { display: flex; align-items: center; justify-content: space-between; padding: 5px 2px; font: 700 13px 'Courier New', monospace; letter-spacing: 3px; color: #ffd860; }
 #radar-close { width: 28px; height: 26px; padding: 0; font-size: 15px; background: #3a3f35; color: #e2e8d8; border: 2px solid; border-color: #6c7362 #1a1c17 #1a1c17 #6c7362; cursor: pointer; }

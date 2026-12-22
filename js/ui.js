@@ -861,6 +861,7 @@ TB.UI = (function () {
   }
 
   function overlay(html, cls = '') {
+    toggleRadar(false);   // menyu oynasi katta radar ustida bo'lsin
     const o = $('#overlay');
     const bg = menuBackdrop();
     o.style.setProperty('--menu-bg', bg ? `url(${bg})` : 'none');

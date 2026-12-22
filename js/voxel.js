@@ -168,15 +168,25 @@ TB.VX = (function () {
     const ca = Math.cos(angle), sa = Math.sin(angle);
     const rad = Math.hypot(m.sx, m.sy) / 2 * s + 1;
     const lift = opts.lift || 0; // havoda (vertolyot): soya pastda qoladi
-    const W = Math.ceil((rad * 4 + 8) * Z) + 2, Hh = Math.ceil((rad * 2 + m.sz * s + lift + 10) * Z) + 2;
-    const ox = Math.round(W / 2), oy = Math.round((rad + m.sz * s + lift + 4) * Z);
+    const baseW = Math.ceil((rad * 4 + 8) * Z) + 2, baseH = Math.ceil((rad * 2 + m.sz * s + lift + 10) * Z) + 2;
+    // Soya yorug'lik yo'nalishi bo'yicha balandlikka proporsional siljiydi; uchib turgan birliklarda
+    // (lift katta) u sprayni chetidan chiqib qirqilardi. Shu siljish uchun kanvas chetlariga joy qo'shamiz.
+    const Hmax = m.sz * s + lift;
+    const shx = -L[0] / L[2], shy = -L[1] / L[2];
+    const sdx = shx - shy, sdy = (shx + shy) / 2;
+    const padL = Math.ceil(Math.max(0, -sdx) * Hmax * Z) + 2;
+    const padR = Math.ceil(Math.max(0, sdx) * Hmax * Z) + 2;
+    const padT = Math.ceil(Math.max(0, -sdy) * Hmax * Z) + 2;
+    const padB = Math.ceil(Math.max(0, sdy) * Hmax * Z) + 2;
+    const W = baseW + padL + padR, Hh = baseH + padT + padB;
+    const ox = Math.round(baseW / 2) + padL, oy = Math.round((rad + m.sz * s + lift + 4) * Z) + padT;
     const N = W * Hh;
     const depth = new Float32Array(N).fill(-1e9);
     const mat = new Uint8Array(N), lev = new Float32Array(N), spec = new Uint8Array(N), shadow = new Uint8Array(N);
     const sub = Z * s > 1.6 ? [0.12, 0.37, 0.63, 0.88] : Z * s > 0.8 ? [0.17, 0.5, 0.83] : [0.25, 0.75];
     const ns = sub.length;
-    // Soya yo'nalishi (yerga proyeksiya)
-    const shx = -L[0] / L[2], shy = -L[1] / L[2];
+    const wantShadow = !opts.noShadow;
+    // Soya yo'nalishi (yerga proyeksiya) — shx, shy yuqorida kanvas chetlari uchun hisoblangan
     for (let i = 0; i < surf.length; i += 7) {
       const x = surf[i], y = surf[i + 1], z = surf[i + 2];
       const v = surf[i + 6];
@@ -197,8 +207,9 @@ TB.VX = (function () {
         const rv = rx * V[0] + ry * V[1] + rz * V[2];
         if (rv > 1 - 0.035 * r.metal) sp = 1;
       }
-      // soya (vokselning markazi bo'yicha)
-      {
+      // soya (vokselning markazi bo'yicha) — alohida soyali qatlamga yig'iladi, shuning uchun u
+      // boshqa birliklar/binolarning usti emas, faqat yer sathiga tushadi (render.js dagi soya qatlami)
+      if (wantShadow) {
         const zs = z * s + lift;
         const wx = (x * ca - y * sa) * s + shx * zs, wy = (x * sa + y * ca) * s + shy * zs;
         const px = Math.floor(ox + (wx - wy) * Z), py = Math.floor(oy + ((wx + wy) / 2) * Z);
@@ -229,7 +240,6 @@ TB.VX = (function () {
         // kontur: qo'shni to'la piksel bo'lsa
         const nb = (px > 0 && mat[o - 1]) || (px < W - 1 && mat[o + 1]) || (py > 0 && mat[o - W]) || (py < Hh - 1 && mat[o + W]);
         if (nb) { out[q] = OUTLINE[0]; out[q + 1] = OUTLINE[1]; out[q + 2] = OUTLINE[2]; out[q + 3] = 255; }
-        else if (shadow[o] && !opts.noShadow) { out[q] = 0; out[q + 1] = 0; out[q + 2] = 0; out[q + 3] = 92; }
         continue;
       }
       const r = R[v];
@@ -248,7 +258,32 @@ TB.VX = (function () {
       out[q] = col[0]; out[q + 1] = col[1]; out[q + 2] = col[2]; out[q + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    return { c, ox, oy };
+    // Soya alohida kichik kanvasga kesib olinadi (faqat soya piksellari): render.js uni barcha
+    // obyektlardan oldin, yer sathida chizadi. Shunda soyalar boshqa birlik/bino ustiga tushmaydi.
+    let sh = null;
+    if (wantShadow) {
+      let bx0 = W, by0 = Hh, bx1 = -1, by1 = -1;
+      for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+        const o = py * W + px;
+        if (!shadow[o] || mat[o]) continue;
+        if (px < bx0) bx0 = px; if (px > bx1) bx1 = px;
+        if (py < by0) by0 = py; if (py > by1) by1 = py;
+      }
+      if (bx1 >= bx0) {
+        const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+        const shc = TB.PX.canvas(bw, bh), shg = shc.getContext('2d');
+        const shImg = shg.createImageData(bw, bh), sd = shImg.data;
+        for (let py = by0; py <= by1; py++) for (let px = bx0; px <= bx1; px++) {
+          const o = py * W + px;
+          if (!shadow[o] || mat[o]) continue;
+          const q = ((py - by0) * bw + (px - bx0)) * 4;
+          sd[q] = 0; sd[q + 1] = 0; sd[q + 2] = 0; sd[q + 3] = 92;
+        }
+        shg.putImageData(shImg, 0, 0);
+        sh = { c: shc, ox: ox - bx0, oy: oy - by0 };
+      }
+    }
+    return { c, ox, oy, sh };
   }
 
   // Burchakni N yo'nalishga yaxlitlash
