@@ -548,6 +548,8 @@ TB.R = (function () {
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
           if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
+          // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
+          if (TB.STYLE_I && t === 6) col = ((px + py) & 3) === 0 ? INK_LINE : [0x4a, 0x48, 0x44];
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (HE && FLAT[fi]) {
