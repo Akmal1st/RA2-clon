@@ -138,7 +138,21 @@ TB.VX = (function () {
       if (m.glow) { const c = hex(m.glow); out[k] = { r: [c, c, c, c, c], hl: mix(c, [255, 255, 255], 0.6), glow: true }; continue; }
       let r = m.r, hl = m.hl;
       if (m.team !== undefined) { const t = TEAM_R[team] || TEAM_R[2]; r = m.team ? t.b : t.r; hl = '#ffffff'; }
-      if (STYLE_Q || STYLE_T) {
+      if (STYLE_I) {
+        // ink-art: jamoa materiallari muted kobalt/qizil, boshqalari qog'oz-grafit shkalasi
+        const INK_TEAM = { 0: ['#1c3a57', '#2B5B84', '#3c74a6', '#5b8fbf', '#8fb6d9'], 1: ['#5a1f1a', '#7d2a24', '#A63A3A', '#bf5a52', '#d98a84'] };
+        if (m.team !== undefined) {
+          r = INK_TEAM[team] || INK_TEAM[0];
+          hl = '#f2f0eb';
+        } else if (r) {
+          // har bir rangning yorqinligini qog'oz shkalasiga (grafit -> qog'oz) moslaymiz
+          const L = (c) => { const v = hex(c); return (v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) / 255; };
+          const mix2 = (a, b, t) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+          const G = [0x1e, 0x20, 0x22], P = [0xf2, 0xf0, 0xeb];
+          r = r.map((c) => { const t = 0.12 + L(typeof c === 'string' ? c : c) * 0.8; return toHex(mix2(G, P, t)); });
+          hl = hl ? toHex(mix2(G, P, 0.95)) : hl;
+        }
+      } else if (STYLE_Q || STYLE_T) {
         const tone = STYLE_T ? tTone : qTone;
         if (m.team !== undefined && QTEAM[team]) { r = QTEAM[team].r; hl = '#ffffff'; }
         else if (r) { r = r.map((c) => toHex(tone(typeof c === 'string' ? hex(c) : c))); hl = hl ? toHex(tone(hex(hl))) : hl; }
