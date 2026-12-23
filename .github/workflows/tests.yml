@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
@@ -40,3 +41,26 @@ jobs:
           name: skrinshotlar
           path: tests/output/
           if-no-files-found: ignore
+
+  # Avtomatik merge: faqat shu repozitoriyadagi (fork emas) Akmal1st ochgan, qoralama bo'lmagan PR,
+  # barcha testlar o'tgandan keyin. --match-head-commit: testlar o'tgan commit hozirgi head bo'lmasa, merge qilinmaydi
+  # (testdan keyin yangi commit kelgan bo'lsa, u boshqa testdan o'tishi kerak).
+  automerge:
+    needs: test
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'Akmal1st'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash merge (testlar o'tgan commit bo'lsa)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"

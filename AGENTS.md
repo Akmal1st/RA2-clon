@@ -37,7 +37,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (`tests/smoke.mjs`, `campaign.mjs`, `touch.mjs`, `pathfinding.mjs`, `techtree.mjs`, `layout.mjs` (1366x768 ekran), `balance.mjs` (AI har koloniya bilan 12 daqiqa o'ynaydi va laboratoriya/koloniya obyektlarini qurishi tekshiriladi; teng narxli duellar jadvali chiqadi, 4 baravardan katta ustunlik belgilanadi — yangi birlik qo'shsangiz `DUELS` ga ham yozing); bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (`tests/smoke.mjs`, `campaign.mjs`, `touch.mjs`, `pathfinding.mjs`, `techtree.mjs`, `layout.mjs` (1366x768 ekran), `balance.mjs` (AI har koloniya bilan 12 daqiqa o'ynaydi va laboratoriya/koloniya obyektlarini qurishi tekshiriladi; tasodifiy sonlar belgilangan urug' bilan almashtirilgan, shuning uchun natija takrorlanadi; teng narxli duellar jadvali faqat `BALANCE_REPORT=1` bilan chiqadi — yangi birlik qo'shsangiz `DUELS` ga ham yozing); bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -91,6 +91,7 @@ npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 ## Git
 
 - `main` asosiy branch. O'zgarishlarni alohida branchda qilib, PR oching.
+- Avtomatik merge: Akmal1st ochgan, qoralama bo'lmagan PR testlar o'tishi bilan squash qilib merge qilinadi (`tests.yml` dagi `automerge`). PR ni commit'lar to'liq push bo'lguncha **draft** holatida saqlang, tayyor bo'lgach `ready_for_review` qiling.
 - Commit xabarlari o'zbek tilida, qisqa sarlavha va kerak bo'lsa tushuntirish bilan yoziladi.
 
 ## Keyingi g'oyalar
