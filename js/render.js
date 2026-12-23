@@ -563,7 +563,7 @@ TB.R = (function () {
           // ink: devor notekis, tishli tosh ustunlar (har ustun uchun turli balandlik)
           // ink: tosh ustunlar, har ustun 5px kenglikda, balandligi o'z ustuniga bog'liq
           const colId = Math.floor(px / 5);
-          const tooth = TB.STYLE_I ? Math.round(5 + nSmall[(colId * 97) & 65535] * 13) : FACE + 2;
+          const tooth = FACE + 2; // ink: chekka to'g'ri (2:1), notekislik faqat toshlarda
           for (let s = 2; s <= FACE + 2; s += 2) {
             if (s > tooth) break;
             const hu = heAt(wx - s, wy - s, px, py - s);
