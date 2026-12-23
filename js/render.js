@@ -100,9 +100,11 @@ TB.R = (function () {
   }
   // Soya (quyosh chap-yuqoridan): poydevorni o'ngga-pastga cho'zadi
   function shadow(g, x0, y0, x1, y1, h) {
+    const inMask = g === shCtx;
+    if (!inMask) stats.shDirect++;
     const d = h * 0.8;
     const pts = [P(x0, y0), P(x1, y0), P(x1 + d, y0 + d * 0.2), P(x1 + d, y1 + d * 0.2), P(x0 + d, y1 + d * 0.2), P(x0, y1)];
-    poly(g, pts, 'rgba(0,0,0,0.28)');
+    poly(g, pts, inMask ? '#000' : 'rgba(0,0,0,0.28)');
   }
 
   // ---------- Sprite stacking (birliklar va minoralar uchun) ----------
@@ -553,14 +555,65 @@ TB.R = (function () {
   }
 
   // ---------- Binolar ----------
-  function drawBuilding(g, kind, tm, tx, ty, w, h, time, b) {
+  // ---------- Soya niqobi (piksel-art rejim) ----------
+  // Har bir obyektning soyasi yagona shMask ga qora siluet (alpha 255) bo'lib yig'iladi, keyin yer qatlamiga
+  // SHADOW_ALPHA bilan bir marta qo'yiladi: ustma-ust tushgan soyalar qoraymaydi. Sprite'larning o'zida soya yo'q.
+  const SHADOW_ALPHA = 92;
+  const stats = { shDirect: 0, layers: [], order: [], puts: [], recording: false };
+  let shMask = null, shCtx = null;
+  // Voksel bo'lmagan (PX) sprite uchun siluet: alpha bo'yicha qora nusxa, o'ng-pastga biroz siljigan
+  function silOf(sp) {
+    if (sp.sh) return sp.sh;
+    const dx = 3, dy = 2, c = TB.PX.canvas(sp.c.width + dx, sp.c.height + dy), cg = c.getContext('2d');
+    cg.drawImage(sp.c, dx, dy);
+    const im = cg.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let o = 0; o < d.length; o += 4) { const on = d[o + 3] >= 30; d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = on ? 255 : 0; }
+    cg.putImageData(im, 0, 0);
+    sp.sh = { c, ox: sp.ox, oy: sp.oy };
+    return sp.sh;
+  }
+  // vec = true: vektor rejim (kamera va zoom transformi bilan), aks holda piksel koordinatalari
+  function maskBegin(g, vec = false) {
+    const W = g.canvas.width, H = g.canvas.height;
+    if (!shMask || shMask.width !== W || shMask.height !== H) { shMask = TB.PX.canvas(W, H); shCtx = shMask.getContext('2d'); }
+    shCtx.setTransform(1, 0, 0, 1, 0, 0); shCtx.clearRect(0, 0, W, H); shCtx.imageSmoothingEnabled = false;
+    if (vec) shCtx.setTransform(g.getTransform());
+  }
+  // Siluetni niqobga qo'yish; (ax, ay) — sprite anchor nuqtasi (model markazining yerdagi nuqtasi)
+  function maskPut(sp, ax, ay) { const s = silOf(sp); shCtx.drawImage(s.c, Math.round(ax) - s.ox, Math.round(ay) - s.oy); }
+  // Niqobni yer qatlamiga bir marta qo'yish (SHADOW_ALPHA bilan)
+  function maskFlush(g) {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = SHADOW_ALPHA / 255; g.imageSmoothingEnabled = false;
+    g.drawImage(shMask, 0, 0); g.restore();
+    stats.layers.push('shadow');
+  }
+  // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
+  function vxSpr(key, mk) {
+    return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
+  }
+  // Sprite'ni ekranga (sh = false) yoki soya niqobiga (sh = true) qo'yish; (ax, ay) — anchor
+  function putSp(g, sp, ax, ay, sh, tag = '') {
+    if (stats.recording) stats.puts.push({ tag, sh: !!sh, w: sp.c.width, h: sp.c.height, blackOk: sh ? silBlackOk(silOf(sp)) : null });
+    if (sh) maskPut(sp, ax, ay); else g.drawImage(sp.c, ax - sp.ox, ay - sp.oy);
+  }
+  // Sinov: siluet barcha piksellari qora va alpha 0 yoki 255 ekanini tekshiradi
+  function silBlackOk(sil) {
+    const d = sil.c.getContext('2d').getImageData(0, 0, sil.c.width, sil.c.height).data;
+    for (let o = 0; o < d.length; o += 4) {
+      if (d[o + 3] !== 0 && d[o + 3] !== 255) return false;
+      if (d[o + 3] === 255 && (d[o] || d[o + 1] || d[o + 2])) return false;
+    }
+    return true;
+  }
+
+  function drawBuilding(g, kind, tm, tx, ty, w, h, time, b, sh = false) {
     const x0 = tx * T, y0 = ty * T, x1 = (tx + w) * T, y1 = (ty + h) * T;
     const k = b ? Math.max(0.05, b.built) : 1; // qurilish jarayonida balandlik o'sadi
     const Z = (z) => z * k;
     const C = '#8a877d', CD = '#6a675f';
     const tdir = b ? b.tdir : -Math.PI / 4;
     const hgt = { hq: 30, power: 34, refinery: 26, barracks: 22, factory: 26, radar: 30, turret: 10, cannon: 14, tech: 26, airfield: 16, shipyard: 26, orbital: 40, missile: 16, house: 30 }[kind];
-    shadow(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, Z(hgt));
+    if (sh) { shadow(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, Z(hgt)); return; }
     // Beton poydevor
     if (kind !== 'house') box(g, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0, 3, kind === 'shipyard' ? '#6a675e' : '#77746b', { edge: false });
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -806,28 +859,27 @@ TB.R = (function () {
   }
   const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, wall: 8, workshop: 30, forcegen: 34, bazaar: 26, ironshield: 20, flak: 18, seafort: 28, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
-  function drawUnit(g, e, time) {
+  function drawUnit(g, e, time, sh = false) {
     const d = TB.UNITS[e.kind];
     const tm = TB.TEAMS[e.owner];
     if (d.infantry) {
       const [sx, sy] = P(e.x, e.y);
-      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(sx + 2, sy + 1, 6, 3, 0, 0, 7); g.fill();
+      if (sh) { g.fillStyle = '#000'; g.beginPath(); g.ellipse(sx + 2, sy + 1, 6, 3, 0, 0, 7); g.fill(); return; }
       drawSoldier(g, e.x, e.y, e.kind, tm, e.dir, e.anim);
       return;
     }
-    // Soya
+    // Soya niqobda chiziladi; bu yerda faqat kema izi (suv) qoladi
     const [sx, sy] = P(e.x, e.y);
-    if (d.naval) {
-      // Kema izi
-      if (e.path) {
-        g.fillStyle = 'rgba(230,245,255,0.35)';
-        const [bx, by] = P(e.x - Math.cos(e.dir) * d.radius * 1.4, e.y - Math.sin(e.dir) * d.radius * 1.4);
-        g.beginPath(); g.ellipse(bx, by, d.radius * 1.2, d.radius * 0.5, 0, 0, 7); g.fill();
-      }
-      g.fillStyle = 'rgba(0,20,40,0.35)'; g.beginPath(); g.ellipse(sx, sy + 1, d.radius * 1.7, d.radius * 0.75, 0, 0, 7); g.fill();
-    } else {
-      g.fillStyle = d.air ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.32)';
-      g.beginPath(); g.ellipse(sx + (d.air ? 10 : 4), sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7); g.fill();
+    if (sh) {
+      g.fillStyle = '#000'; g.beginPath();
+      if (d.naval) g.ellipse(sx, sy + 1, d.radius * 1.7, d.radius * 0.75, 0, 0, 7);
+      else g.ellipse(sx + (d.air ? 10 : 4), sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7);
+      g.fill(); return;
+    }
+    if (d.naval && e.path) {
+      g.fillStyle = 'rgba(230,245,255,0.35)';
+      const [bx, by] = P(e.x - Math.cos(e.dir) * d.radius * 1.4, e.y - Math.sin(e.dir) * d.radius * 1.4);
+      g.beginPath(); g.ellipse(bx, by, d.radius * 1.2, d.radius * 0.5, 0, 0, 7); g.fill();
     }
     stack(g, e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0), UNIT_LAYERS[e.kind], e.dir, e.tdir, tm, e.cargo / (d.capacity || 1));
     if (d.air) {
@@ -961,35 +1013,36 @@ TB.R = (function () {
   // Korpus va minora alohida keshlanadi (32 yo'nalish), shuning uchun minora mustaqil aylanadi.
   const VQ = TB.VX.QN;
   function teamOf(owner) { return TB.TEAMS[owner] ? TB.TEAMS[owner].id : 2; }
-  function drawVehicle(g, e, x, y, time, Z) {
+  function drawVehicle(g, e, x, y, time, Z, sh = false) {
     const d = TB.UNITS[e.kind], team = teamOf(e.owner);
     const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
     const moving = e.path && e.path.length && !d.air && !d.naval;
     const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
     const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
     const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
-    const lift = d.air ? (e.landed ? 3 : 40) : 0;
-    if (e.cloaked) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
-    const hs = TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), () => {
-      const mdl = TB.VXM.get(e.kind, f, cargo);
-      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
-    });
-    g.drawImage(hs.c, x - hs.ox, y - hs.oy);
+    const lift = TB.alt(d, e);
     const mdl = TB.VXM.get(e.kind, f, cargo);
+    if (e.cloaked && !sh) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
+    const hs = vxSpr(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), (ex) => TB.VX.render(mdl.hull, a, team, Z, Object.assign({ lift, dark: dmg ? 0.9 : 0 }, ex)));
+    putSp(g, hs, x, y, sh, 'vh');
     if (mdl.turret) {
       const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
-      const ts = TB.VX.sprite(['vt', e.kind, team, tq, dmg, Z].join('|'), () => TB.VX.render(mdl.turret, ta, team, Z, { noShadow: true, dark: dmg ? 0.9 : 0 }));
       const [px, py, pz] = mdl.pivot;
+      // minora pivot balandligida (lift + pz) chiziladi: uning soyasi ham shu balandlikka mos tushadi
+      const tl = lift + pz;
+      const ts = vxSpr(['vt', e.kind, team, tq, dmg, Z, tl].join('|'), (ex) => TB.VX.render(mdl.turret, ta, team, Z, Object.assign({ lift: tl, dark: dmg ? 0.9 : 0 }, ex)));
       // otgandan keyin minora biroz orqaga tepiladi
       const rc = d.weapon && e.cool > d.weapon.rate * 0.82 ? -1.6 : 0;
       const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
-      g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
+      putSp(g, ts, Math.round(x + (wx - wy) * Z), Math.round(y + ((wx + wy) / 2) * Z), sh, 'vt');
     }
-    g.globalAlpha = 1;
+    if (!sh) g.globalAlpha = 1;
     if (d.air && !d.plane) {
       const rf = Math.floor(time * 20 + e.id) % 4;
-      const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
-      g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;
+      const rs = vxSpr(['vr', rf, Z, lift].join('|'), (ex) => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, Object.assign({ lift: lift + 10.5 }, ex)));
+      if (!sh) g.globalAlpha = 0.75;
+      putSp(g, rs, x, y, sh, 'vr');
+      if (!sh) g.globalAlpha = 1;
     }
   }
   // ---------- Voksel piyodalar ----------
@@ -997,23 +1050,19 @@ TB.R = (function () {
   function infSprite(kind, owner, dir, pose, Z) {
     const q = Math.round(((dir / (Math.PI * 2)) * 16 % 16 + 16)) % 16, team = teamOf(owner);
     const lift = pose === 5 ? 0 : TB.alt(TB.UNITS[kind]);   // past uchadigan dron (vayronasi yerda)
-    return TB.VX.sprite(['vi', kind, team, q, pose, Z].join('|'), () => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, { scale: 0.475, lift }));
+    return vxSpr(['vi', kind, team, q, pose, Z].join('|'), (ex) => TB.VX.render(TB.VXM.inf(kind, pose), q / 16 * Math.PI * 2, team, Z, Object.assign({ scale: 0.475, lift }, ex)));
   }
-  function drawInfantry(g, e, x, y, Z) {
+  function drawInfantry(g, e, x, y, Z, sh = false) {
     const d = TB.UNITS[e.kind];
     const moving = e.path && e.path.length;
     let pose = moving ? ((Math.floor(e.anim / (Math.PI / 2)) % 4) + 4) % 4 : 0;
     if (d.weapon && e.cool > d.weapon.rate * 0.78 && e.target) pose = 4;
     const s = infSprite(e.kind, e.owner, e.dir, pose, Z);
     // Ko'rinmas holatdagi o'z razvedkachimiz yarim shaffof (dushman payqagani ham shunday)
-    if (e.cloaked) g.globalAlpha = 0.4;
-    g.drawImage(s.c, x - s.ox, y - s.oy);
-    g.globalAlpha = 1;
+    if (e.cloaked && !sh) g.globalAlpha = 0.4;
+    putSp(g, s, x, y, sh);
+    if (!sh) g.globalAlpha = 1;
   }
-
-  // ---------- Voksel binolar ----------
-  // b = null bo'lsa (joylash sharpasi) butun holatda chiziladi
-  // Model varianti: ko'p qavatli uy (house2/house3), devor bo'lagi qo'shnilariga qarab ulanadi (wall0..wall15)
   function vxVariant(S, e) {
     if (e.kind === 'house' && e.floors > 1) return 'house' + e.floors;
     if (e.kind === 'wall') {
@@ -1051,7 +1100,7 @@ TB.R = (function () {
     for (const [p, q] of rails) { g.beginPath(); g.moveTo(p[0], p[1] - 3); g.lineTo(q[0], q[1] - 3); g.stroke(); }
   }
 
-  function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
+  function drawBuildingVx(g, kind, owner, b, x, y, time, Z, sh = false) {
     const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')], team = teamOf(owner);
     const stage = b && b.built < 1 ? Math.min(4, Math.floor(b.built * 5)) : 5;
     const dmg = b && stage === 5 ? (b.hp < d.hp * 0.25 ? 2 : b.hp < d.hp * 0.5 ? 1 : 0) : 0;
@@ -1059,30 +1108,32 @@ TB.R = (function () {
     const ch = d.superweapon && b ? b.charge / d.superweapon.charge : 0;
     const ck = ch > 0.99 ? 2 : ch > 0.5 ? 1 : 0;
     const info = TB.VXB.get(kind, stage, dmg, on, ch);
-    const bs = TB.VX.sprite(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), () => TB.VX.render(info.body, 0, team, Z, { dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }));
-    g.drawImage(bs.c, x - bs.ox, y - bs.oy);
+    const bs = vxSpr(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), (ex) => TB.VX.render(info.body, 0, team, Z, Object.assign({ dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }, ex)));
+    putSp(g, bs, x, y, sh, 'vb');
     if (stage < 5) return;
     if (info.turretM) {
       const tq = TB.VX.qdir(b ? b.tdir : -Math.PI / 4), ta = tq / VQ * Math.PI * 2;
-      const ts = TB.VX.sprite(['vbt', kind, team, tq, Z].join('|'), () => TB.VX.render(info.turretM, ta, team, Z, { noShadow: true }));
-      const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
       const [px, py, pz] = info.pivot;
-      g.drawImage(ts.c, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z) - ts.ox, Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2 - pz) * Z) - ts.oy);
+      const ts = vxSpr(['vbt', kind, team, tq, Z, pz].join('|'), (ex) => TB.VX.render(info.turretM, ta, team, Z, Object.assign({ lift: pz }, ex)));
+      const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
+      putSp(g, ts, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z), Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2) * Z), sh, 'vbt');
     }
     if (info.part) {
       const fr = Math.floor(time * 5 + (b ? b.id : 0)) % 16;
-      const ps = TB.VX.sprite(['vbp', info.part.kind, fr, team, Z].join('|'), () => TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, { noShadow: true }));
       const [px, py, pz] = info.part.pivot;
-      g.drawImage(ps.c, Math.round(x + (px - py) * Z) - ps.ox, Math.round(y + ((px + py) / 2 - pz) * Z) - ps.oy);
+      const ps = vxSpr(['vbp', info.part.kind, fr, team, Z, pz].join('|'), (ex) => TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, Object.assign({ lift: pz }, ex)));
+      putSp(g, ps, Math.round(x + (px - py) * Z), Math.round(y + ((px + py) / 2) * Z), sh, 'vbp');
     }
   }
   function treeSprite(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
-    return TB.VX.sprite('vtree|' + v + '|' + sb + '|' + Z, () => TB.VX.render(TB.VXM.nature('tree', v), 0, 2, Z, { scale: sb * 0.95 }));
+    return vxSpr('vtree|' + v + '|' + sb + '|' + Z, (ex) => TB.VX.render(TB.VXM.nature('tree', v), 0, 2, Z, Object.assign({ scale: sb * 0.95 }, ex)));
   }
   function oreSprite(n, v, Z) {
-    return TB.VX.sprite('vore|' + n + '|' + v + '|' + Z, () => TB.VX.render(TB.VXM.nature('ore', n * 2 + 1, v), 0, 2, Z));
+    return vxSpr('vore|' + n + '|' + v + '|' + Z, (ex) => TB.VX.render(TB.VXM.nature('ore', n * 2 + 1, v), 0, 2, Z, ex));
   }
+  const treeSilC = {};
+  function treeSil(v) { if (!treeSilC[v]) treeSilC[v] = silOf({ c: treeSprites[v], ox: 0, oy: 0 }).c; return treeSilC[v]; }
   function treeSpriteOld(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
     return TB.PX.cached('t|' + v + '|' + sb + '|' + Z, 60 * sb * Z, 74 * sb * Z, (g) => {
@@ -1114,7 +1165,7 @@ TB.R = (function () {
     // voksel qazib chiqaruvchi mexanizm (16 kadr, neytral rang)
     if (TB.VXB && TB.VXB.has('minerig')) {
       const f = fr % 16;
-      return TB.VX.sprite(['vwell', f, Z].join('|'), () => TB.VX.render(TB.VXB.part('minerig', f), 0, 2, Z, { scale: 1 }));
+      return vxSpr(['vwell', f, Z].join('|'), (ex) => TB.VX.render(TB.VXB.part('minerig', f), 0, 2, Z, Object.assign({ scale: 1 }, ex)));
     }
     return TB.PX.cached('w|' + fr + '|' + Z, 40 * Z, 22 * Z, (g) => {
       g.setTransform(Z, 0, 0, Z, 0, 0);
@@ -1137,6 +1188,7 @@ TB.R = (function () {
   function draw(g, S, cam, ui, time, zoom, px = 1) {
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi
     const PXM = Math.abs(zoom - PSC) < 1e-6;
+    stats.layers = []; stats.shDirect = 0;
     const Z = zoom;
     if (PXM) cam = { x: Math.round(cam.x * Z) / Z, y: Math.round(cam.y * Z) / Z };
     const L = (wx, wy, z = 0) => { const p = P(wx, wy, z); return [Math.round(p[0] * Z), Math.round(p[1] * Z)]; };
@@ -1213,16 +1265,70 @@ TB.R = (function () {
       }
     }
 
-    // Ruda kristallari
+    // Piksel-art rejimda bitta obyektni chizish (sh = true: faqat soyasi niqobga qo'shiladi)
+    const pxItem = (it, sh) => {
+      if (it.tree) { const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
+      const e = it.e;
+      if (e.kind === 'bridge') { if (!sh) drawBridge(g, e, L); return; }
+      if (e.t === 'b') {
+        if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z, sh); }
+        else {
+          const [x, y] = L(e.tx * T, e.ty * T), sp = buildingSprite(e.kind, e.owner, time + e.id, e, Z);
+          if (!sh && e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
+          putSp(g, sp, x, y, sh);
+          if (!sh) g.globalAlpha = 1;
+        }
+      } else if (TB.UNITS[e.kind].infantry) {
+        const [x, y] = L(e.x, e.y);
+        drawInfantry(g, e, x, y, Z, sh);
+      } else {
+        const d = TB.UNITS[e.kind];
+        const [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
+        if (TB.VXM.has(e.kind)) drawVehicle(g, e, x, y, time, Z, sh);
+        else putSp(g, unitSprite(e, time + e.id * 0.37, Z), x, y, sh);
+      }
+    };
+
+    // Saralangan ob'ektlar: binolar, birliklar, daraxtlar
+    const list = [];
+    for (const e of S.entities) {
+      if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
+      // Chizish tartibi: bino — oldingi (ekranda eng pastki) burchagi bo'yicha, shunda qo'shni binolar
+      // va ularning yonidagi birliklar bir-birining ustiga chiqib qolmaydi; köprik doim birliklar ostida
+      // Uchuvchi birliklar barcha yer obyektlaridan keyin chiziladi: bino ortida qolib ketmasin
+      const air = e.t === 'u' && !!TB.UNITS[e.kind].air;
+      list.push({ d: e.kind === 'bridge' ? -1e9 : air ? 1e7 + e.x + e.y : e.t === 'b' ? (e.tx + e.w + e.ty + e.h) * T - T * 0.9 : e.x + e.y, e });
+    }
+    for (const t of trees) {
+      if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
+      list.push({ d: t.x + t.y, tree: t });
+    }
+    list.sort((a, b) => a.d - b.d);
+    stats.order = list.map((it) => it.d);
+
+    // Ruda kristallari va quduqlar (piksel-art): soyalari obyektlar bilan bitta niqobga yig'iladi va yer qatlamiga
+    // bir marta qo'yiladi; o'zlari soyadan keyin chiziladi (shDefer)
     if (PXM) {
       g.setTransform(1, 0, 0, 1, 0, 0);
+      const groundSp = [];
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
         const i = y * S.W + x, o = S.ore[i];
         if (o <= 0 || !S.explored[i]) continue;
         const [qx, qy] = L(x * T + T / 2, y * T + T / 2);
         if (qx < -30 || qy < -30 || qx > VW * Z + 30 || qy > VH * Z + 30) continue;
-        blit(oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z), qx, qy);
+        groundSp.push([oreSprite(Math.min(5, 1 + Math.floor(o / 90)), (x * 7 + y * 13) % 6, Z), qx, qy]);
       }
+      for (const w of S.wells) {
+        if (!S.explored[w]) continue;
+        const [qx, qy] = L((w % S.W) * T + T / 2, ((w / S.W) | 0) * T + T / 2);
+        groundSp.push([wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy]);
+      }
+      stats.layers.push('ground');
+      maskBegin(g);
+      for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
+      for (const it of list) pxItem(it, true);
+      maskFlush(g);
+      for (const [sp, qx, qy] of groundSp) blit(sp, qx, qy);
       // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
         const i = y * S.W + x;
@@ -1235,13 +1341,36 @@ TB.R = (function () {
           g.fillRect(qx, qy, 3, 1); g.fillRect(qx + 1, qy - 1, 1, 1);
         }
       }
-      for (const w of S.wells) {
-        if (!S.explored[w]) continue;
-        const [qx, qy] = L((w % S.W) * T + T / 2, ((w / S.W) | 0) * T + T / 2);
-        blit(wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy);
-      }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
-    } else for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    } else {
+      // Soyalar bitta niqobga: obyektlar, daraxt siluetlari va ruda; keyin yer qatlamiga bir marta
+      maskBegin(g, true);
+      const vecShadow = (it) => {
+        if (it.tree) {
+          const t = it.tree, [x, y] = P(t.x, t.y), sil = treeSil(t.v);
+          shCtx.drawImage(sil, x - 28 * t.s, y - 64 * t.s, sil.width * t.s, sil.height * t.s);
+          return;
+        }
+        const e = it.e;
+        if (e.kind === 'bridge') return;
+        if (e.t === 'b') drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true);
+        else drawUnit(shCtx, e, time, true);
+      };
+      for (const it of list) vecShadow(it);
+      for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+        const i = y * S.W + x, o = S.ore[i];
+        if (o <= 0 || !S.explored[i]) continue;
+        const n = Math.min(5, 1 + Math.floor(o / 90));
+        for (let k = 0; k < n; k++) {
+          const [px, py] = P((x + 0.15 + H(x, y, k + 90) * 0.7) * T, (y + 0.15 + H(x, y, k + 95) * 0.7) * T);
+          if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue;
+          const s = 2.5 + H(x, y, k + 99) * 2.5;
+          shCtx.fillStyle = '#000'; shCtx.beginPath(); shCtx.ellipse(px + 2, py + 1, s * 1.2, s * 0.5, 0, 0, 7); shCtx.fill();
+        }
+      }
+      maskFlush(g);
+      stats.layers.push('ground');
+      for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * S.W + x;
       const o = S.ore[i];
       if (o <= 0 || !S.explored[i]) continue;
@@ -1250,13 +1379,13 @@ TB.R = (function () {
         const [px, py] = P((x + 0.15 + H(x, y, k + 90) * 0.7) * T, (y + 0.15 + H(x, y, k + 95) * 0.7) * T);
         if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue;
         const s = 2.5 + H(x, y, k + 99) * 2.5;
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(px + 2, py + 1, s * 1.2, s * 0.5, 0, 0, 7); g.fill();
         g.fillStyle = '#4c5560';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s, py); g.lineTo(px, py + s * 0.5); g.fill();
         g.fillStyle = '#a4afbb';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s * 0.1, py + s * 0.4); g.fill();
         g.fillStyle = 'rgba(255,255,220,0.8)'; g.fillRect(px - s * 0.4, py - s * 1.8, 1, s);
       }
+    }
     }
     if (!PXM) for (const w of S.wells) {
       const x = w % S.W, y = (w / S.W) | 0;
@@ -1270,6 +1399,7 @@ TB.R = (function () {
       g.fillStyle = gr; g.beginPath(); g.ellipse(px, py, 14, 7, 0, 0, 7); g.fill();
     }
 
+    if (!PXM) stats.layers.push('objects');
     // Tanlash belgilarini yer sathida chizish
     const sel = ui.selected;
     if (PXM) {
@@ -1306,47 +1436,10 @@ TB.R = (function () {
       g.setLineDash([]);
     }
 
-    // Saralangan ob'ektlar: binolar, birliklar, daraxtlar
-    const list = [];
-    for (const e of S.entities) {
-      if (e.dead || !inView(e.x, e.y) || !TB.E.visibleToPlayer(S, e)) continue;
-      // Chizish tartibi: bino — oldingi (ekranda eng pastki) burchagi bo'yicha, shunda qo'shni binolar
-      // va ularning yonidagi birliklar bir-birining ustiga chiqib qolmaydi; köprik doim birliklar ostida
-      list.push({ d: e.kind === 'bridge' ? -1e9 : e.t === 'b' ? (e.tx + e.w + e.ty + e.h) * T - T * 0.9 : e.x + e.y, e });
-    }
-    for (const t of trees) {
-      if (!S.explored[t.tile] || !inView(t.x, t.y)) continue;
-      list.push({ d: t.x + t.y, tree: t });
-    }
-    list.sort((a, b) => a.d - b.d);
     if (PXM) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-      for (const it of list) {
-        if (it.tree) {
-          const t = it.tree, [x, y] = L(t.x, t.y);
-          blit(treeSprite(t.v, t.s, Z), x, y);
-          continue;
-        }
-        const e = it.e;
-        if (e.kind === 'bridge') { drawBridge(g, e, L); continue; }
-        if (e.t === 'b') {
-          if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z); }
-          else {
-            if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
-            const [x, y] = L(e.tx * T, e.ty * T);
-            blit(buildingSprite(e.kind, e.owner, time + e.id, e, Z), x, y);
-            g.globalAlpha = 1;
-          }
-        } else if (TB.UNITS[e.kind].infantry) {
-          const [x, y] = L(e.x, e.y);
-          drawInfantry(g, e, x, y, Z);
-        } else {
-          const d = TB.UNITS[e.kind];
-          const [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
-          if (TB.VXM.has(e.kind)) drawVehicle(g, e, x, y, time, Z);
-          else blit(unitSprite(e, time + e.id * 0.37, Z), x, y);
-        }
-      }
+      stats.layers.push('objects');
+      for (const it of list) pxItem(it, false);
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (const it of list) {
       if (it.tree) {
@@ -1363,98 +1456,8 @@ TB.R = (function () {
       } else drawUnit(g, e, time);
     }
 
-    // Ikonkalar va HP chiziqlari
-    if (PXM) {
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      for (const it of list) {
-        const e = it.e;
-        if (!e) continue;
-        const d = TB.E.def(e);
-        const isSel = sel.has(e.id), hover = ui.hoverId === e.id;
-        if (e.t === 'b') {
-          const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8 + (e.floors > 1 ? (e.floors - 1) * 14 : 0));
-          // Qum-ruda bozori: keyingi daromadgacha taymer (oltin chiziq)
-          if (d.income && e.owner < 2 && e.built >= 1 && (e.owner === 0 || TB.E.visibleToPlayer(S, e))) {
-            const w = Math.round(18 * Z), f = (e.incT || 0) / d.income.every;
-            g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y + 4, w + 2, 4);
-            g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 5, Math.max(1, Math.round(w * f)), 2);
-          }
-          if (e.repairing && (time * 3) % 1 < 0.6) TB.PX.glyph(g, 'wrench', x - 7, y - 7, '#f4f2ea');
-          if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1 && (time * 2.5) % 1 < 0.6) TB.PX.glyph(g, 'bolt', x + 4, y - 7, '#f0cd45');
-          // Garnizondagi askarlar soni piksel shriftda (masalan, 3/5)
-          if (e.garrison && e.garrison.length) {
-            const txt = e.garrison.length + '/' + TB.E.garCap(e), tw = txt.length * 4 + 1;
-            g.fillStyle = '#10140e'; g.fillRect(Math.round(x - tw / 2) - 1, y - 9, tw + 1, 7);
-            TB.PX.text(g, txt, x, y - 8, TB.TEAMS[e.owner].light, 1, true);
-          }
-          if (!isSel && !hover && e.hp >= d.hp) continue;
-          const w = (e.w + e.h) * T * 0.45 * Z;
-          hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
-        } else {
-          // Tanlangan birlik ustida burchak qavslari (yerdagi halqa tank ostida ko'rinmay qoladi)
-          if (isSel && !d.infantry) {
-            const [ux, uy] = L(e.x, e.y, TB.alt(d)), r = Math.round((d.radius + 3) * Z);
-            const x0 = ux - r, x1 = ux + r, y0 = Math.round(uy - r * 1.3), y1 = Math.round(uy + r * 0.5);
-            g.fillStyle = e.owner === 0 ? '#9cff9c' : '#ec6a50';
-            for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
-              g.fillRect(sx > 0 ? cx : cx - 2, cy, 3, 1); g.fillRect(cx, sy > 0 ? cy : cy - 2, 1, 3);
-            }
-          }
-          if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
-          if (!isSel && !hover && e.owner !== 0) continue;
-          const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + TB.alt(d);
-          const [x, y] = L(e.x, e.y, h);
-          const w = Math.round((d.infantry ? 12 : d.radius * 2.4) * Z);
-          hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
-          if (d.shield) { const sw = Math.round(w * Math.max(0, e.shield || 0) / d.shield.max); g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y - 3, Math.round(w) + 2, 2); g.fillStyle = '#7fd6ff'; g.fillRect(Math.round(x - w / 2), y - 3, sw, 1); }
-          if (e.kind === 'harvester' && isSel) { g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 3, Math.round(w * (e.cargo / d.capacity)), 1); }
-          if (e.kills >= 3) { TB.PX.glyph(g, 'star', x - (e.kills >= 7 ? 4 : 1), y - 4, '#f0cd45'); if (e.kills >= 7) TB.PX.glyph(g, 'star', x + 1, y - 4, '#f0cd45'); }
-        }
-      }
-      for (const id of sel) {
-        const b = S.byId.get(id);
-        if (!b || b.t !== 'b' || !b.rally || b.owner !== 0) continue;
-        const [ax, ay] = L(b.x, b.y), [bx, by] = L(b.rally.x, b.rally.y);
-        TB.PX.line(g, ax, ay, bx, by, '#9cff9c', true);
-        TB.PX.ellipse(g, bx, by, 3, 2, '#9cff9c');
-      }
-      g.setTransform(zoom, 0, 0, zoom, 0, 0);
-    } else for (const it of list) {
-      const e = it.e;
-      if (!e) continue;
-      const d = TB.E.def(e);
-      const isSel = sel.has(e.id), hover = ui.hoverId === e.id;
-      if (e.t === 'b') {
-        const [x, y] = P(e.x, e.y, B_HEIGHT[e.kind] + 8);
-        if (e.repairing) { g.font = '14px sans-serif'; g.textAlign = 'center'; g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 6); g.fillText('🔧', x - 10, y - 4); g.globalAlpha = 1; }
-        if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1) {
-          g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillStyle = `rgba(255,220,0,${0.5 + 0.5 * Math.sin(time * 5)})`; g.fillText('⚡', x + 10, y - 4);
-        }
-        if (!isSel && !hover && e.hp >= d.hp) continue;
-        const w = (e.w + e.h) * T * 0.45;
-        hpBar(g, x - w / 2, y, w, e.hp / d.hp);
-      } else {
-        if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
-        if (!isSel && !hover && e.owner !== 0) continue;
-        const h = (d.infantry ? 22 : 20 + d.radius * 0.4) + TB.alt(d);
-        const [x, y] = P(e.x, e.y, h);
-        const w = d.infantry ? 16 : d.radius * 2.4;
-        hpBar(g, x - w / 2, y, w, e.hp / d.hp);
-        if (e.kind === 'harvester' && isSel) { g.fillStyle = '#d8b03a'; g.fillRect(x - w / 2 + 0.5, y + 3.5, (w - 1) * (e.cargo / d.capacity), 2); }
-        if (e.kills >= 3) { g.fillStyle = '#ffd84a'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText(e.kills >= 7 ? '★★' : '★', x, y - 3); }
-      }
-    }
-    // Yig'ilish nuqtasi
-    if (!PXM) for (const id of sel) {
-      const b = S.byId.get(id);
-      if (!b || b.t !== 'b' || !b.rally || b.owner !== 0) continue;
-      const [ax, ay] = P(b.x, b.y), [bx, by] = P(b.rally.x, b.rally.y);
-      g.strokeStyle = 'rgba(125,255,125,0.7)'; g.setLineDash([5, 4]); g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
-      g.fillStyle = '#7dff7d'; g.beginPath(); g.ellipse(bx, by, 5, 2.5, 0, 0, 7); g.fill();
-    }
-
     // Snaryadlar
+    stats.layers.push('projectiles');
     for (const p of S.projectiles) {
       const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
       if (tx < 0 || ty < 0 || tx >= S.W || ty >= S.H || !S.visible[ty * S.W + tx]) continue;
@@ -1598,6 +1601,7 @@ TB.R = (function () {
     }
 
     // Superqurol zarbalari
+    stats.layers.push('effects');
     for (const st of S.strikes || []) {
       const [x, y] = P(st.x, st.y);
       const r = st.radius * T;
@@ -1657,6 +1661,7 @@ TB.R = (function () {
       g.restore();
     }
 
+    stats.layers.push('fog');
     // Yumshoq tuman (past aniqlikdagi rasm + bilinear kattalashtirish)
     const fd = fogImg.data;
     const FW = S.W + 4;
@@ -1674,6 +1679,100 @@ TB.R = (function () {
     g.drawImage(fogCanvas, -2, -2);
     g.restore();
 
+    // HP va UI belgilari tumandan keyin chiziladi: tuman ularni yopmasin
+    stats.layers.push('hp');
+    // Ikonkalar va HP chiziqlari
+    if (PXM) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      for (const it of list) {
+        const e = it.e;
+        if (!e) continue;
+        const d = TB.E.def(e);
+        const isSel = sel.has(e.id), hover = ui.hoverId === e.id;
+        if (e.t === 'b') {
+          const [x, y] = L(e.x, e.y, B_HEIGHT[e.kind] + 8 + (e.floors > 1 ? (e.floors - 1) * 14 : 0));
+          // Qum-ruda bozori: keyingi daromadgacha taymer (oltin chiziq)
+          if (d.income && e.owner < 2 && e.built >= 1 && (e.owner === 0 || TB.E.visibleToPlayer(S, e))) {
+            const w = Math.round(18 * Z), f = (e.incT || 0) / d.income.every;
+            g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y + 4, w + 2, 4);
+            g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 5, Math.max(1, Math.round(w * f)), 2);
+          }
+          if (e.repairing && (time * 3) % 1 < 0.6) TB.PX.glyph(g, 'wrench', x - 7, y - 7, '#f4f2ea');
+          if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1 && (time * 2.5) % 1 < 0.6) TB.PX.glyph(g, 'bolt', x + 4, y - 7, '#f0cd45');
+          // Garnizondagi askarlar soni piksel shriftda (masalan, 3/5)
+          if (e.garrison && e.garrison.length) {
+            const txt = e.garrison.length + '/' + TB.E.garCap(e), tw = txt.length * 4 + 1;
+            g.fillStyle = '#10140e'; g.fillRect(Math.round(x - tw / 2) - 1, y - 9, tw + 1, 7);
+            TB.PX.text(g, txt, x, y - 8, TB.TEAMS[e.owner].light, 1, true);
+          }
+          if (!isSel && !hover && e.hp >= d.hp) continue;
+          const w = (e.w + e.h) * T * 0.45 * Z;
+          hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
+        } else {
+          // Tanlangan birlik ustida burchak qavslari (yerdagi halqa tank ostida ko'rinmay qoladi)
+          if (isSel && !d.infantry) {
+            const [ux, uy] = L(e.x, e.y, TB.alt(d, e)), r = Math.round((d.radius + 3) * Z);
+            const x0 = ux - r, x1 = ux + r, y0 = Math.round(uy - r * 1.3), y1 = Math.round(uy + r * 0.5);
+            g.fillStyle = e.owner === 0 ? '#9cff9c' : '#ec6a50';
+            for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+              g.fillRect(sx > 0 ? cx : cx - 2, cy, 3, 1); g.fillRect(cx, sy > 0 ? cy : cy - 2, 1, 3);
+            }
+          }
+          if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
+          if (!isSel && !hover && e.owner !== 0) continue;
+          const h = (d.infantry ? 16 : 20 + d.radius * 0.4) + TB.alt(d, e);
+          const [x, y] = L(e.x, e.y, h);
+          const w = Math.round((d.infantry ? 12 : d.radius * 2.4) * Z);
+          hpBarPx(g, x - w / 2, y, w, e.hp / d.hp);
+          if (d.shield) { const sw = Math.round(w * Math.max(0, e.shield || 0) / d.shield.max); g.fillStyle = '#0e0c0a'; g.fillRect(Math.round(x - w / 2) - 1, y - 3, Math.round(w) + 2, 2); g.fillStyle = '#7fd6ff'; g.fillRect(Math.round(x - w / 2), y - 3, sw, 1); }
+          if (e.kind === 'harvester' && isSel) { g.fillStyle = '#f0cd45'; g.fillRect(Math.round(x - w / 2), y + 3, Math.round(w * (e.cargo / d.capacity)), 1); }
+          if (e.kills >= 3) { TB.PX.glyph(g, 'star', x - (e.kills >= 7 ? 4 : 1), y - 4, '#f0cd45'); if (e.kills >= 7) TB.PX.glyph(g, 'star', x + 1, y - 4, '#f0cd45'); }
+        }
+      }
+      for (const id of sel) {
+        const b = S.byId.get(id);
+        if (!b || b.t !== 'b' || !b.rally || b.owner !== 0) continue;
+        const [ax, ay] = L(b.x, b.y), [bx, by] = L(b.rally.x, b.rally.y);
+        TB.PX.line(g, ax, ay, bx, by, '#9cff9c', true);
+        TB.PX.ellipse(g, bx, by, 3, 2, '#9cff9c');
+      }
+      g.setTransform(zoom, 0, 0, zoom, 0, 0);
+    } else for (const it of list) {
+      const e = it.e;
+      if (!e) continue;
+      const d = TB.E.def(e);
+      const isSel = sel.has(e.id), hover = ui.hoverId === e.id;
+      if (e.t === 'b') {
+        const [x, y] = P(e.x, e.y, B_HEIGHT[e.kind] + 8);
+        if (e.repairing) { g.font = '14px sans-serif'; g.textAlign = 'center'; g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 6); g.fillText('🔧', x - 10, y - 4); g.globalAlpha = 1; }
+        if (e.owner === 0 && d.power < 0 && S.players[0].lowPower && e.built >= 1) {
+          g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillStyle = `rgba(255,220,0,${0.5 + 0.5 * Math.sin(time * 5)})`; g.fillText('⚡', x + 10, y - 4);
+        }
+        if (!isSel && !hover && e.hp >= d.hp) continue;
+        const w = (e.w + e.h) * T * 0.45;
+        hpBar(g, x - w / 2, y, w, e.hp / d.hp);
+      } else {
+        if (!isSel && !hover && e.hp >= d.hp * 0.999) continue;
+        if (!isSel && !hover && e.owner !== 0) continue;
+        const h = (d.infantry ? 22 : 20 + d.radius * 0.4) + TB.alt(d, e);
+        const [x, y] = P(e.x, e.y, h);
+        const w = d.infantry ? 16 : d.radius * 2.4;
+        hpBar(g, x - w / 2, y, w, e.hp / d.hp);
+        if (e.kind === 'harvester' && isSel) { g.fillStyle = '#d8b03a'; g.fillRect(x - w / 2 + 0.5, y + 3.5, (w - 1) * (e.cargo / d.capacity), 2); }
+        if (e.kills >= 3) { g.fillStyle = '#ffd84a'; g.font = '9px sans-serif'; g.textAlign = 'center'; g.fillText(e.kills >= 7 ? '★★' : '★', x, y - 3); }
+      }
+    }
+    // Yig'ilish nuqtasi
+    if (!PXM) for (const id of sel) {
+      const b = S.byId.get(id);
+      if (!b || b.t !== 'b' || !b.rally || b.owner !== 0) continue;
+      const [ax, ay] = P(b.x, b.y), [bx, by] = P(b.rally.x, b.rally.y);
+      g.strokeStyle = 'rgba(125,255,125,0.7)'; g.setLineDash([5, 4]); g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#7dff7d'; g.beginPath(); g.ellipse(bx, by, 5, 2.5, 0, 0, 7); g.fill();
+    }
+
+    stats.layers.push('ui');
     // Ekran effektlari
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (PXM) { /* piksel-art: vinyetkasiz */ } else if (!vignette || vignette.width !== vw || vignette.height !== vh) {
@@ -1822,7 +1921,8 @@ TB.R = (function () {
       if (S.ore[i] > 0 && S.explored[i]) g.fillRect(x, y, 1, 1);
     }
     for (const e of S.entities) {
-      if (e.dead || e.t !== 'b' || !TB.E.visibleToPlayer(S, e)) continue;
+      // Köprik yerda neytral bino emas: mini-xaritada uning rangi qoplamasin
+      if (e.dead || e.t !== 'b' || e.kind === 'bridge' || !TB.E.visibleToPlayer(S, e)) continue;
       g.fillStyle = TB.TEAMS[e.owner].mini;
       g.fillRect(e.tx, e.ty, e.w, e.h);
     }
@@ -1844,5 +1944,13 @@ TB.R = (function () {
     g.strokeRect(Math.round((cam.x - R.x0) * kx) + 0.5, Math.round((cam.y - R.y0) * ky) + 0.5, Math.round(VW * kx), Math.round(VH * ky));
   }
 
-  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC };
+  // Sinov uchun: soya niqobining eng yuqori alpha qiymati (0..255)
+  function maskAlphaMax() {
+    if (!shMask) return 0;
+    const d = shCtx.getImageData(0, 0, shMask.width, shMask.height).data;
+    let mx = 0;
+    for (let o = 3; o < d.length; o += 4) if (d[o] > mx) mx = d[o];
+    return mx;
+  }
+  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax };
 })();
