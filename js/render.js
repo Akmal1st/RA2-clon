@@ -367,6 +367,20 @@ TB.R = (function () {
         shallow: ['#4f7f99', '#5b8fa8', '#6a9fb8', '#7ab0c6', '#8cc2d4', '#a0d2e0'].map(hx),
       });
     }
+    if (TB.STYLE_I) {
+      // "Ink-art" (Akmal, 2026-12-23): iliq qog'oz foni, grafit siyoh, past kontrastli dot-grid zamin
+      Object.assign(RAMP, {
+        grass: ['#e4e0d6', '#e8e4da', '#ece8de', '#efebe2', '#f2f0eb', '#f5f3ee'].map(hx),
+        dry: ['#e0dacb', '#e5dfd0', '#ebe5d6', '#efe9dc', '#f2eee3', '#f5f2ea'].map(hx),
+        dirt: ['#dcd6c8', '#e2dccf', '#e8e2d5', '#ece7dc', '#f0ebe1', '#f4f1ea'].map(hx),
+        sand: ['#e6e0d2', '#ebe6d9', '#f0ebe0', '#f3efe6', '#f5f2eb', '#f8f6f1'].map(hx),
+        gravel: ['#d8d3c6', '#dfd9cc', '#e6e0d3', '#ebe6da', '#efebe1', '#f3f0e8'].map(hx),
+        forest: ['#d0cbbd', '#d8d2c4', '#e0dacc', '#e6e0d3', '#ebe6da', '#efebe2'].map(hx),
+        chasm: ['#2c2a26', '#34312d', '#3d3a35', '#47443e', '#524f47', '#5e5a52'].map(hx),
+        deep: ['#cdd3d6', '#d5dade', '#dde2e5', '#e3e8eb', '#e9edef', '#eff2f3'].map(hx),
+        shallow: ['#dbe1e3', '#e1e6e8', '#e7ecee', '#edf1f2', '#f1f4f5', '#f6f8f8'].map(hx),
+      });
+    }
     if (TB.STYLE_S) {
       // "Sovuq vodiy": qorong'i ko'k-yashil tosh, kechki yorug'lik
       Object.assign(RAMP, {
@@ -673,19 +687,36 @@ TB.R = (function () {
   function loadSpr() {
     if (sprLoaded) return; sprLoaded = true;
     const set = TB.STYLE_S ? 'cold' : 'warm';
-    for (const k of ['hq', 'power', 'refinery', 'barracks', 'factory', 'radar', 'tech']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; }
+    // ?proto=1: radar va refinery yangi uslubdagi prototiplar bilan almashtiriladi (faqat sinov)
+    const proto = /[?&]proto=1\b/.test(location.search);
+    for (const k of ['hq', 'power', 'barracks', 'factory', 'tech']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; }
+    // prototiplar: har fraksiya uchun alohida san'at (ko'k va qizil)
+    for (const k of ['radar', 'refinery']) {
+      for (const fac of ['blue', 'red']) { const im = new Image(); im.src = `img/sprite/proto/${k}-${fac}-${set}.png`; SPR[`${k}-${fac}`] = im; }
+    }
+    if (!proto) { for (const k of ['radar', 'refinery']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; } }
+    // ?fsty=1: har fraksiya o'z uslubida (Ittifoq = Futuristik, Legion = Sanoat), hq va power uchun
+    for (const fac of ['ittifoq', 'legion']) for (const k of ['hq', 'power']) { const im = new Image(); im.src = `img/sprite/faction/${fac}-${k}-${set}.png`; SPR[`${fac}-${k}`] = im; }
   }
   // Qaytaradi: true, agar bino sprite bilan chizilgan bo'lsa (faqat sinov uslublarida)
   function drawSprBuilding(g, e, L, sh) {
     if (!(TB.STYLE_T || TB.STYLE_S)) return false;
     loadSpr();
-    const im = SPR[e.kind];
+    const tmF = TB.TEAMS[e.owner];
+    const protoKind = (e.kind === 'radar' || e.kind === 'refinery') && /[?&]proto=1\b/.test(location.search);
+    const fstyKind = (e.kind === 'hq' || e.kind === 'power') && /[?&]fsty=1\b/.test(location.search);
+    const im = protoKind ? SPR[`${e.kind}-${tmF && tmF.id === 1 ? 'red' : 'blue'}`]
+      : fstyKind ? SPR[`${tmF && tmF.id === 1 ? 'legion' : 'ittifoq'}-${e.kind}`]
+      : SPR[e.kind];
     if (!im || !im.complete || !im.naturalWidth) return false;
     const d = TB.BUILDINGS[e.kind], T = TB.TILE;
     const left = L(e.tx * T, (e.ty + d.h) * T), right = L((e.tx + d.w) * T, e.ty * T), bot = L((e.tx + d.w) * T, (e.ty + d.h) * T);
     const fw = right[0] - left[0];                                  // footprint'ning ekran kengligi
-    const w = Math.round(fw), h = Math.round(w * im.naturalHeight / im.naturalWidth);
-    const x = Math.round(left[0]), y = Math.round(bot[1] - h);      // pastki chekka footprint'ning pastki burchagiga
+    // Qo'shni binolar va birliklar orasida bo'shliq qolishi uchun sprite footprint'dan kichikroq (82%)
+    // HQ va stansiya (fsty) old qo'shnisini yopmasligi uchun kichikroq chiziladi
+    const sc = (protoKind || fstyKind) ? 0.66 : 0.82;
+    const w = Math.round(fw * sc), h = Math.round(w * im.naturalHeight / im.naturalWidth);
+    const x = Math.round((left[0] + right[0]) / 2 - w / 2), y = Math.round(bot[1] - h - fw * 0.09); // pastki markaz footprint'ning old tomonida
     const top = L(e.tx * T, e.ty * T)[1];
     if (sh) {                                                       // soya: faqat footprint ichida, o'yin yo'nalishida
       const tp = L(e.tx * T, e.ty * T), rt = L((e.tx + d.w) * T, e.ty * T), bt = L((e.tx + d.w) * T, (e.ty + d.h) * T), lf = L(e.tx * T, (e.ty + d.h) * T);
@@ -694,13 +725,7 @@ TB.R = (function () {
       return true;
     }
     g.drawImage(im, x, y, w, h);
-    // fraksiya rangi: tom chetiga tikilgan bayroqcha (ko'k kvadrat emas)
-    const tm = TB.TEAMS[e.owner];
-    if (tm) {
-      const fx = Math.round(x + w * 0.5), fy = Math.round(y + h * 0.08);
-      g.fillStyle = '#2a2a2a'; g.fillRect(fx, fy, 1, Math.max(6, Math.round(h * 0.16)));
-      g.fillStyle = tm.color; g.fillRect(fx + 1, fy, Math.max(4, Math.round(w * 0.06)), Math.max(3, Math.round(h * 0.05)));
-    }
+    // fraksiya rangi: san'at ichida (ko'k yoki qizil versiya), bayroqcha va chiziq yo'q
     return true;
   }
   function drawBuilding(g, kind, tm, tx, ty, w, h, time, b, sh = false) {

@@ -119,12 +119,14 @@ TB.VX = (function () {
   };
   // "Quyoshli tosh" sinov uslubi (docs/yangi-uslub.md): ?uslub=quyosh bilan yoqiladi
   const STYLE = ((location.search.match(/[?&]uslub=(\w+)/) || [])[1]) || '';
-  const STYLE_Q = STYLE === 'quyosh', STYLE_T = STYLE === 'terrakota';
-  TB.STYLE = STYLE; TB.STYLE_Q = STYLE_Q; TB.STYLE_T = STYLE_T;
+  const STYLE_Q = STYLE === 'quyosh', STYLE_T = STYLE === 'terrakota', STYLE_S = STYLE === 'sovuq', STYLE_P = STYLE === 'pastel', STYLE_I = STYLE === 'ink';
+  TB.STYLE = STYLE; TB.STYLE_Q = STYLE_Q; TB.STYLE_T = STYLE_T; TB.STYLE_S = STYLE_S; TB.STYLE_P = STYLE_P; TB.STYLE_I = STYLE_I;
   // Ramp rangini iliq zaytun tonga o'tkazadi va biroz yoritadi
   const toHex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   const qTone = (c) => mix(c, [140, 125, 82], 0.2).map((v) => Math.min(255, Math.round(v * 1.04)));
-  const tTone = (c) => mix(c, [176, 110, 62], 0.22).map((v) => Math.min(255, Math.round(v * 1.06)));
+  const sTone = (c) => mix(c, [40, 52, 72], 0.12).map((v) => Math.round(v * 0.95));
+  const pTone = (c) => mix(c, [250, 250, 246], 0.3);
+  const tTone = (c) => mix(c, [176, 110, 62], 0.07).map((v) => Math.min(255, Math.round(v * 1.06)));
   const QTEAM = {
     0: { r: ['#1a3354', '#2b5a92', '#3f7fc4', '#6aa0dc', '#a6cbef'], b: ['#1a3354', '#2b5a92', '#3f7fc4', '#6aa0dc', '#a6cbef'] },
     1: { r: ['#4a1a16', '#8c2e28', '#c4433a', '#dc6e5f', '#f2a79a'], b: ['#4a1a16', '#8c2e28', '#c4433a', '#dc6e5f', '#f2a79a'] },
@@ -138,8 +140,8 @@ TB.VX = (function () {
       if (m.glow) { const c = hex(m.glow); out[k] = { r: [c, c, c, c, c], hl: mix(c, [255, 255, 255], 0.6), glow: true }; continue; }
       let r = m.r, hl = m.hl;
       if (m.team !== undefined) { const t = TEAM_R[team] || TEAM_R[2]; r = m.team ? t.b : t.r; hl = '#ffffff'; }
-      if (STYLE_Q || STYLE_T) {
-        const tone = STYLE_T ? tTone : qTone;
+      if (STYLE_Q || STYLE_T || STYLE_S || STYLE_P) {
+        const tone = STYLE_T ? tTone : STYLE_S ? sTone : STYLE_P ? pTone : qTone;
         if (m.team !== undefined && QTEAM[team]) { r = QTEAM[team].r; hl = '#ffffff'; }
         else if (r) { r = r.map((c) => toHex(tone(typeof c === 'string' ? hex(c) : c))); hl = hl ? toHex(tone(hex(hl))) : hl; }
       }

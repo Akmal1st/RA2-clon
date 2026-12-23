@@ -30,8 +30,45 @@ TB.VXB = (function () {
   const light = (on, c = M.lightY) => (on ? c : M.dark);
 
   const DEF = {
-    // Shtab: qo'mondonlik bloki, qiya tom, minora va antenna, qurilish krani
+    // Shtab (yangi uslub, sinov): tekis tom, ventilyatorlar, panjara, antenna, kirish soyabon, yorug' derazalar
     hq(on) {
+      if (!(TB.STYLE_T || TB.STYLE_S)) return DEF.hqClassic(on);
+      const m = VX.model(96, 96, 64);
+      base(m, 48, 48);
+      // devor: panellar (ikki rangli yo'llar)
+      m.box(-34, 30, -34, 34, 2, 22, M.concrete);
+      for (let x = -34; x < 30; x += 8) m.paint(x, x + 0.6, -34, 34, 2, 22, M.steel, () => true);
+      // tekis tom va tom bo'ylab panjara
+      m.box(-36, 32, -36, 36, 22, 24, M.roof);
+      m.paint(-36, 32, -36, -35.4, 24, 26, M.steel, () => true);
+      m.paint(-36, 32, 35.4, 36, 24, 26, M.steel, () => true);
+      m.paint(-36, -35.4, -36, 36, 24, 26, M.steel, () => true);
+      m.paint(31.4, 32, -36, 36, 24, 26, M.steel, () => true);
+      // tom ventilyatorlari
+      m.box(-22, -14, -18, -10, 24, 28, M.steel);
+      m.box(-22, -14, -18, -10, 28, 29, M.dark);
+      m.box(4, 10, 6, 12, 24, 27, M.steel);
+      m.box(4, 10, 6, 12, 27, 28, M.dark);
+      // antenna va qizil chiroq
+      m.rod(20, -24, 24, 20, -24, 60, 0.6, M.steel);
+      m.box(19, 21, -25, -23, 60, 62, light(on, M.lightR));
+      // derazalar (yoritilgan bo'lsa sariq)
+      windowsY(m, -30, 26, 34, 8, 18, 6, on ? M.lightY : M.glass);
+      windowsX(m, 30, -30, 30, 8, 18, 6, on ? M.lightY : M.glass);
+      // kirish soyabon va yo'lka
+      m.box(30, 44, 8, 30, 2, 12, M.concrete);
+      m.box(42, 44.5, 13, 25, 2, 10, M.dark);
+      m.box(36, 46, 10, 28, 12, 13.5, M.team);             // soyabon
+      m.rod(46, 10, 0, 46, 10, 12, 0.5, M.steel);
+      m.rod(46, 28, 0, 46, 28, 12, 0.5, M.steel);
+      hazard(m, 34, 46, 6, 32, 2, 2.6);
+      // kran ustuni (saqlanadi)
+      m.rod(16, -24, 36, 16, -24, 50, 1.4, M.rust);
+      m.rod(16, -24, 50, 40, -24, 50, 1, M.rust);
+      emblem(m, -6, 10, 36, 7);
+      return { body: m, h: 64 };
+    },
+    hqClassic(on) {
       const m = VX.model(96, 96, 64);
       base(m, 48, 48);
       m.box(-34, 30, -34, 34, 2, 24, M.concrete);
@@ -577,12 +614,174 @@ TB.VXB = (function () {
   }
 
   // states: frac (0..4 qurilish, 5 butun), dmg (0/1/2), on (chiroq), charge (superqurol)
+  // ---------- Yangi uslub (sinov): asosiy binolar, qayta chizilgan siluet ----------
+  // Eski modellarga tegilmaydi; yangi shakllar ?uslub=terrakota / ?uslub=sovuq da ishlaydi.
+  // 1.5x o'lcham (sinov): koordinata va o'lchamlar ko'paytiriladi, material raqami o'zgarmaydi
+  const SCL_F = 1.5;
+  const MAT_IDX = { box: 6, paint: 6, fill: 6, rod: 7, slope: 7, cylZ: 5, cylY: 5, cylX: 5, sphere: 4 };
+  function SCL(m) {
+    return new Proxy({}, { get(_, name) {
+      if (typeof m[name] !== 'function') return m[name];
+      const mi = MAT_IDX[name];
+      return (...args) => m[name](...args.map((v, i) => {
+        if (typeof v === 'function') return (...q) => v(...q.map((z) => z / SCL_F));
+        if (typeof v === 'number' && i !== mi) return v * SCL_F;
+        return v;
+      }));
+    } });
+  }
+  const SN = {
+    // Shtab: qo'mondonlik minorasi, tepada vertolyot maydoni, alohida derazalar, quvurlar, idishlar
+    hq(on) {
+      const m0 = VX.model(144, 144, 96), m = SCL(m0);
+      base(m, 48, 48, 3);
+      m.box(-34, 26, -30, 30, 3, 6, M.dark);                         // asfalt yostig'i
+      for (let y = -28; y <= 28; y += 4) m.paint(-34, -33, y, y + 1, 3, 3.2, M.gold, () => true);
+      m.box(-30, 26, -28, 26, 3, 20, M.concrete);                    // devor (qumrang beton)
+      m.box(-30, 26, -28, 26, 20, 21, M.white);                      // yuqori qirra (yorqin)
+      m.box(-31, 27, -29, 27, 21, 23, M.roof);                       // tom (to'q metall)
+      for (let x = -28; x < 26; x += 6) m.box(x, x + 0.8, -28.8, -28, 4, 20, M.steel); // vertikal panel chiziqlari
+      for (let x = -26; x <= 22; x += 6) for (let z = 7; z < 18; z += 5) m.box(x, x + 3, -28.8, -28.2, z, z + 3, on ? M.lightY : M.glass); // alohida derazalar
+      m.box(-6, -26, -26, 26, 6, 14, M.white);                       // ayvon ostki qismi
+      m.box(-34, -30, 14, 22, 3, 14, M.roof);                        // burchak bloki
+      m.box(18, 27, -28, -26, 6, 14, M.dark);                        // kirish eshigi
+      m.box(19, 26, -28.4, -27.4, 22, 23, M.white);
+      // boshqaruv minorasi va vertolyot maydoni
+      m.box(-18, -6, -22, -10, 23, 52, M.concrete);
+      m.box(-18, -6, -22, -10, 52, 53, M.white);
+      m.box(-17, -7, -21.4, -10.6, 30, 46, M.glass);                 // minora oynalari
+      m.box(-22, -2, -26, -6, 53, 54, M.team);                       // vertolyot maydoni
+      m.box(-15, -9, -22, -14, 54, 55, M.white);                     // H belgisi
+      m.rod(-12, -14, 54, -12, -14, 72, 0.8, M.steel);               // antenna
+      m.box(-13, -11, -15, -13, 72, 74, light(on, M.lightR));
+      // quvurlar, ventilyatorlar, barrel va yashiklar
+      m.rod(-30, -24, 23, -30, 26, 23, 0.7, M.rust);
+      m.rod(-30, 26, 23, 26, 26, 23, 0.7, M.rust);
+      m.box(4, 10, 6, 12, 23, 26, M.steel); m.box(4, 10, 6, 12, 26, 27, M.dark);
+      m.cylZ(34, 6, 3.5, 3, 9, M.rust); m.cylZ(34, 12, 3.5, 3, 9, M.rust);
+      m.box(30, 35, -20, -15, 3, 8, M.wood);
+      m.rod(-34, -28, 3, -34, -28, 24, 0.4, M.dark);                 // narvon
+      emblem(m, -4, 2, 36, 5);
+      m.box(36, 47, 14, 26, 3, 5, M.dark);                           // yo'lka
+      return { body: m0, h: 96 };
+    },
+    // Elektr stansiyasi: turbina zali, transformatorlar, kabellar, tutun quvuri
+    power(on) {
+      const m0 = VX.model(144, 144, 96), m = SCL(m0);
+      base(m, 30, 30, 3);
+      m.box(-28, 26, -26, 26, 3, 5, M.dark);                         // asfalt yostig'i
+      for (let x = -26; x < 26; x += 8) m.box(x, x + 0.8, -26, -25, 3, 3.6, M.gold); // sariq belgilar
+      m.box(-24, 18, -22, 16, 5, 16, M.concrete);                    // turbina zali
+      m.box(-24, 18, -22, 16, 16, 17, M.white);                      // yuqori qirra
+      m.box(-25, 19, -23, 17, 17, 19, M.roof);                       // metall tom
+      for (let x = -18; x <= 12; x += 10) m.cylY(x, 9, 5, -22, -21, M.steel); // turbina korpuslari (old devor)
+      for (let x = -18; x <= 12; x += 10) m.cylY(x, 9, 2, -22.5, -21.5, M.white); // flanslar
+      for (let x = -20; x <= 16; x += 6) m.box(x, x + 3, -22.8, -22.2, 6, 12, on ? M.lightY : M.glass); // derazalar
+      m.box(-24, -12, 18, 26, 5, 14, M.olive);                       // transformator
+      m.box(-24, -12, 18, 26, 14, 15, M.roof);
+      m.box(-10, -2, 18, 26, 5, 12, M.olive);
+      m.box(-10, -2, 18, 26, 12, 13, M.roof);
+      m.rod(-12, 22, 9, 18, 22, 9, 0.5, M.dark);                     // kabellar
+      m.rod(18, 22, 9, 24, 14, 12, 0.5, M.dark);
+      m.cylZ(22, -12, 7, 3, 14, M.steel);                            // suv rezervuari
+      m.cylZ(22, -12, 7, 14, 15, M.white);
+      m.rod(-6, 22, 19, -6, 22, 50, 1.6, M.steel);                   // tutun quvuri
+      m.rod(-6, 22, 46, -6, 22, 50, 2.2, M.lightR);
+      m.rod(-8, -18, 17, -8, -18, 26, 0.4, M.dark);                  // ustunlar
+      m.box(-30, -28, -4, 4, 3, 10, M.rust);                         // bak
+      m.cylZ(-30, -4, 4, 10, 12, M.white);
+      m.box(-30, -24, -18, -14, 3, 4, M.steel);                      // yashik
+      m.box(-22, -8, -14, -10, 3, 4, M.wood);
+      m.box(-14, -8, -30, -26, 3, 6, M.dark);
+      return { body: m0, h: 96 };
+    },
+    // Ruda zavodi: past quti zal, ikki yumaloq silos, konveyer ko'prigi
+    refinery(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 30, 30, 3);
+      m.box(-28, 4, -20, 20, 3, 16, M.roof);
+      m.paint(-28, 4, -20, -19.4, 4, 16, M.team, () => true);
+      m.cylZ(-14, 26, 8, 3, 30, M.steel);
+      m.cylZ(-14, 26, 8, 30, 31, M.dark);
+      m.cylZ(8, 22, 6, 3, 24, M.steel);
+      m.cylZ(8, 22, 6, 24, 25, M.dark);
+      m.rod(4, -10, 16, 22, -10, 16, 1.2, M.rust);                   // konveyer ko'prigi
+      m.box(8, 22, -12, -8, 14, 16, M.rust);
+      m.rod(-20, -10, 16, -20, -10, 40, 1.2, M.dark);
+      m.box(-22, -18, -12, -8, 40, 42, light(on, M.lightR));
+      return { body: m0, h: 64 };
+    },
+    // Robot zavodi: uzun tekis blok, old tomonda ochiq eshiklar, tomida kran
+    barracks(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 30, 30, 3);
+      m.box(-28, 24, -20, 20, 3, 18, M.concrete);
+      for (let x = -28; x < 24; x += 13) m.box(x, x + 6, -20.5, -20, 4, 13, M.dark); // eshiklar
+      m.box(-30, 26, -22, 22, 18, 20, M.roof);
+      m.rod(12, 0, 20, 12, 0, 36, 1, M.rust);                        // kran
+      m.rod(-14, 0, 36, 18, 0, 36, 1, M.rust);
+      m.box(-24, -18, 8, 12, 20, 22, M.team);                        // rang belgisi
+      m.box(14, 18, 14, 18, 20, 24, light(on, M.lightG));
+      return { body: m0, h: 64 };
+    },
+    // Texnika zavodi: arrasimon (tishli) tom, katta eshik, tomda chiroq
+    factory(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 40, 30, 3);
+      m.box(-36, 30, -24, 24, 3, 14, M.concrete);
+      for (let x = -36; x < 30; x += 12) {
+        m.slope(x, x + 12, -24, 24, 14, 22, 0, M.roof);
+        m.box(x, x + 1, -24, 24, 22, 23, M.steel);                  // tishlar qirrasi
+      }
+      m.box(-18, 12, -24.5, -23.5, 3, 16, M.dark);                   // katta eshik
+      m.paint(-36, 30, -24.6, -24, 14, 15, M.team, () => true);
+      m.box(-30, -22, 8, 16, 14, 15, light(on, M.lightY));
+      return { body: m0, h: 64 };
+    },
+    // Radar: panjara mast va tepada burchakli antenna, pastda kichik blok
+    radar(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 30, 30, 3);
+      m.box(-14, 14, -14, 14, 3, 10, M.concrete);
+      m.rod(0, 0, 10, 0, 0, 44, 1.4, M.steel);                       // mast
+      m.rod(-8, -8, 14, 0, 0, 44, 0.6, M.dark);
+      m.rod(8, 8, 14, 0, 0, 44, 0.6, M.dark);
+      m.slope(-14, 14, -14, 14, 44, 56, 0, M.steel);                 // burchakli antenna
+      m.box(-2, 2, -2, 2, 56, 58, light(on, M.lightR));
+      m.box(-10, 10, -10, 10, 10, 14, M.team);
+      return { body: m0, h: 64 };
+    },
+    // Tadqiqot markazi: yumaloq shisha gumbaz, pastda ochiq ayvon
+    tech(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 30, 30, 3);
+      m.box(-22, 22, -22, 22, 3, 14, M.white);
+      m.box(-24, 24, -24, 24, 14, 16, M.team);                       // yuqori belbog'
+      m.sphere(0, 0, 16, 16, M.glass, 16);
+      m.rod(0, 0, 30, 0, 0, 40, 0.8, M.steel);
+      m.box(-1.5, 1.5, -1.5, 1.5, 40, 42, light(on, M.lightB));
+      return { body: m0, h: 64 };
+    },
+    // Ta'mirlash ustaxonasi: ochiq ayvonli garaj, ustida tabelka
+    depot(on) {
+      const m0 = VX.model(96, 96, 64), m = m0;
+      base(m, 30, 30, 3);
+      m.box(-26, 26, -20, 20, 3, 16, M.concrete);
+      m.box(-26, 26, -20, 20, 16, 18, M.roof);
+      m.box(-22, 22, -20, -10, 4, 16, M.dark);                       // ochiq ayvon
+      m.box(-22, 22, 4, 20, 4, 4.5, M.steel);
+      m.box(-6, 6, 10, 20, 18, 22, M.team);                          // tabela
+      m.box(-18, -10, -22, -18, 4, 9, light(on, M.lightY));
+      return { body: m0, h: 64 };
+    },
+  };
+
   function get(kind, stage, dmg, on, charge = 0) {
     const ck = charge > 0.99 ? 2 : charge > 0.5 ? 1 : 0;
     const k = [kind, stage, dmg, on ? 1 : 0, ck].join('|');
     let r = built.get(k);
     if (r) return r;
-    const fn = DEF[kind];
+    const fn = ((TB.STYLE_T || TB.STYLE_S) && SN[kind]) || DEF[kind];
     if (!fn) return null;
     const src = fn.call(DEF, on, ck === 2 ? 1 : ck === 1 ? 0.6 : 0);
     let body = src.body;
