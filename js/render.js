@@ -458,7 +458,8 @@ TB.R = (function () {
       const k = (py & 255) * N + (px & 255);
       const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
       const jarNear = TB.STYLE_I && (tAt(tx0, ty0) === 6 || tAt(tx0 + 1, ty0) === 6 || tAt(tx0 - 1, ty0) === 6 || tAt(tx0, ty0 + 1) === 6 || tAt(tx0, ty0 - 1) === 6);
-      const ox = jarNear ? 0 : (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = jarNear ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
+      const am = TB.STYLE_I ? amp * 0.3 : amp; // ink: ko'l va qirg'oq shovqini kamaytirildi (silliq kontur)
+      const ox = jarNear ? 0 : (nWarp[k] - 0.5) * am + (nWarp2[k] - 0.5) * am * 1.4, oy = jarNear ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * am + (nWarp2[(k + 4111) & 65535] - 0.5) * am * 1.4;
       const t = tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
       // chegara katagi (to'rtburchakdan tashqari) qirra yonida siljishsiz katakka almashtiriladi
       return t === 5 ? tAt(Math.floor(wx / T), Math.floor(wy / T)) : t;
@@ -657,6 +658,9 @@ TB.R = (function () {
         stoneCache.set(seed, out); return out;
       };
       const hAt = (i) => S.height[i];
+      // ko'prik kataklari va ularga tutash chekka: u yerda tosh qo'yilmaydi
+      const brT = new Set();
+      for (const e of S.entities || []) if (e.kind === 'bridge') for (const t of e.tiles) brT.add(t);
       for (let y = 0; y < Hh - 1; y++) for (let x = 0; x < W - 1; x++) {
         const i = y * W + x, h = hAt(i);
         if (S.terrain[i] === TB.T.CHASM || S.terrain[i] === 2) continue;
@@ -671,8 +675,8 @@ TB.R = (function () {
           const pair = (k % 2) ? 0.18 : -0.12; // juft toshlar: pastroq ikkinchi qator
           const sc = 0.8 + ((seed * 37) % 10) / 40;
           const dest = [];
-          if (dx) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
-          if (dy) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
+          if (dx && !brT.has(i + 1)) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
+          if (dy && !brT.has(i + W)) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
           if (bx) dest.push([x * T, (y + f) * T, false]);
           if (by) dest.push([(x + f) * T, y * T, false]);
           for (const [wx, wy, sink] of dest) {
@@ -1313,7 +1317,8 @@ TB.R = (function () {
     const ax = along ? x0 - m : x0 + 3, ay = along ? y0 + 3 : y0 - m, bx = along ? x1 + m : x1 - 3, by = along ? y1 - 3 : y1 + m;
     const P = [L(ax, ay), L(bx, ay), L(bx, by), L(ax, by)];
     const f = e.hp / TB.BUILDINGS.bridge.hp, dk = f < 0.5 ? 0.75 : 1;
-    const col = (r, gg, b) => `rgb(${r * dk | 0},${gg * dk | 0},${b * dk | 0})`;
+    // ink: qog'oz rangli taxta, grafit kontur va panjara
+    const col = TB.STYLE_I ? (r) => (r > 100 ? '#f2f0eb' : '#1e2022') : (r, gg, b) => `rgb(${r * dk | 0},${gg * dk | 0},${b * dk | 0})`;
     const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fill(); };
     const drop = (p, d) => [p[0], p[1] + d];
     // tayanchlar (old tomondagi qirra ostida)
