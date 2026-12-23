@@ -289,6 +289,7 @@ TB.UI = (function () {
     const LONG_PRESS = 450;
     const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
     if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    document.querySelector('#game').addEventListener('pointerdown', () => document.body.classList.remove('dock-open'));
     if (TB.STYLE_I) document.body.classList.add('ink'); // ink-art: panel va tugmalar qog'oz uslubida
     const markTouch = () => { touchUntil = performance.now() + 1500; if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } };
     document.addEventListener('touchstart', markTouch, { passive: true, capture: true });
@@ -392,6 +393,7 @@ TB.UI = (function () {
     const bar = $('#touchbar');
     bar.querySelector('[data-tact=box]').classList.toggle('on', !!ui.boxMode);
     bar.querySelector('[data-tact=amove]').classList.toggle('on', !!ui.attackMove);
+    bar.classList.toggle('tb-on', ui.selected.size > 0 || !!ui.boxMode || !!ui.attackMove);
   }
   // Bitta bosish: joylashtirish, superqurol, tanlash yoki buyruq
   function tapAt(x, y, lastTap) {
@@ -689,7 +691,8 @@ TB.UI = (function () {
       }
     }
     document.querySelectorAll('#tabs button').forEach((b) => {
-      b.onclick = () => setTab(b.dataset.tab);
+      // telefon: bo'lim bosilganda kartochkalar qatori ochiladi, qayta bosilsa yopiladi
+      b.onclick = () => { const was = b.classList.contains('active') && document.body.classList.contains('dock-open'); setTab(b.dataset.tab); document.body.classList.toggle('dock-open', !was); };
       const key = TAB_KEYS[b.dataset.tab];
       if (key && !b.querySelector('canvas')) {
         if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());

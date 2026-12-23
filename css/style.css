@@ -423,3 +423,32 @@ body.ink .bbtn .state:empty { display: none; }
 body.ink #touchbar button { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; }
 body.ink #touchbar button.on { background: #2b5b84; color: #f2f0eb; border-color: #1e2022; }
 body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-space: normal; overflow: hidden; top: 14px; }
+/* TELEFON (portret): ixcham pastki panel. Yuqorida bitta qator (radar, pul, energiya), pastda bo'lim qatori.
+   Bo'lim bosilganda kartochkalar yonga suriladi; xarita bosilganda yopiladi. Xarita ekranning katta qismini oladi. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { width: 100%; height: auto; max-height: 52dvh; display: flex; flex-direction: column; gap: 0; padding: 0; border-left: 0; border-top: 2px solid #1e2022; background: #f2f0eb; overflow: visible; }
+  #logo, #superpanel, #selinfo { display: none !important; }
+  #miniwrap { display: flex; order: 1; }
+  #minimap { width: 76px; height: 38px; }
+  #res { order: 2; flex-direction: row; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; }
+  #credits { font-size: 15px; }
+  #powerrow { order: 3; display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; }
+  #powertext { font-size: 9px; white-space: nowrap; overflow: hidden; }
+  #powerbar { width: 100%; height: 10px; }
+  #powerbar #powerfill, #powerbar #powerused { height: 100%; }
+  .top-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+  #tabs { order: 4; display: flex; gap: 2px; padding: 0 2px; }
+  #tabs button { flex: 1; height: 46px; padding: 0; font-size: 11px; min-width: 0; }
+  #tabs button canvas { width: 30px; height: 26px; }
+  #tabs button .key { display: none; }
+  #buildgrid { order: 5; display: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 6px; padding: 6px; min-height: 0; background: #e6e2d8; border-top: 1.5px solid #1e2022; }
+  body.dock-open #buildgrid { display: flex; }
+  #buildgrid .bbtn { flex: 0 0 104px; width: 104px; height: 112px; }
+  #buildgrid .bbtn canvas { height: 62px; }
+  #buildgrid .bbtn .lbl { font-size: 10px; }
+  #btn-menu { order: 6; align-self: stretch; padding: 8px 4px; }
+  #app #viewport { flex: 1 1 auto; min-height: 0; }
+  #touchbar { bottom: auto; top: 8px; }
+}
+/* telefon: boshqaruv tugmalari faqat birlik tanlanganda yoki rejim yoqilganda chiqadi */
+@media (max-width: 760px) and (orientation: portrait) { body.touch #touchbar { display: none; } body.touch #touchbar.tb-on { display: flex; } }
