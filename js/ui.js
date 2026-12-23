@@ -289,6 +289,7 @@ TB.UI = (function () {
     const LONG_PRESS = 450;
     const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
     if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    if (window.matchMedia && matchMedia('(max-width: 760px) and (orientation: portrait)').matches) { const mb = document.getElementById('btn-menu'); if (mb) mb.textContent = 'MENYU'; }
     // telefon portret: kartochkalar qatori ochiq boshlanadi (tab bosilganda yopiladi/ochiladi)
     if (window.matchMedia && matchMedia('(max-width: 760px) and (orientation: portrait)').matches) document.body.classList.add('dock-open');
     if (TB.STYLE_I) document.body.classList.add('ink'); // ink-art: panel va tugmalar qog'oz uslubida

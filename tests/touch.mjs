@@ -61,7 +61,6 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   const c1 = await page.evaluate(() => ({ ...TB.UI.cam }));
   if (Math.abs(c1.x - c0.x) + Math.abs(c1.y - c0.y) < 20) fail(orient + ': kamera surilmadi');
   // 4. Hammasi tugmasi
-  await page.tap('#touchbar [data-tact=clear]');
   await page.tap('#touchbar [data-tact=all]');
   const n = await page.evaluate(() => TB.UI.ui.selected.size);
   if (n < 3) fail(orient + ': "Hammasi" tanlamadi: ' + n);

@@ -474,3 +474,12 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
   #buildgrid .bbtn .cost { font-size: 9px; }
   #touchbar { top: 8px; left: 8px; transform: none; }
 }
+
+/* telefon: Hujum va × faqat birlik tanlanganda yoki rejim yoqilganda; energiya chizig'i yo'q */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.touch #touchbar [data-tact=amove], body.touch #touchbar [data-tact=clear] { display: none; }
+  body.touch #touchbar.tb-on [data-tact=amove], body.touch #touchbar.tb-on [data-tact=clear] { display: inline-block; }
+  body.touch #touchbar button { padding: 6px 10px; font-size: 12px; min-width: 0; }
+  #powerbar { display: none; }
+  #powertext { font-size: 10px; }
+}
