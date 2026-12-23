@@ -438,7 +438,7 @@ TB.R = (function () {
     // faqat sinov uchun qatlam bayroqlari (ink FPS tahlili)
     const qf = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
     TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = !qf('noredraw')
-  TB.CLIFF = (((location.search.match(/[?&]cliff=(\w)/) || [])[1]) || '').toUpperCase() || null; // TEST: devor varianti A|B|C; // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
+  TB.CLIFF = (((location.search.match(/[?&]cliff=(\w+)/) || [])[1]) || '').toUpperCase() || null; // TEST: devor varianti A|B|C; // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -685,7 +685,8 @@ TB.R = (function () {
           if (dx && !brT.has(i + 1)) walls.push({ x0: (x + 1) * T, y0: (y + 0.08) * T, x1: (x + 1) * T, y1: (y + 0.92) * T, d: S.terrain[i + 1] === TB.T.CHASM ? 3 : cap(h - hh(i + 1)) });
           if (dy && !brT.has(i + W)) walls.push({ x0: (x + 0.08) * T, y0: (y + 1) * T, x1: (x + 0.92) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? 3 : cap(h - hh(i + W)) });
           for (const wl of walls) {
-            const hgt = wl.d * 7;
+            const A2 = TB.CLIFF === 'A2';
+            const hgt = wl.d * (A2 ? 11 : 7);
             if (hgt <= 0) continue;
             const P2 = (wx, wy) => [wx - wy - TOX, (wx + wy) / 2 - TOY];
             const seg = 8, top = [], jit = (k, a) => ((((x * 131 + y * 17 + k * 29 + a * 7) * 2654435761) >>> 0) / 4294967296 - 0.5);
@@ -700,6 +701,31 @@ TB.R = (function () {
               g.fillStyle = fill; g.fill();
             };
             const edgeLine = (dy0, dy1, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(top[0][0], top[0][1] + dy0); for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1] + dy0); g.stroke(); };
+            if (A2) {
+              // A2: yaxlit devor (bo'lak choklari yo'q), balandroq, ustida aniq kontur, tubida soya, uchlari tabiiy
+              const tp = (k) => 0.9 + 0.1 * Math.sin(Math.PI * k / seg);
+              const bot = top.map((pt, k) => [pt[0], pt[1] + hgt * tp(k)]);
+              g.beginPath(); g.moveTo(top[0][0], top[0][1]);
+              for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]);
+              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1]);
+              g.closePath(); g.fillStyle = '#e6e2d8'; g.fill();
+              g.strokeStyle = 'rgba(30,32,34,0.5)'; g.lineWidth = 0.6;
+              for (let k = 0; k <= seg * 3; k++) {
+                const t = k / (seg * 3), j = Math.min(seg - 1, Math.floor(t * seg)), u = t * seg - j;
+                const sx = top[j][0] + (top[j + 1][0] - top[j][0]) * u, sy = top[j][1] + (top[j + 1][1] - top[j][1]) * u;
+                const by = bot[j][1] + (bot[j + 1][1] - bot[j][1]) * u;
+                g.beginPath(); g.moveTo(sx, sy + 1); g.lineTo(sx, by - 2); g.stroke();
+              }
+              g.beginPath(); g.moveTo(bot[0][0], bot[0][1] - 1);
+              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1] - 1);
+              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1] + 2.5);
+              g.closePath(); g.fillStyle = '#8c8676'; g.fill();
+              g.strokeStyle = '#1e2022'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(top[0][0], top[0][1]);
+              for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]); g.stroke();
+              g.lineWidth = 1; g.beginPath(); g.moveTo(bot[0][0], bot[0][1]);
+              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1]); g.stroke();
+              continue;
+            }
             if (TB.CLIFF === 'B') {
               // qatlamli zinapoya: ikki pog'ona, har biri o'z soyasi bilan
               const hb = hgt / 2;
