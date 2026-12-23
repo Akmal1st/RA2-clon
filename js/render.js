@@ -513,7 +513,7 @@ TB.R = (function () {
           let near = 0;
           for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-12, 0], [12, 0], [0, -12], [0, 12]]) if (typeAt(wx + dx, wy + dy, px, py, 18) !== 2) near++;
           const foam = near && typeAt(wx + 3, wy, px, py, 18) !== 2 || typeAt(wx - 3, wy, px, py, 18) !== 2 || typeAt(wx, wy + 3, px, py, 18) !== 2 || typeAt(wx, wy - 3, px, py, 18) !== 2;
-          if (foam && nSmall[k] > 0.35) col = FOAM;
+          if (foam && nSmall[k] > 0.35) col = TB.STYLE_I ? ((py % 4 === 0) ? [0x8f, 0x93, 0x96] : [0xf2, 0xf0, 0xeb]) : FOAM;
           else {
             const ramp = near ? RAMP.shallow : RAMP.deep;
             const v = nMid[k] * 0.6 + nBig[k] * 0.4 + bay * 0.35 - (near ? 0 : 0.1);
