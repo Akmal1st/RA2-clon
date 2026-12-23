@@ -519,6 +519,8 @@ TB.R = (function () {
             const v = nMid[k] * 0.6 + nBig[k] * 0.4 + bay * 0.35 - (near ? 0 : 0.1);
             col = ramp[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (nSmall[k] > 0.93 && (px + py * 3) % 11 === 0) col = RAMP.shallow[3];
+            // ink: suv qog'ozda, gorizontal grafit shtrix bilan (ko'k emas)
+            if (TB.STYLE_I) col = (py % 4 === 0) ? [0x8f, 0x93, 0x96] : (near ? [0xdc, 0xd7, 0xca] : [0xd2, 0xcc, 0xbd]);
           }
         } else {
           let ramp;
