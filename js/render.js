@@ -552,6 +552,8 @@ TB.R = (function () {
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
           if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
+          // ink: rampa (qiyalik) yuzasi diagonal shtrix bilan, kirish joyi ajralib tursin
+          if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % 4) === 0) col = [0x9a, 0x96, 0x8b];
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
           if (TB.STYLE_I && t === 6) {
             col = (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
