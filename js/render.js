@@ -351,7 +351,21 @@ TB.R = (function () {
       deep: ['#0a1a2b', '#0d2235', '#112b41', '#15344d', '#1a3e59', '#204a67'].map(hx),
       shallow: ['#174566', '#1d5479', '#24638b', '#2f749b', '#3e86aa', '#5199b8'].map(hx),
     };
-    const FOAM = hx('#cde4ea'), WET = hx('#5e4f36'), EDGE = hx('#15240e');
+    // "Quyoshli tosh" sinov uslubi (?uslub=quyosh): zaytun-ocher yer, tosh, sovuqroq suv (docs/yangi-uslub.md)
+    if (TB.STYLE_Q) {
+      Object.assign(RAMP, {
+        grass: ['#4f4f2a', '#5e6b2e', '#6b7a34', '#7a8f3c', '#8f9a4a', '#a8a86a'].map(hx),
+        dry: ['#5c5628', '#6b6a36', '#7d7a40', '#8f8a4a', '#a59e5a', '#b2a866'].map(hx),
+        dirt: ['#7a5a3a', '#8f6a44', '#a87c50', '#c49a6c', '#d4ad82', '#e0bf98'].map(hx),
+        sand: ['#8a7a52', '#9d8d5e', '#b0a070', '#c4b384', '#d6c598', '#e4d6b0'].map(hx),
+        gravel: ['#4a443d', '#5c5549', '#6e665a', '#80776a', '#9a9080', '#b1a998'].map(hx),
+        forest: ['#2a3317', '#354020', '#425028', '#516332', '#63783c', '#78904a'].map(hx),
+        chasm: ['#1f1a16', '#2a2420', '#342d27', '#3f372f', '#4a4238', '#574e44'].map(hx),
+        deep: ['#1f3f52', '#25495e', '#2b546a', '#33607a', '#3c6e8a', '#4a7e9c'].map(hx),
+        shallow: ['#3a6e8c', '#44809d', '#4f92ad', '#5b9fbb', '#6aaec8', '#7bbfd5'].map(hx),
+      });
+    }
+    const FOAM = TB.STYLE_Q ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_Q ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = TB.STYLE_Q ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
     const vnoise = (cell) => {
