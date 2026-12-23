@@ -140,7 +140,7 @@ TB.VX = (function () {
       if (m.team !== undefined) { const t = TEAM_R[team] || TEAM_R[2]; r = m.team ? t.b : t.r; hl = '#ffffff'; }
       if (STYLE_I) {
         // ink-art: jamoa materiallari muted kobalt/qizil, boshqalari qog'oz-grafit shkalasi
-        const INK_TEAM = { 0: ['#14283b', '#1d3d59', '#2B5B84', '#3f6f99', '#5a86ad'], 1: ['#4a1714', '#6e2420', '#A63A3A', '#b8554b', '#cf7a71'] };
+        const INK_TEAM = { 0: ['#14283b', '#1d3d59', '#2B5B84', '#2c4f70', '#33597b'], 1: ['#4a1714', '#6e2420', '#A63A3A', '#8e3430', '#92403a'] };
         if (m.team !== undefined) {
           r = INK_TEAM[team] || INK_TEAM[0];
           hl = '#f2f0eb';

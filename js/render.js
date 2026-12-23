@@ -668,10 +668,27 @@ TB.R = (function () {
   function maskPut(sp, ax, ay) { const s = silOf(sp); shCtx.drawImage(s.c, Math.round(ax) - s.ox, Math.round(ay) - s.oy); }
   // Niqobni yer qatlamiga bir marta qo'yish (SHADOW_ALPHA bilan)
   function maskFlush(g) {
+    if (TB.STYLE_I) {
+      // ink-art: soya diagonal shtrix bilan (grafit chiziqlar), niqob bo'yicha kesiladi
+      if (!inkHatch) {
+        const hc = TB.PX.canvas(6, 6), hg = hc.getContext('2d');
+        hg.strokeStyle = 'rgba(30,32,34,0.9)'; hg.lineWidth = 1;
+        hg.beginPath(); hg.moveTo(-1, 6); hg.lineTo(6, -1); hg.moveTo(-1, 0); hg.lineTo(0, -1); hg.moveTo(5, 7); hg.lineTo(7, 5); hg.stroke();
+        inkHatch = g.createPattern(hc, 'repeat');
+      }
+      const tmp = TB.PX.canvas(shMask.width, shMask.height), tg = tmp.getContext('2d');
+      tg.drawImage(shMask, 0, 0);
+      tg.globalCompositeOperation = 'source-in'; tg.fillStyle = inkHatch; tg.fillRect(0, 0, tmp.width, tmp.height);
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.85; g.imageSmoothingEnabled = false;
+      g.drawImage(tmp, 0, 0); g.restore();
+      stats.layers.push('shadow');
+      return;
+    }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = SHADOW_ALPHA / 255; g.imageSmoothingEnabled = false;
     g.drawImage(shMask, 0, 0); g.restore();
     stats.layers.push('shadow');
   }
+  let inkHatch = null;
   // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
   function vxSpr(key, mk) {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
