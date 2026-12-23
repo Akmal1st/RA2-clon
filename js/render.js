@@ -381,6 +381,7 @@ TB.R = (function () {
       });
     }
     const ST = TB.STYLE_Q || TB.STYLE_T;
+    TB.NOFOG = TB.STYLE_T && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -482,6 +483,8 @@ TB.R = (function () {
           }
           const v = nMid[k] * 0.45 + nSmall[k] * 0.35 + nBig[k] * 0.2 + bay * 0.3;
           let li = Math.max(0, Math.min(5, Math.floor(v * 6)));
+          // Terrakota: sepilgan (dithering) tekstura, bir pikselda ±1 pog'ona
+          if (TB.STYLE_T) li = Math.max(0, Math.min(5, li + (BAY[(px & 3) + ((py & 3) << 2)] > 10 ? 1 : BAY[(px & 3) + ((py & 3) << 2)] < 3 ? -1 : 0)));
           col = ramp[li];
           // suv bo'yidagi ho'l qum
           if (typeAt(wx + 4, wy, px, py, 18) === 2 || typeAt(wx, wy + 4, px, py, 18) === 2 || typeAt(wx - 4, wy, px, py, 18) === 2 || typeAt(wx, wy - 4, px, py, 18) === 2) col = WET;
@@ -1696,7 +1699,7 @@ TB.R = (function () {
     const FW = S.W + 4;
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
-      fd[((y + 2) * FW + x + 2) * 4 + 3] = S.terrain[i] === 5 ? 0 : !S.explored[i] ? 255 : !S.visible[i] ? 120 : 0;
+      fd[((y + 2) * FW + x + 2) * 4 + 3] = (TB.NOFOG || S.terrain[i] === 5) ? 0 : !S.explored[i] ? 255 : !S.visible[i] ? 120 : 0;
     }
     fogCtx.putImageData(fogImg, 0, 0);
     g.save();
