@@ -569,7 +569,7 @@ TB.R = (function () {
             const hu = heAt(wx - s, wy - s, px, py - s);
             if (hu - h0 >= 0.75) { face = s; top = hu; break; }
           }
-          if (face && !isW) {
+          if (face && !isW && !TB.STYLE_I) {
             // devor: vertikal qatlamlar, pastga qarab qorayadi, tepasida yorug' lab
             const v = nSmall[(k + px * 31) & 65535] * 0.5 + ((px * 7) % 5) / 10 + bay * 0.3 - face / (FACE * 2.2);
             col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
@@ -584,13 +584,14 @@ TB.R = (function () {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
             // daraja bo'yicha yorug'lik: tepalik yorug'roq, chuqurlik to'qroq
-            const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : h0 < 0 ? 0.9 : 1) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
+            const f = TB.STYLE_I ? (h0 >= 1 ? 0.93 : h0 < 0 ? 0.9 : 1) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
-            if (h0 - hd >= 0.75) col = LIP;
+            if (TB.STYLE_I) { if (h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75 && (wy % TB.TILE) < 2) col = INK_LINE; }
+            else if (h0 - hd >= 0.75) col = LIP;
             // orqa qirra: tepalik ortidagi past yer bilan chegara to'q chiziq
-            else if (h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
+            else if (!TB.STYLE_I && h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
           }
         }
         const o = (py * cw + px) * 4;
