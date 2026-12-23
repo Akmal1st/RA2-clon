@@ -437,7 +437,8 @@ TB.R = (function () {
     TB.NOFOG = (TB.STYLE_T || TB.STYLE_I) && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun (terrakota va ink)
     // faqat sinov uchun qatlam bayroqlari (ink FPS tahlili)
     const qf = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
-    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = !qf('noredraw'); // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
+    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = !qf('noredraw')
+  TB.CLIFF = (((location.search.match(/[?&]cliff=(\w)/) || [])[1]) || '').toUpperCase() || null; // TEST: devor varianti A|B|C; // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -677,6 +678,53 @@ TB.R = (function () {
         const dx = hAt(i + 1) < h - 0.5 || S.terrain[i + 1] === TB.T.CHASM, dy = hAt(i + W) < h - 0.5 || S.terrain[i + W] === TB.T.CHASM;
         const bx = x > 0 && hAt(i - 1) < h - 0.5, by = y > 0 && hAt(i - W) < h - 0.5;
         if (!dx && !dy && !bx && !by) continue;
+        // TEST: uchta devor varianti (?cliff=A|B|C); tosh ustunlari o'rniga chiziladi
+        if (TB.CLIFF && TB.STYLE_I) {
+          const hh = (j) => S.height[j], cap = (v) => Math.min(3, v);
+          const walls = [];
+          if (dx && !brT.has(i + 1)) walls.push({ x0: (x + 1) * T, y0: (y + 0.08) * T, x1: (x + 1) * T, y1: (y + 0.92) * T, d: S.terrain[i + 1] === TB.T.CHASM ? 3 : cap(h - hh(i + 1)) });
+          if (dy && !brT.has(i + W)) walls.push({ x0: (x + 0.08) * T, y0: (y + 1) * T, x1: (x + 0.92) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? 3 : cap(h - hh(i + W)) });
+          for (const wl of walls) {
+            const hgt = wl.d * 7;
+            if (hgt <= 0) continue;
+            const P2 = (wx, wy) => [wx - wy - TOX, (wx + wy) / 2 - TOY];
+            const seg = 8, top = [], jit = (k, a) => ((((x * 131 + y * 17 + k * 29 + a * 7) * 2654435761) >>> 0) / 4294967296 - 0.5);
+            for (let k = 0; k <= seg; k++) {
+              const t = k / seg, wx = wl.x0 + (wl.x1 - wl.x0) * t, wy = wl.y0 + (wl.y1 - wl.y0) * t;
+              let [sx, sy] = P2(wx, wy);
+              if (TB.CLIFF === 'C') { sx += jit(k, 1) * 4.5; sy += jit(k, 2) * 3; }
+              top.push([sx, sy]);
+            }
+            const quad = (a, b, dy0, dy1, fill) => {
+              g.beginPath(); g.moveTo(a[0], a[1] + dy0); g.lineTo(b[0], b[1] + dy0); g.lineTo(b[0], b[1] + dy1); g.lineTo(a[0], a[1] + dy1); g.closePath();
+              g.fillStyle = fill; g.fill();
+            };
+            const edgeLine = (dy0, dy1, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(top[0][0], top[0][1] + dy0); for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1] + dy0); g.stroke(); };
+            if (TB.CLIFF === 'B') {
+              // qatlamli zinapoya: ikki pog'ona, har biri o'z soyasi bilan
+              const hb = hgt / 2;
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], 0, hb, '#d8d3c6');
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], hb, hgt, '#b9b3a1');
+              edgeLine(hb, hb, '#1e2022', 1);
+              edgeLine(0, 0, '#1e2022', 1.5);
+              edgeLine(hgt, hgt, '#1e2022', 1.5);
+              g.strokeStyle = '#1e2022'; g.lineWidth = 0.5;
+              for (let k = 0; k <= seg; k++) { g.beginPath(); g.moveTo(top[k][0], top[k][1] + hb); g.lineTo(top[k][0], top[k][1] + hgt); g.stroke(); }
+            } else {
+              // A (toza geometrik) va C (qo'lda chizilgan): devor, vertikal shtrix
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], 0, hgt, '#e6e2d8');
+              g.strokeStyle = '#1e2022'; g.lineWidth = 0.6;
+              for (let k = 0; k <= seg * 3; k++) {
+                const t = k / (seg * 3), j = Math.min(seg - 1, Math.floor(t * seg)), u = t * seg - j;
+                const sx = top[j][0] + (top[j + 1][0] - top[j][0]) * u, sy = top[j][1] + (top[j + 1][1] - top[j][1]) * u;
+                g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy + hgt); g.stroke();
+              }
+              edgeLine(0, 0, '#1e2022', 1.5);
+              edgeLine(hgt, hgt, '#1e2022', 1);
+            }
+          }
+          continue;
+        }
         const cnt = 6;
         for (let k = 0; k < cnt; k++) {
           const f = (k + 0.5) / cnt, seed = (x * 131 + y * 17 + k * 7 + 1) | 0;
