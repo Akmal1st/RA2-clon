@@ -608,8 +608,8 @@ TB.R = (function () {
             if (A2) {
               // past tub: to'qroq, siyrak diagonal shtrix (suv emas); keng soya baland yer tomondan; near qirra kontur
               const hR = heAt(wx - 6, wy - 6, px, py - 6), hF = heAt(wx + 3, wy + 3, px, py + 3), hB = heAt(wx - 3, wy - 3, px, py - 3);
+              if (h0 <= 0 && hR > h0 + 0.5) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0]; // keng soya (baland yer tagidagi past yer)
               if (h0 < 0) {
-                if (hR > h0 + 0.5) col = [col[0] * 0.6 | 0, col[1] * 0.6 | 0, col[2] * 0.6 | 0]; // keng soya
                 if ((px + py) % 9 === 0) col = [0x5e, 0x5a, 0x50];
                 if (hF >= 0 && hF > h0 + 0.5) col = INK_LINE; // past yerning yaqin qirrasi
               } else if (h0 >= 1 && hB < h0 - 0.5) col = INK_LINE; // baland yerning orqa qirrasi
@@ -694,11 +694,11 @@ TB.R = (function () {
           const hh = (j) => S.height[j], cap = (v) => Math.min(3, v);
           const walls = [];
           const E0 = TB.CLIFF === 'A2' ? 0 : 0.08, E1 = TB.CLIFF === 'A2' ? 1 : 0.92; // A2: devorlar qo'shnisiga tutashadi
-          if (dx && !brT.has(i + 1)) walls.push({ f: 'dx', x0: (x + 1) * T, y0: (y + E0) * T, x1: (x + 1) * T, y1: (y + E1) * T, d: S.terrain[i + 1] === TB.T.CHASM ? 3 : cap(h - hh(i + 1)) });
-          if (dy && !brT.has(i + W)) walls.push({ f: 'dy', x0: (x + E0) * T, y0: (y + 1) * T, x1: (x + E1) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? 3 : cap(h - hh(i + W)) });
+          if (dx && !brT.has(i + 1)) walls.push({ f: 'dx', ch: S.terrain[i + 1] === TB.T.CHASM, x0: (x + 1) * T, y0: (y + E0) * T, x1: (x + 1) * T, y1: (y + E1) * T, d: S.terrain[i + 1] === TB.T.CHASM ? (TB.CLIFF === 'A2' ? 1.2 : 3) : cap(h - hh(i + 1)) });
+          if (dy && !brT.has(i + W)) walls.push({ f: 'dy', ch: S.terrain[i + W] === TB.T.CHASM, x0: (x + E0) * T, y0: (y + 1) * T, x1: (x + E1) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? (TB.CLIFF === 'A2' ? 1.2 : 3) : cap(h - hh(i + W)) });
           for (const wl of walls) {
             const A2 = TB.CLIFF === 'A2';
-            const hgt = wl.d * (A2 ? 11 : 7);
+            const hgt = wl.d * (A2 ? (wl.ch ? 14 : 16) : 7);
             if (hgt <= 0) continue;
             const P2 = (wx, wy) => [wx - wy - TOX, (wx + wy) / 2 - TOY];
             const seg = 8, top = [], jit = (k, a) => ((((x * 131 + y * 17 + k * 29 + a * 7) * 2654435761) >>> 0) / 4294967296 - 0.5);
@@ -716,7 +716,8 @@ TB.R = (function () {
             if (A2) {
               // A2: yaxlit, to'g'ri pastki chiziq (tapering yo'q), bir xil zichlikdagi shtrix (ekran x bo'yicha), ikki yuz turli tonda
               const bot = top.map((pt) => [pt[0], pt[1] + hgt]);
-              const fill = wl.f === 'dy' ? '#d6d1c3' : '#e6e2d8';
+              const base = wl.ch ? ['#e6e2d8', '#d6d1c3'] : ['#c4bda9', '#b3ad9b'];
+              const fill = wl.f === 'dy' ? base[1] : base[0];
               g.beginPath(); g.moveTo(top[0][0], top[0][1]);
               for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]);
               for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1]);
