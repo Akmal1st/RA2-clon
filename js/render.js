@@ -675,10 +675,12 @@ TB.R = (function () {
           const pair = (k % 2) ? 0.18 : -0.12; // juft toshlar: pastroq ikkinchi qator
           const sc = 0.8 + ((seed * 37) % 10) / 40;
           const dest = [];
-          if (dx && !brT.has(i + 1)) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
-          if (dy && !brT.has(i + W)) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
-          if (bx) dest.push([x * T, (y + f) * T, false]);
-          if (by) dest.push([(x + f) * T, y * T, false]);
+          // rampa (chiqish yo'li) va uning qo'shnisida tosh qo'yilmaydi
+          const rmp = (j) => !!(S.ramp && S.ramp[j]);
+          if (dx && !brT.has(i + 1) && !rmp(i) && !rmp(i + 1)) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
+          if (dy && !brT.has(i + W) && !rmp(i) && !rmp(i + W)) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
+          if (bx && !rmp(i) && !rmp(i - 1)) dest.push([x * T, (y + f) * T, false]);
+          if (by && !rmp(i) && !rmp(i - W)) dest.push([(x + f) * T, y * T, false]);
           for (const [wx, wy, sink] of dest) {
             const sx = Math.round(wx - wy - TOX + pair * T), sy = Math.round((wx + wy) / 2 - TOY + (k % 2) * 3);
             const q = sink ? sc * 0.6 : sc, dy2 = sink ? 9 : 4;
