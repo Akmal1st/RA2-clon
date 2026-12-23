@@ -367,6 +367,34 @@ TB.R = (function () {
         shallow: ['#4f7f99', '#5b8fa8', '#6a9fb8', '#7ab0c6', '#8cc2d4', '#a0d2e0'].map(hx),
       });
     }
+    if (TB.STYLE_S) {
+      // "Sovuq vodiy": qorong'i ko'k-yashil tosh, kechki yorug'lik
+      Object.assign(RAMP, {
+        grass: ['#1c2a2a', '#243636', '#2d4242', '#37504e', '#43615e', '#527470'].map(hx),
+        dry: ['#2a2e33', '#353b41', '#414850', '#4e565f', '#5e6870', '#707a83'].map(hx),
+        dirt: ['#2a2a30', '#34343c', '#3f4049', '#4b4d57', '#59606a', '#6a7480'].map(hx),
+        sand: ['#3a3e44', '#474d54', '#56606a', '#66727c', '#78858f', '#8c98a2'].map(hx),
+        gravel: ['#2c3238', '#383f46', '#464e56', '#56606a', '#67727c', '#7b8792'].map(hx),
+        forest: ['#142022', '#1a2b2c', '#213536', '#2a4042', '#355050', '#43625f'].map(hx),
+        chasm: ['#0c1014', '#11171c', '#171e25', '#1e2730', '#27313b', '#313c47'].map(hx),
+        deep: ['#0b1d2e', '#0f2538', '#132e44', '#18384f', '#1f4560', '#285472'].map(hx),
+        shallow: ['#1b4a5e', '#22596f', '#2b6980', '#367b91', '#448ea2', '#56a3b4'].map(hx),
+      });
+    }
+    if (TB.STYLE_P) {
+      // "Yorqin pastel": och yashil va moviy plitkalar, toza va yumshoq
+      Object.assign(RAMP, {
+        grass: ['#9ccc9a', '#a8d5a4', '#b4dcae', '#c0e3b8', '#cdeac4', '#d9f0d0'].map(hx),
+        dry: ['#d9cf9e', '#e2d9aa', '#eae2b6', '#f1ebc4', '#f7f2d2', '#fbf7e0'].map(hx),
+        dirt: ['#d8b98f', '#e0c59d', '#e8d1ac', '#efdcbc', '#f5e7cd', '#faf1de'].map(hx),
+        sand: ['#e6d6b0', '#ecdfc0', '#f2e7cf', '#f6eedb', '#faf4e6', '#fdf9f0'].map(hx),
+        gravel: ['#c9ccd3', '#d3d6dc', '#dcdfe4', '#e4e7eb', '#ecEEF1', '#f3f5f7'].map(hx),
+        forest: ['#7fb88a', '#8dc297', '#9bcba4', '#a9d4b1', '#b8ddbe', '#c8e6cc'].map(hx),
+        chasm: ['#b9b6b0', '#c4c1bb', '#cecbc6', '#d8d5d0', '#e2dfda', '#ebe9e4'].map(hx),
+        deep: ['#7fb3d6', '#8cbfe0', '#9acae6', '#a8d4ec', '#b6dcf1', '#c6e5f6'].map(hx),
+        shallow: ['#a6d8ee', '#b2e0f2', '#bfe7f5', '#cdeef8', '#dbf4fb', '#e8f9fd'].map(hx),
+      });
+    }
     if (TB.STYLE_Q) {
       Object.assign(RAMP, {
         grass: ['#4f4f2a', '#5e6b2e', '#6b7a34', '#7a8f3c', '#8f9a4a', '#a8a86a'].map(hx),
@@ -380,9 +408,10 @@ TB.R = (function () {
         shallow: ['#3a6e8c', '#44809d', '#4f92ad', '#5b9fbb', '#6aaec8', '#7bbfd5'].map(hx),
       });
     }
-    const ST = TB.STYLE_Q || TB.STYLE_T;
-    TB.NOFOG = TB.STYLE_T && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun
-    const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
+    const ST = TB.STYLE_Q || TB.STYLE_T || TB.STYLE_S || TB.STYLE_P;
+    const FOAM = TB.STYLE_T ? hx('#e8f4f2') : TB.STYLE_S ? hx('#9fc9d9') : TB.STYLE_P ? hx('#ffffff') : ST ? hx('#c8e6e8') : hx('#cde4ea');
+    const WET = TB.STYLE_T ? hx('#7a4f30') : TB.STYLE_S ? hx('#26323a') : TB.STYLE_P ? hx('#d9cba0') : ST ? hx('#6b5a3a') : hx('#5e4f36');
+    const EDGE = TB.STYLE_P ? hx('#6f7f6c') : ST ? hx('#0f1a22') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
     const vnoise = (cell) => {
@@ -484,7 +513,7 @@ TB.R = (function () {
           const v = nMid[k] * 0.45 + nSmall[k] * 0.35 + nBig[k] * 0.2 + bay * 0.3;
           let li = Math.max(0, Math.min(5, Math.floor(v * 6)));
           // Terrakota: sepilgan (dithering) tekstura, bir pikselda ±1 pog'ona
-          if (TB.STYLE_T) li = Math.max(0, Math.min(5, li + (BAY[(px & 3) + ((py & 3) << 2)] > 10 ? 1 : BAY[(px & 3) + ((py & 3) << 2)] < 3 ? -1 : 0)));
+          if (TB.STYLE_T || TB.STYLE_S) li = Math.max(0, Math.min(5, li + (BAY[(px & 3) + ((py & 3) << 2)] > 10 ? 1 : BAY[(px & 3) + ((py & 3) << 2)] < 3 ? -1 : 0)));
           col = ramp[li];
           // suv bo'yidagi ho'l qum
           if (typeAt(wx + 4, wy, px, py, 18) === 2 || typeAt(wx, wy + 4, px, py, 18) === 2 || typeAt(wx - 4, wy, px, py, 18) === 2 || typeAt(wx, wy - 4, px, py, 18) === 2) col = WET;
@@ -638,6 +667,42 @@ TB.R = (function () {
     return true;
   }
 
+  // ---------- Sprite binolar (sinov): img/sprite/ dagi tayyor rasmlar, footprint bo'yicha ----------
+  const SPR = {};
+  let sprLoaded = false;
+  function loadSpr() {
+    if (sprLoaded) return; sprLoaded = true;
+    const set = TB.STYLE_S ? 'cold' : 'warm';
+    for (const k of ['hq', 'power', 'refinery', 'barracks', 'factory', 'radar', 'tech']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; }
+  }
+  // Qaytaradi: true, agar bino sprite bilan chizilgan bo'lsa (faqat sinov uslublarida)
+  function drawSprBuilding(g, e, L, sh) {
+    if (!(TB.STYLE_T || TB.STYLE_S)) return false;
+    loadSpr();
+    const im = SPR[e.kind];
+    if (!im || !im.complete || !im.naturalWidth) return false;
+    const d = TB.BUILDINGS[e.kind], T = TB.TILE;
+    const left = L(e.tx * T, (e.ty + d.h) * T), right = L((e.tx + d.w) * T, e.ty * T), bot = L((e.tx + d.w) * T, (e.ty + d.h) * T);
+    const fw = right[0] - left[0];                                  // footprint'ning ekran kengligi
+    const w = Math.round(fw), h = Math.round(w * im.naturalHeight / im.naturalWidth);
+    const x = Math.round(left[0]), y = Math.round(bot[1] - h);      // pastki chekka footprint'ning pastki burchagiga
+    const top = L(e.tx * T, e.ty * T)[1];
+    if (sh) {                                                       // soya: faqat footprint ichida, o'yin yo'nalishida
+      const tp = L(e.tx * T, e.ty * T), rt = L((e.tx + d.w) * T, e.ty * T), bt = L((e.tx + d.w) * T, (e.ty + d.h) * T), lf = L(e.tx * T, (e.ty + d.h) * T);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.beginPath(); g.moveTo(tp[0], tp[1]); g.lineTo(rt[0], rt[1]); g.lineTo(bt[0], bt[1]); g.lineTo(lf[0], lf[1]); g.closePath(); g.fill();
+      return true;
+    }
+    g.drawImage(im, x, y, w, h);
+    // fraksiya rangi: tom chetiga tikilgan bayroqcha (ko'k kvadrat emas)
+    const tm = TB.TEAMS[e.owner];
+    if (tm) {
+      const fx = Math.round(x + w * 0.5), fy = Math.round(y + h * 0.08);
+      g.fillStyle = '#2a2a2a'; g.fillRect(fx, fy, 1, Math.max(6, Math.round(h * 0.16)));
+      g.fillStyle = tm.color; g.fillRect(fx + 1, fy, Math.max(4, Math.round(w * 0.06)), Math.max(3, Math.round(h * 0.05)));
+    }
+    return true;
+  }
   function drawBuilding(g, kind, tm, tx, ty, w, h, time, b, sh = false) {
     const x0 = tx * T, y0 = ty * T, x1 = (tx + w) * T, y1 = (ty + h) * T;
     const k = b ? Math.max(0.05, b.built) : 1; // qurilish jarayonida balandlik o'sadi
@@ -1301,6 +1366,7 @@ TB.R = (function () {
     const pxItem = (it, sh) => {
       if (it.tree) { const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
       const e = it.e;
+      if (e.t === 'b' && drawSprBuilding(g, e, L, sh)) return;
       if (e.kind === 'bridge') { if (!sh) drawBridge(g, e, L); return; }
       if (e.t === 'b') {
         if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z, sh); }
