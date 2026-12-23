@@ -494,6 +494,7 @@ TB.R = (function () {
       FLAT[y * W + x] = ok;
     }
     const CLIFF = ['#2a221a', '#3a3024', '#4b3f30', '#5d4f3c', '#716149', '#86755a'].map(hx);
+    const CLIFF_PAPER = hx('#d3cdbf');
     const LIP = hx('#c9b98c'), RIM = hx('#1b150e'), FACE = 18; // jarlik devori balandligi (piksel, bir daraja)
     for (let py = 0; py < ch; py++) {
       const sy = py + TOY;
@@ -564,7 +565,7 @@ TB.R = (function () {
             col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (face > FACE - 2) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0];
             // ink: jar devori vertikal shtrix bilan (grafit chiziq + qog'oz), chetida qalin chiziq
-            if (TB.STYLE_I) col = face <= 2 ? INK_LINE : ((px % 3) === 0 ? INK_LINE : PAPER_LIGHT);
+            if (TB.STYLE_I) col = face <= 2 ? INK_LINE : ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER);
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
