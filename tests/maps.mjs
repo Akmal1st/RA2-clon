@@ -28,6 +28,19 @@ const r = await p.evaluate(() => {
     if (S.mapId !== md.id) out.problems.push(`map ${md.id}: mapId noto'g'ri`);
     if (hq.join(',') !== '0,1') out.problems.push(`map ${md.id}: bazalar ${hq}`);
     if (diff / inside < 0.2) out.problems.push(`map ${md.id}: juda simmetrik (${(diff / inside).toFixed(2)})`);
+    // 8 start joyi: 8 ta, har biri o'tish mumkin va tekis, bir-biridan uzoq, 180° aks juftligi yo'q
+    const sl = S.slots || [];
+    const slotOk = sl.length === 8 && sl.every((p2) => TB.PASSABLE[S.terrain[p2.y * W + p2.x]]);
+    let minD = 1e9, mirror = false;
+    for (let i = 0; i < sl.length; i++) for (let j = i + 1; j < sl.length; j++) {
+      minD = Math.min(minD, Math.hypot(sl[i].x - sl[j].x, sl[i].y - sl[j].y));
+      // ikki baza (0 va 1) o'zaro 180° aks bo'lishi kerak; qolgan joylar bunday juft bo'lmasin
+      if (!(i === 0 && j === 1) && sl[i].x === W - 1 - sl[j].x && sl[i].y === W - 1 - sl[j].y) mirror = true;
+    }
+    out.maps[out.maps.length - 1].slots = sl.length;
+    if (!slotOk) out.problems.push(`map ${md.id}: 8 start joyi noto'g'ri (${sl.length})`);
+    if (minD < 0.2 * md.size - 1) out.problems.push(`map ${md.id}: start joylari juda yaqin (${minD.toFixed(1)})`);
+    if (mirror) out.problems.push(`map ${md.id}: start joylari 180° juft`);
     // Ko'priklar: ustidagi katak jarlik bo'lishi kerak; bazalar ko'priklar bilan ulanadi, ruda yetib boradi
     const bridgeTiles = S.bridgeSpots.flatMap((b) => b.tiles);
     const chasmOk = bridgeTiles.every((i) => S.terrain[i] === TB.T.CHASM);

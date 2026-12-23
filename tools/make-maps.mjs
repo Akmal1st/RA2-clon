@@ -62,7 +62,7 @@ function limitSlopes(W, H, height) {
 }
 
 // Bitta xarita generatsiyasi. null: shartlarga javob bermadi (keyingi urug' sinab ko'riladi)
-function gen(seed, size) {
+function gen(seed, size, ravines = true) {
   const R = rng(seed);
   const a = Math.round(size / Math.SQRT2), W = 2 * a + 1, H = W, N = W * H;
   const at = (x, y) => y * W + x;
@@ -180,7 +180,7 @@ function gen(seed, size) {
   // va ravina qo'shilgach ham bazalar ulanib qolishi va o'tish mumkin kataklarning deyarli hammasi yetishi kerak
   const bridges = [];
   const b0 = starts[0].y * W + starts[0].x, b1 = starts[1].y * W + starts[1].x;
-  if (R() < 0.75) {
+  if (ravines && R() < 0.75) {
     const want = R() < 0.5 ? 1 : 2;
     for (let tries = 0, got = 0; got < want && tries < 300; tries++) {
       const [x0, y0] = P(R() * 1.3 - 0.65, R() * 1.3 - 0.65);
@@ -272,6 +272,31 @@ function gen(seed, size) {
   for (let i = 0; i < N; i++) if (passable(i)) pass++;
   if (pass / inside < 0.55) return { reject: 'suv/tosh ko\'p', sym };
 
+  // 8 ta start joyi: ikki baza + 6 ta qo'shimcha joy. Har biri tekis (balandlik va qiyaliksiz), rudasiz,
+  // o'tish mumkin va bir-biridan uzoqda; bir xil naqsh (halqa yoki 180° aks) bo'lmasligi uchun tasodifiy
+  const flatAt = (x, y, r) => {
+    const c = height[at(x, y)];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.hypot(dx, dy) > r) continue;
+      const tx = x + dx, ty = y + dy;
+      if (!inRect(tx, ty)) return false;
+      const j = at(tx, ty);
+      if (!passable(j) || height[j] !== c || ramp[j] || ore[j] > 0 || bridgeSet.has(j)) return false;
+    }
+    return true;
+  };
+  const slots = [[starts[0].x, starts[0].y], [starts[1].x, starts[1].y]];
+  for (let tries = 0; slots.length < 8 && tries < 20000; tries++) {
+    const x = Math.floor(R() * W), y = Math.floor(R() * H);
+    if (!inRect(x, y) || !flatAt(x, y, 4) || d0[at(x, y)] < 0) continue;
+    if (slots.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 0.2 * size)) continue;
+    // 180° aksi ham boshqa joyga yaqin bo'lmasin (simmetrik juftlik bo'lmasin)
+    const mx = W - 1 - x, my = H - 1 - y;
+    if (slots.some(([sx, sy]) => Math.hypot(sx - mx, sy - my) < 6)) continue;
+    slots.push([x, y]);
+  }
+  if (slots.length < 8) return { reject: '8 start joyi yetmadi' };
+
   // Yakuniy natija
   const codes = [];
   for (let i = 0; i < N; i++) {
@@ -282,7 +307,7 @@ function gen(seed, size) {
   for (let i = 0; i < N; i++) if (ore[i] > 0) oreList.push(i, ore[i]);
   const wellList = [...new Set(wells)].filter((w) => terrain[w] !== EDGE);
   return {
-    map: { size, W, starts: starts.map((s) => [s.x, s.y]), wells: wellList, ore: oreList, bridges, codes: codes.join('') },
+    map: { size, W, starts: starts.map((s) => [s.x, s.y]), slots, wells: wellList, ore: oreList, bridges, codes: codes.join('') },
     stats: { fair, sym },
   };
 }
@@ -292,9 +317,11 @@ const log = [];
 for (let p = 0; p < PLAN.length; p++) {
   const { size, count, label } = PLAN[p];
   let found = 0, tried = 0;
-  for (let k = 1; found < count && k < 500; k++) {
+  for (let k = 1; found < count && k < 4000; k++) {
     tried++;
-    const r = gen((p + 1) * 1000 + k, size);
+    // Avval jarliklar bilan sinaymiz; adolat yoki 8 start shart bajarilmasa, shu urug' bilan jarliksiz
+    let r = gen((p + 1) * 1000 + k, size, true);
+    if (r.reject) r = gen((p + 1) * 1000 + k, size, false);
     if (r.reject) { log.push(`${label} seed ${(p + 1) * 1000 + k}: ${r.reject}`); continue; }
     maps.push({ id: maps.length + 1, ...r.map });
     log.push(`#${maps.length} ${label} (${size}, seed ${(p + 1) * 1000 + k}): ore16 ${r.stats.fair.ore16.toFixed(2)}, ore30 ${r.stats.fair.ore30.toFixed(2)}, space ${r.stats.fair.space16.toFixed(2)}, ring ${r.stats.fair.ring8.toFixed(2)}, simm ${Math.min(r.stats.sym.rot180, r.stats.sym.transp, r.stats.sym.antiTransp).toFixed(2)}`);

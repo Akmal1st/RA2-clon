@@ -411,7 +411,7 @@ TB.Map = (function () {
     }
     for (let k = 0; k < d.ore.length; k += 2) ore[d.ore[k]] = d.ore[k + 1];
     const box = { x0: -a * T, x1: a * T, y0: ((W - a) * T) / 2, y1: ((W + a) * T) / 2 };
-    return { W, H: W, terrain, ore, height, ramp, bridges: (d.bridges || []).map((tiles) => ({ tiles: tiles.slice() })), wells: d.wells.slice(), starts: d.starts.map(([x, y]) => ({ x, y })), shape: 'rect', rect: box, size: d.size };
+    return { W, H: W, terrain, ore, height, ramp, bridges: (d.bridges || []).map((tiles) => ({ tiles: tiles.slice() })), wells: d.wells.slice(), starts: d.starts.map(([x, y]) => ({ x, y })), slots: (d.slots || []).map(([x, y]) => ({ x, y })), shape: 'rect', rect: box, size: d.size };
   }
   // Tayyor xarita raqami bo'yicha (1..TB.MAPS.length); yo'q bo'lsa null
   function ready(id) {
