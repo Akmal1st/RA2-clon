@@ -1252,7 +1252,7 @@ TB.R = (function () {
     let g = c.getContext('2d');
     const bg = g.createLinearGradient(0, 0, 0, 48);
     // Pog'onali fon (piksel-art uslubida gradient o'rniga)
-    ['#2e3d2a', '#25321f', '#1c2717', '#151d11'].forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 12, 64, 12); });
+    (TB.STYLE_I ? ['#f2f0eb', '#ebe7dc', '#e2ddd0', '#d8d3c6'] : ['#2e3d2a', '#25321f', '#1c2717', '#151d11']).forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 12, 64, 12); });
     const tm = TB.TEAMS[owner];
     const saveO = [OX, OY];
     // Piksel-art: ob'ekt yarim o'lchamda chizilib, palitraga keltiriladi va 2 marta qirrali kattalashtiriladi
@@ -2282,9 +2282,9 @@ TB.R = (function () {
   function drawMinimap(g, S, cam, VW, VH, hasRadar) {
     const W = g.canvas.width, Hh = g.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#050805'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = TB.STYLE_I ? '#f2f0eb' : '#050805'; g.fillRect(0, 0, W, Hh);
     if (!hasRadar) {
-      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 8, '#4a6e4a', 2, true);
+      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 8, TB.STYLE_I ? '#1e2022' : '#4a6e4a', 2, true);
       TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 8, '#33483a', 1, true);
       return;
     }

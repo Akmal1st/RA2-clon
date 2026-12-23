@@ -420,3 +420,6 @@ body.ink .bbtn.locked .lbl { color: #1e2022; }
 body.ink .bbtn.locked .cost { color: #6b6e70; }
 body.ink .bbtn .state { height: 12px; line-height: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 body.ink .bbtn .state:empty { display: none; }
+body.ink #touchbar button { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; }
+body.ink #touchbar button.on { background: #2b5b84; color: #f2f0eb; border-color: #1e2022; }
+body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-space: normal; overflow: hidden; top: 14px; }

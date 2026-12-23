@@ -1399,7 +1399,7 @@ TB.UI = (function () {
       if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, VW(), VH(), hasRadar()); }
       if (radarOpen) { bigT -= dt; if (bigT <= 0) { bigT = 0.2; TB.R.drawMinimap($('#bigradar').getContext('2d'), S, cam, VW(), VH(), hasRadar()); } }
     } else {
-      g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
+      g.fillStyle = TB.STYLE_I ? '#f2f0eb' : '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
     }
     requestAnimationFrame(frame);
   }
