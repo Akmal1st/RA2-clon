@@ -16,7 +16,7 @@ TB.R = (function () {
   // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
   let TOX = 0, TOY = 0;
   // ink: tosh sprite'lari indeksi (katak bo'yicha) — birliklar ustidan qayta chizish uchun
-  let stoneGrid = null, dbgCam = { x: 0, y: 0 };
+  let stoneGrid = null, dbgCam = { x: 0, y: 0 }, dbgShadowIds = [];
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
@@ -813,6 +813,7 @@ TB.R = (function () {
       const x = it.tree ? it.tree.x : it.e.x, y = it.tree ? it.tree.y : it.e.y;
       h = (h * 31 + Math.round(x * 4) + Math.round(y * 4) * 7 + (it.tree ? it.tree.v * 3 + 1 : (it.e.owner || 0) * 5 + it.e.kind.length)) | 0;
     }
+    dbgShadowIds = statics.filter((it) => it.e).map((it) => it.e.id);
     const cw = terrain.width, ch = terrain.height;
     const key = h + '|' + cw + 'x' + ch;
     if (!shCache || shCache.width !== cw || shCache.height !== ch) { shCache = TB.PX.canvas(cw, ch); shCacheKey = ''; }
@@ -2284,6 +2285,6 @@ TB.R = (function () {
     return mx;
   }
   // sinov uchun: tosh indeksi va terrain koordinata kesimi (o'yin mantiqiga ta'sir qilmaydi)
-  const dbg = { stones: () => stoneGrid, origin: () => [TOX, TOY], cam: () => dbgCam };
+  const dbg = { stones: () => stoneGrid, origin: () => [TOX, TOY], cam: () => dbgCam, shadowIds: () => dbgShadowIds };
   return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax, dbg };
 })();
