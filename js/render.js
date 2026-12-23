@@ -368,6 +368,7 @@ TB.R = (function () {
       });
     }
     const INK_DOT = hx('#d9d4c8');
+    const INK_LINE = hx('#1e2022'), PAPER_LIGHT = hx('#f2f0eb');
     if (TB.STYLE_I) {
       // "Ink-art" (Akmal, 2026-12-23): iliq qog'oz foni, grafit siyoh, past kontrastli dot-grid zamin
       Object.assign(RAMP, {
@@ -529,6 +530,8 @@ TB.R = (function () {
             const v = nSmall[(k + px * 31) & 65535] * 0.5 + ((px * 7) % 5) / 10 + bay * 0.3 - face / (FACE * 2.2);
             col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (face > FACE - 2) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0];
+            // ink: jar devori vertikal shtrix bilan (grafit chiziq + qog'oz), chetida qalin chiziq
+            if (TB.STYLE_I) col = face <= 2 ? INK_LINE : ((px % 3) === 0 ? INK_LINE : PAPER_LIGHT);
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
