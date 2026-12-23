@@ -373,3 +373,33 @@ canvas.picto { image-rendering: pixelated; pointer-events: none; }
 .inst-grid > div { background: rgba(0, 0, 0, 0.3); border: 1px solid #3a4530; padding: 8px 12px; }
 .inst-grid h3 { margin: 2px 0 6px; font-size: 13px; color: #f0c040; font-family: 'Courier New', monospace; text-transform: uppercase; }
 .inst-grid ol { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: #d6d2bc; }
+
+/* ink-art uslubi (?uslub=ink): yon panel va tugmalar qog'oz + grafit */
+body.ink #sidebar { background: #f2f0eb; border-left: 2px solid #1e2022; color: #1e2022; font-family: 'Courier New', monospace; }
+body.ink #minimap { border: 2px solid #1e2022; background: #f2f0eb; outline: none; }
+body.ink #res { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink #res * { color: #1e2022; }
+body.ink #res .money, body.ink #res #money { color: #a8701d; text-shadow: none; }
+body.ink #tabs button { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; }
+body.ink #tabs button.active, body.ink #tabs button:active { background: #1e2022; color: #f2f0eb; border-color: #1e2022; }
+body.ink #tabs button:hover { background: #d8d3c6; }
+body.ink .bbtn { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink .bbtn .lbl { background: #f2f0eb; color: #1e2022; font-weight: 700; }
+body.ink .bbtn .cost { color: #a8701d; text-shadow: none; }
+body.ink .bbtn:hover { border-color: #2b5b84; box-shadow: 0 0 0 1px #2b5b84 inset; }
+body.ink .bbtn.ready { border-color: #2b5b84; box-shadow: 0 0 0 2px #2b5b84 inset; }
+body.ink .bbtn.locked { filter: none; }
+body.ink .bbtn.locked canvas { filter: grayscale(1) opacity(0.45); }
+body.ink .bbtn.locked .lbl { color: #4a4d50; background: #f2f0eb; }
+body.ink .bbtn .state { color: #2b5b84; text-shadow: none; }
+body.ink #selinfo { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink #selinfo .shp, body.ink #selinfo .hint { color: #4a4d50; }
+body.ink .panel { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink .panel h2 { color: #1e2022; text-shadow: none; border-bottom: 1.5px solid #1e2022; }
+body.ink #sidebar button, body.ink .sbtns button, body.ink #btn-menu { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; }
+body.ink #sidebar button:hover, body.ink .sbtns button:hover, body.ink #btn-menu:hover { background: #d8d3c6; }
+body.ink #tabs canvas, body.ink #tabs svg, body.ink #tabs img { filter: brightness(0); }
+body.ink #tabs button.active canvas, body.ink #tabs button.active svg, body.ink #tabs button.active img, body.ink #tabs button:active canvas, body.ink #tabs button:active svg, body.ink #tabs button:active img { filter: brightness(0) invert(1); }
+body.ink #res, body.ink #res span { color: #1e2022; }
+body.ink #tabs canvas { filter: brightness(0) !important; opacity: 0.9 !important; }
+body.ink #tabs button.active canvas { filter: brightness(0) invert(1) !important; opacity: 1 !important; }

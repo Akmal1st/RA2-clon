@@ -144,6 +144,13 @@ TB.VX = (function () {
         if (m.team !== undefined) {
           r = INK_TEAM[team] || INK_TEAM[0];
           hl = '#f2f0eb';
+        } else if (m.name === 'leaf' || m.name === 'leafL') {
+          // ink: daraxt barglari qog'oz tonida, soya tomoni grafit shtrixli
+          r = m.name === 'leaf' ? ['#1e2022', '#4b4f50', '#8c8f88', '#c4c0b2', '#e4dfd2'] : ['#1e2022', '#5a5d58', '#9a9d94', '#cdc8b9', '#ebe6d9'];
+          hl = '#f2f0eb';
+        } else if (m.name === 'bark') {
+          r = ['#1e2022', '#2e3132', '#45484a', '#5c5f60', '#7a7c78'];
+          hl = '#f2f0eb';
         } else if (m.name === 'ore') {
           // ink: ruda tilla-jigarrang urg'u (#C88A2E) shkalasida
           r = ['#5a3d14', '#8a5f22', '#C88A2E', '#d9a656', '#eccb8a'];
