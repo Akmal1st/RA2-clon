@@ -334,7 +334,7 @@ TB.E = (function () {
     const r = src.t === 'b' ? 12 : d.radius + 2;
     const mx = src.x + Math.cos(ang) * r, my = src.y + Math.sin(ang) * r;
     const ownerMult = (S.players[src.owner].dmgMult || 1) * (1 + 0.25 * TB.rank(src.kills || 0));
-    const mz = E.isAir(src) ? TB.alt(E.def(src)) - 2 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? TB.alt(TB.UNITS[tgt.kind]) : 6;
+    const mz = E.isAir(src) ? TB.alt(E.def(src), src) - 2 : src.t === 'b' ? 14 : 10, tz = E.isAir(tgt) ? TB.alt(TB.UNITS[tgt.kind], tgt) : 6;
     src.firedT = S.time;
     if (src.t === 'u' && d.ammo) src.ammo = Math.max(0, (src.ammo ?? d.ammo) - 1);
     S.effects.push({ type: 'flash', x: mx, y: my, z: mz, t: 0, dur: 0.08, r: w.proj === 'bullet' ? 4 : 7 });
@@ -636,9 +636,21 @@ TB.E = (function () {
   }
 
   // ---------- Superqurol ----------
+  // Superqurol nishoni: xarita ichida bo'lishi va (o'yinchi uchun) tuman ochilgan bo'lishi shart
+  E.strikeTargetOk = function (S, x, y, owner) {
+    if (!(x >= 0 && y >= 0 && x < S.W * T && y < S.H * T)) return false;
+    const i = Math.floor(y / T) * S.W + Math.floor(x / T);
+    if (S.terrain[i] === TB.T.EDGE) return false;
+    if (owner === 0 && !S.explored[i]) return false;
+    return true;
+  };
   E.fireSuper = function (S, b, x, y) {
     const sw = TB.BUILDINGS[b.kind].superweapon;
     if (!sw || b.charge < sw.charge || b.dead) return false;
+    if (!E.strikeTargetOk(S, x, y, b.owner)) {
+      if (b.owner === 0) S.events.push({ type: 'warn', text: sw.name + ": nishon xarita chegarasidan tashqarida yoki tuman ichida, zarba berilmadi" });
+      return false;
+    }
     b.charge = 0;
     S.strikes = S.strikes || [];
     S.strikes.push({ kind: b.kind, x, y, t: 0, delay: sw.delay, dmg: sw.dmg, radius: sw.radius, owner: b.owner, sx: b.x, sy: b.y });
@@ -654,10 +666,11 @@ TB.E = (function () {
         k.done = true;
         const r = k.radius * T;
         const src = { owner: k.owner, id: 0, x: k.x, y: k.y };
+        let hitAny = false;
         for (const e of S.entities) {
           if (e.dead || e.owner === k.owner) continue;
           const d = e.t === 'b' ? E.distTo({ x: k.x, y: k.y }, e) : Math.hypot(e.x - k.x, e.y - k.y);
-          if (d < r) E.damage(S, e, k.dmg * (1 - (d / r) * 0.55), 'super', src);
+          if (d < r) { hitAny = true; E.damage(S, e, k.dmg * (1 - (d / r) * 0.55), 'super', src); }
         }
         for (let i = 0; i < 16; i++) {
           const a = Math.random() * Math.PI * 2, rr = Math.random() * r;
@@ -665,6 +678,8 @@ TB.E = (function () {
         }
         S.effects.push({ type: 'shock', x: k.x, y: k.y, t: 0, dur: 1.2, r: r * 1.4 });
         S.effects.push({ type: 'scorch', x: k.x, y: k.y, t: 0, dur: 60, r: r * 0.8 });
+        // Zarba hech kimga tegmasa, egasiga ogohlantirish
+        if (k.owner === 0 && !hitAny) S.events.push({ type: 'warn', text: 'Superqurol zarbasi hech kimga tegmadi' });
         TB.Audio.play('bigboom'); TB.Audio.play('boom');
         if (TB.UI && TB.UI.shake) TB.UI.shake(14);
       }
@@ -1184,7 +1199,7 @@ TB.E = (function () {
         return true;
       }
       S.players[owner].credits += q.progress;
-      q.progress = 0; q.ready = false;
+      q.progress = 0; q.ready = false; q.stuck = false;
     }
     q.list.splice(idx, 1);
     return true;
@@ -1195,6 +1210,12 @@ TB.E = (function () {
     for (const cat of TB.CATS) {
       const q = p.queues[cat];
       if (!q) continue;
+      // Chiqish joyi topilmagan birlik navbatda qoladi (yo'qolmaydi), joy bo'shagach chiqadi
+      if (q.stuck) {
+        if (!q.list.length) q.stuck = false;
+        else if (E.spawnUnit(S, owner, q.list[0])) { q.list.shift(); q.progress = 0; q.stuck = false; }
+        continue;
+      }
       if (!q.list.length || q.ready) continue;
       // Navbat boshidagi birlikning talab binosi yo'qolgan bo'lsa (masalan Tadqiqot markazi portlatilgan),
       // butun navbat to'xtab qolmasligi uchun boshlanmagan bo'lsa keyingi mavjudini oldinga o'tkazamiz
@@ -1217,7 +1238,8 @@ TB.E = (function () {
           if (owner === 0) S.events.push({ type: 'ready', text: def.name + ' qurilişga tayyor' });
         } else {
           q.list.shift(); q.progress = 0;
-          E.spawnUnit(S, owner, kind);
+          // Chiqish joyi bo'lmasa birlik o'chmaydi: navbat boshida turadi, pul to'langan holda
+          if (!E.spawnUnit(S, owner, kind)) { q.list.unshift(kind); q.progress = cost; q.stuck = true; if (owner === 0) S.events.push({ type: 'warn', text: TB.UNITS[kind].name + "ga chiqish joyi yo'q" }); }
         }
       }
     }

@@ -222,8 +222,22 @@ TB.Campaign = (function () {
   // ---------- Vazifalarni tekshirish ----------
   function tagged(S, tag) { return S.entities.find((e) => e.tag === tag); }
   function hasBase(S, owner) {
-    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house') || e.kind === 'mcv'));
+    // Devor va köprik bazani tirik ushlab turmaydi (game.js dagi alive bilan bir xil)
+    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house' && e.kind !== 'wall' && e.kind !== 'bridge') || e.kind === 'mcv'));
   }
+
+  // Owner egasining shu turdagi birliklari: maydondagilari va binolar garnizonidagilari
+  function countKind(S, owner, kind) {
+    let n = 0;
+    for (const e of S.entities) {
+      if (e.dead) continue;
+      if (e.owner === owner && e.kind === kind) n++;
+      if (e.garrison) for (const g of e.garrison) if (g.owner === owner && g.kind === kind) n++;
+    }
+    return n;
+  }
+  // Garnizonda dushman birligi bo'lsa, bino hali ham dushmaniki
+  const enemyInside = (b) => !!b.garrison && b.garrison.some((g) => g.owner !== 0);
 
   function objectiveState(S, o) {
     const p = S.players[0];
@@ -231,13 +245,13 @@ TB.Campaign = (function () {
       case 'build': return S.entities.some((e) => !e.dead && e.owner === 0 && e.kind === o.kind && e.built >= 1) ? 'done' : '';
       case 'destroyAll': return hasBase(S, 1) ? '' : 'done';
       case 'destroyKind': return S.entities.some((e) => !e.dead && e.owner === 1 && e.kind === o.kind) ? '' : 'done';
-      case 'destroyTag': { const b = tagged(S, o.tag); return !b || b.dead || b.owner === 0 ? 'done' : ''; }
+      case 'destroyTag': { const b = tagged(S, o.tag); return !b || b.dead || (b.owner === 0 && !enemyInside(b)) ? 'done' : ''; }
       case 'survive': return S.time >= o.time ? 'done' : '';
       case 'deadline': return S.time >= o.time ? 'fail' : 'hold';
       case 'protect': { const b = tagged(S, o.tag); return !b || b.dead || b.owner !== 0 ? 'fail' : 'hold'; }
-      case 'capture': { const b = tagged(S, o.tag); if (!b || b.dead) return 'fail'; return b.owner === 0 ? 'done' : ''; }
+      case 'capture': { const b = tagged(S, o.tag); if (!b || b.dead) return 'fail'; return b.owner === 0 && !enemyInside(b) ? 'done' : ''; }
       case 'harvest': return p.stats.harvested >= o.amount ? 'done' : '';
-      case 'train': return S.entities.filter((e) => !e.dead && e.owner === 0 && e.kind === o.kind).length >= o.n ? 'done' : '';
+      case 'train': return countKind(S, 0, o.kind) >= o.n ? 'done' : '';
     }
     return '';
   }

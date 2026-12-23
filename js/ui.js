@@ -131,7 +131,7 @@ TB.UI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
       const d = TB.UNITS[e.kind];
-      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d) + 4 : d.infantry ? 9 : 7);
+      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7);
       const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
       const dist = Math.hypot((mx - cx) * 0.8, my - cy);
       if (dist < r && dist < bd) { bd = dist; best = e; }
@@ -212,7 +212,8 @@ TB.UI = (function () {
         return;
       }
       // Muhandis — dushman binosini egallaydi yoki o'zinikini ta'mirlaydi
-      if (engs.length && target.kind !== 'house' && (E.isEnemy(target.owner, 0) || (target.owner === 0 && target.hp < maxHp))) {
+      // Neytral Ustaxona ham egallanadi
+      if (engs.length && target.kind !== 'house' && (E.isEnemy(target.owner, 0) || (target.owner === 2 && target.kind === 'workshop') || (target.owner === 0 && target.hp < maxHp))) {
         for (const u of engs) E.orderEnter(S, u, target);
         for (const u of units) if (!engs.includes(u)) { if (E.isEnemy(target.owner, 0)) E.orderAttack(S, u, target); }
         ui.marker = { x: target.x, y: target.y, t: realTime, color: '#ffe050' };
@@ -416,7 +417,7 @@ TB.UI = (function () {
     if (!add) ui.selected.clear();
     const inBox = S.entities.filter((u) => {
       if (u.dead || u.t !== 'u' || u.owner !== 0) return false;
-      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? TB.alt(TB.UNITS[u.kind]) + 4 : 6);
+      const [cx, cy] = toCanvas(u.x, u.y, TB.UNITS[u.kind].air ? TB.alt(TB.UNITS[u.kind], u) + 4 : 6);
       return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
     });
     const combat = inBox.filter((u) => u.kind !== 'harvester');
@@ -584,7 +585,8 @@ TB.UI = (function () {
         else showPause();
         return;
       }
-      if (paused) return;
+      // Pauzada P o'yinni davom ettiradi
+      if (paused) { if (k === 'p') resume(); return; }
       if (k === 'm') { toggleRadar(); return; }
       if (/^[0-9]$/.test(e.key)) {
         if (e.ctrlKey || e.metaKey) {
@@ -859,6 +861,8 @@ TB.UI = (function () {
   }
 
   function overlay(html, cls = '') {
+    // Menyu ochilganda katta radar yopiladi (u menyu ostida qolmasin)
+    if (radarOpen) toggleRadar(false);
     const o = $('#overlay');
     const bg = menuBackdrop();
     o.style.setProperty('--menu-bg', bg ? `url(${bg})` : 'none');
@@ -1286,6 +1290,7 @@ TB.UI = (function () {
       if (ev.type === 'alert') { notify(ev.text, 'alert'); if (!ev.silent) TB.Audio.play('alert'); }
       else if (ev.type === 'ready') { notify(ev.text, 'good'); TB.Audio.play('ready'); }
       else if (ev.type === 'unit') { notify(ev.text); }
+      else if (ev.type === 'warn') { notify(ev.text, 'warn'); TB.Audio.play('error'); }
     }
     S.events.length = 0;
   }
