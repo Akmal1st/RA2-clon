@@ -28,6 +28,29 @@ const r = await p.evaluate(() => {
     if (S.mapId !== md.id) out.problems.push(`map ${md.id}: mapId noto'g'ri`);
     if (hq.join(',') !== '0,1') out.problems.push(`map ${md.id}: bazalar ${hq}`);
     if (diff / inside < 0.2) out.problems.push(`map ${md.id}: juda simmetrik (${(diff / inside).toFixed(2)})`);
+    // Ko'priklar: ustidagi katak jarlik bo'lishi kerak; bazalar ko'priklar bilan ulanadi, ruda yetib boradi
+    const bridgeTiles = S.bridgeSpots.flatMap((b) => b.tiles);
+    const chasmOk = bridgeTiles.every((i) => S.terrain[i] === TB.T.CHASM);
+    const passOk = new Uint8Array(N);
+    for (let i = 0; i < N; i++) passOk[i] = TB.PASSABLE[S.terrain[i]] || bridgeTiles.includes(i) ? 1 : 0;
+    const seen = new Uint8Array(N), q = [S.starts[0].y * W + S.starts[0].x];
+    seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % W, y = (i - x) / W;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= W) continue;
+        const j = ny * W + nx;
+        if (seen[j] || !passOk[j] || S.height[j] !== S.height[i] && Math.abs(S.height[j] - S.height[i]) > 1) continue;
+        seen[j] = 1; q.push(j);
+      }
+    }
+    const reachB = seen[S.starts[1].y * W + S.starts[1].x] === 1;
+    const oreTotal = S.ore.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
+    const oreReach = Array.from(S.ore).reduce((a, v, i) => a + (v > 0 && seen[i] ? 1 : 0), 0);
+    out.maps[out.maps.length - 1].bridges = bridgeTiles.length;
+    if (!chasmOk) out.problems.push(`map ${md.id}: ko'prik ostida jarlik yo'q`);
+    if (!reachB) out.problems.push(`map ${md.id}: bazalar ko'priklar bilan ulanmagan`);
+    if (oreReach < oreTotal * 0.9) out.problems.push(`map ${md.id}: ruda yetib bo'lmaydi (${oreReach}/${oreTotal})`);
   }
   // Saqlash-yuklash: tayyor xarita raqami saqlanadi va qayta tiklanadi
   const S = TB.Game.newState({ mapId: 7, difficulty: 'normal', faction: 0 });
@@ -36,7 +59,7 @@ const r = await p.evaluate(() => {
   if (back.mapId !== 7 || !out.reload.same) out.problems.push('saqlash/yuklash xaritani saqlamadi');
   return out;
 });
-for (const m of r.maps) console.log(`xarita ${m.id}: o'lcham ${m.size}, W ${m.W}, simmetriyadan farq ${m.mismatch}, bazalar ${m.hq}`);
+for (const m of r.maps) console.log(`xarita ${m.id}: o'lcham ${m.size}, W ${m.W}, simmetriyadan farq ${m.mismatch}, bazalar ${m.hq}, ko'prik ${m.bridges}`);
 console.log('yuklash:', JSON.stringify(r.reload));
 const problems = [...r.problems, ...errs.map((e) => 'sahifa xatosi: ' + e)];
 await b.close();
