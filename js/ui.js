@@ -693,7 +693,7 @@ TB.UI = (function () {
     }
     document.querySelectorAll('#tabs button').forEach((b) => {
       // telefon: bo'lim bosilganda kartochkalar qatori ochiladi, qayta bosilsa yopiladi
-      b.onclick = () => { const was = b.classList.contains('active') && document.body.classList.contains('dock-open'); setTab(b.dataset.tab); document.body.classList.toggle('dock-open', !was); };
+      b.onclick = () => { const was = b.classList.contains('active') && document.body.classList.contains('dock-open'); setTab(b.dataset.tab); document.body.classList.toggle('dock-open', !was); window.dispatchEvent(new Event('resize')); };
       const key = TAB_KEYS[b.dataset.tab];
       if (key && !b.querySelector('canvas')) {
         if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());
