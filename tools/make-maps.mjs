@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const GRASS = 0, SAND = 1, WATER = 2, ROCK = 3, TREE = 4, EDGE = 5;
-const PASS = [true, true, false, false, false, false];
+const GRASS = 0, SAND = 1, WATER = 2, ROCK = 3, TREE = 4, EDGE = 5, CHASM = 6;
+const PASS = [true, true, false, false, false, false, false];
 // Kichik/Örta/Katta: Map.generate dagi size bilan bir xil (kataklar to'ri 2a+1, a = size/√2)
 const PLAN = [
   { label: 'Kichik', size: 48, count: 7 },
@@ -152,7 +152,8 @@ function gen(seed, size) {
     if (!inRect(x, y)) { terrain[at(x, y)] = EDGE; height[at(x, y)] = 0; ore[at(x, y)] = 0; }
   }
   // Qiyaliklar: balandligi 1 ga farq qiladigan ikki o'tish mumkin katak ramp bo'ladi
-  const passable = (i) => PASS[terrain[i]];
+  const bridgeSet = new Set();  // ko'prik ustidagi jarlik kataklari (o'tish mumkin)
+  const passable = (i) => PASS[terrain[i]] || bridgeSet.has(i);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = at(x, y);
     for (const j of [x + 1 < W ? i + 1 : -1, y + 1 < H ? i + W : -1]) {
@@ -175,10 +176,60 @@ function gen(seed, size) {
     }
     return d;
   };
+  // Jarliklar: tor (bitta katak) ravina, ustida ko'prik. Ko'prik ikki tomoni bir xil balandlikda bo'ladi,
+  // va ravina qo'shilgach ham bazalar ulanib qolishi va o'tish mumkin kataklarning deyarli hammasi yetishi kerak
+  const bridges = [];
   const b0 = starts[0].y * W + starts[0].x, b1 = starts[1].y * W + starts[1].x;
+  if (R() < 0.75) {
+    const want = R() < 0.5 ? 1 : 2;
+    for (let tries = 0, got = 0; got < want && tries < 300; tries++) {
+      const [x0, y0] = P(R() * 1.3 - 0.65, R() * 1.3 - 0.65);
+      if (!inRect(x0, y0) || starts.some((s) => Math.hypot(s.x - x0, s.y - y0) < 16)) continue;
+      const len = 8 + Math.floor(R() * 6);
+      let ang = R() * Math.PI * 2, x = x0, y = y0, ok = true;
+      const tiles = [];
+      for (let s = 0; s < len && ok; s++) {
+        const tx = Math.round(x), ty = Math.round(y);
+        const i = inRect(tx, ty) ? at(tx, ty) : -1;
+        if (i < 0 || !PASS[terrain[i]] || ore[i] > 0 || ramp[i] || wells.includes(i) || tiles.includes(i)) ok = false;
+        else tiles.push(i);
+        ang += (R() - 0.5) * 0.7; x += Math.cos(ang); y += Math.sin(ang);
+      }
+      if (!ok || tiles.length < 6) continue;
+      const saved = tiles.map((i) => terrain[i]);
+      for (const i of tiles) terrain[i] = CHASM;
+      // ko'prik joyi: ravina o'rtasiga yaqin, ikki tomoni o'tish mumkin va bir xil balandlikda
+      let best = -1, bestScore = -1e9, bestSide = null;
+      tiles.forEach((i, k) => {
+        if (k < 2 || k > tiles.length - 3) return;
+        const x = i % W, y = (i - x) / W;
+        for (const [dx, dy] of [[1, 0], [0, 1]]) {
+          const ax = x - dx, ay = y - dy, bx = x + dx, by = y + dy;
+          if (!inRect(ax, ay) || !inRect(bx, by)) continue;
+          const a = at(ax, ay), b = at(bx, by);
+          if (!passable(a) || !passable(b) || height[a] !== height[b] || ramp[a] || ramp[b]) continue;
+          const sc = -Math.abs(k - tiles.length / 2);
+          if (sc > bestScore) { bestScore = sc; best = i; bestSide = a; }
+        }
+      });
+      const reachBefore = bfs(b0).filter((v) => v >= 0).length;
+      if (best >= 0) {
+        bridgeSet.add(best); height[best] = height[bestSide]; ramp[best] = 0;
+        const d = bfs(b0);
+        const reach = d.filter((v) => v >= 0).length;
+        if (d[b1] >= 0 && reach >= reachBefore - tiles.length) { bridges.push([best]); got++; continue; }
+        bridgeSet.delete(best);
+      }
+      tiles.forEach((i, k) => { terrain[i] = saved[k]; });
+    }
+  }
+  // ravina ustida ko'prik bo'lmagan kataklar CHASM bo'lib qoladi (o'tib bo'lmaydi)
+
   const d0 = bfs(b0);
   if (d0[b1] < 0) return { reject: 'bazalar ulanmagan' };
-  for (let i = 0; i < N; i++) if (passable(i) && d0[i] < 0) { terrain[i] = ROCK; ore[i] = 0; ramp[i] = 0; }
+  // ulanmagan bo'lakdagi ko'priklar kerak emas
+  for (let k = bridges.length - 1; k >= 0; k--) if (d0[bridges[k][0]] < 0) { bridgeSet.delete(bridges[k][0]); bridges.splice(k, 1); }
+  for (let i = 0; i < N; i++) if (PASS[terrain[i]] && d0[i] < 0) { terrain[i] = ROCK; ore[i] = 0; ramp[i] = 0; }
   for (let i = 0; i < N; i++) if (!passable(i)) ore[i] = 0;
   const dA = bfs(b0), dB = bfs(b1);
 
@@ -231,7 +282,7 @@ function gen(seed, size) {
   for (let i = 0; i < N; i++) if (ore[i] > 0) oreList.push(i, ore[i]);
   const wellList = [...new Set(wells)].filter((w) => terrain[w] !== EDGE);
   return {
-    map: { size, W, starts: starts.map((s) => [s.x, s.y]), wells: wellList, ore: oreList, codes: codes.join('') },
+    map: { size, W, starts: starts.map((s) => [s.x, s.y]), wells: wellList, ore: oreList, bridges, codes: codes.join('') },
     stats: { fair, sym },
   };
 }
