@@ -64,7 +64,7 @@ TB.Storage = (function () {
     profile() { return Object.assign(emptyProfile(), get(KEYS.profile, {})); },
     history() { return get(KEYS.history, []); },
     settings() {
-      const s = Object.assign({ volume: 0.6, scroll: 1, music: true }, get(KEYS.settings, {}));
+      const s = Object.assign({ volume: 0.6, scroll: 1, music: true, fps: false }, get(KEYS.settings, {}));
       // Eski grafika sozlamalari endi ishlatilmaydi (faqat bitta, eng tez uslub qoldi)
       delete s.gfx; delete s.gfxV; delete s.bright; delete s.quality;
       return s;
