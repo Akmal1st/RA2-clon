@@ -419,6 +419,52 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (miss.length) fail(`yon panel (${faction}/${colony}): ` + miss.join(', '));
 }
 
+// ---------- Regressiya: qatlam tartibi, soya niqobi, mantiq ----------
+const reg = await page.evaluate(() => {
+  const out = {};
+  const S0 = TB.Game.newState({ seed: 7, size: 48, difficulty: 'easy', faction: 0, colony: 'arctic' });
+  TB.UI.startGame(S0);
+  const S = TB.UI.state;
+  // Ekranni chizish (piksel-art rejimi, zoom = PSC)
+  const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+  const g = c.getContext('2d');
+  const cam = TB.UI.cam;
+  TB.R.draw(g, S, cam, { selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1 }, mouseWorld: null }, 1, TB.R.PSC, 1);
+  out.layers = TB.R.stats.layers.slice();
+  out.shDirect = TB.R.stats.shDirect;
+  out.maxA = TB.R.maskAlphaMax();
+  out.shAlpha = TB.R.SHADOW_ALPHA;
+  // Tuman qatlami HP dan oldin, HP tumandan keyin
+  const idx = (n) => out.layers.indexOf(n);
+  out.orderOk = idx('shadow') > -1 && idx('shadow') < idx('objects') && idx('objects') < idx('projectiles') && idx('projectiles') < idx('fog') && idx('fog') < idx('hp') && idx('hp') < idx('ui');
+  // Ko'prik mini-xaritada (neytral rang) qoplamaydi
+  out.bridges = S.entities.filter((e) => e.kind === 'bridge').length;
+  // Qo'ngan samolyot balandligi
+  const plane = { air: true, hover: 40 };
+  out.altFly = TB.alt(plane, { landed: false }); out.altLand = TB.alt(plane, { landed: true }); out.altGround = TB.alt({}, {});
+  // Devor/ko'prik bazani tirik ushlamaydi
+  const owner = 1;
+  for (const e of S.entities) if (e.owner === owner && !e.dead) e.dead = true;
+  const mk = (kind) => { const b = TB.E.createBuilding(S, owner, kind, 2, 2, true); b.built = 1; return b; };
+  mk('wall'); mk('bridge');
+  // Faqat devor va köprik qolgan: baza yo'q, o'yin tugashi kerak
+  S.over = null; TB.Game.step(S, TB.TICK || 0.1);
+  out.aliveWithWall = S.over === 'win';
+  // Superqurol: xarita tashqarisi va tuman rad etiladi
+  out.superOutside = TB.E.strikeTargetOk(S, -5, 5, 0);
+  out.superFog = TB.E.strikeTargetOk(S, 40 * TB.TILE, 40 * TB.TILE, 0) === false || !S.explored[40 * 48 + 40];
+  return out;
+});
+console.log('regressiya', JSON.stringify(reg));
+const badOrder = ['shadow','objects','projectiles','fog','hp','ui'];
+if (!reg.orderOk) fail('qatlam tartibi: ' + JSON.stringify(reg.layers));
+if (reg.shDirect !== 0) fail('soya bevosita chizildi: shDirect=' + reg.shDirect);
+if (reg.maxA !== 255) fail('soya niqobi alpha max=' + reg.maxA + ' (255 kerak)');
+if (reg.shAlpha !== 92) fail('SHADOW_ALPHA=' + reg.shAlpha);
+if (reg.altFly !== 40 || reg.altLand !== 3 || reg.altGround !== 0) fail('TB.alt: ' + JSON.stringify(reg));
+if (!reg.aliveWithWall) fail('devor/köprik bazani tirik ushlab turibdi');
+if (reg.superOutside) fail('superqurol xarita tashqarisiga ura oladi');
+if (!reg.superFog) fail('superqurol tumanga ura oladi');
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');

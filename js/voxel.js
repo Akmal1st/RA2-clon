@@ -168,15 +168,18 @@ TB.VX = (function () {
     const ca = Math.cos(angle), sa = Math.sin(angle);
     const rad = Math.hypot(m.sx, m.sy) / 2 * s + 1;
     const lift = opts.lift || 0; // havoda (vertolyot): soya pastda qoladi
-    const W = Math.ceil((rad * 4 + 8) * Z) + 2, Hh = Math.ceil((rad * 2 + m.sz * s + lift + 10) * Z) + 2;
-    const ox = Math.round(W / 2), oy = Math.round((rad + m.sz * s + lift + 4) * Z);
+    // Soya siljishi uchun kanvas chetida joy: havodagi (lift) va baland qismlarning soyasi kesilmasin
+    const shx0 = -L[0] / L[2], shy0 = -L[1] / L[2];
+    const shPad = Math.ceil((Math.abs(shx0) + Math.abs(shy0)) * (lift + m.sz * s) * Z) + 2;
+    const W = Math.ceil((rad * 4 + 8) * Z) + 2 + shPad * 2, Hh = Math.ceil((rad * 2 + m.sz * s + lift + 10) * Z) + 2 + shPad;
+    const ox = Math.round(W / 2), oy = Math.round((rad + m.sz * s + lift + 4) * Z) + shPad;
     const N = W * Hh;
     const depth = new Float32Array(N).fill(-1e9);
     const mat = new Uint8Array(N), lev = new Float32Array(N), spec = new Uint8Array(N), shadow = new Uint8Array(N);
     const sub = Z * s > 1.6 ? [0.12, 0.37, 0.63, 0.88] : Z * s > 0.8 ? [0.17, 0.5, 0.83] : [0.25, 0.75];
     const ns = sub.length;
     // Soya yo'nalishi (yerga proyeksiya)
-    const shx = -L[0] / L[2], shy = -L[1] / L[2];
+    const shx = shx0, shy = shy0;
     for (let i = 0; i < surf.length; i += 7) {
       const x = surf[i], y = surf[i + 1], z = surf[i + 2];
       const v = surf[i + 6];
@@ -224,12 +227,13 @@ TB.VX = (function () {
     const dk = opts.dark || 0; // shikast: rangni qoraytirish
     for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
       const o = py * W + px, q = o * 4;
+      // Soya niqobi: faqat qora siluet (alpha 255); rang va kontur yo'q, keyin yagona shMask ga qo'yiladi
+      if (opts.shadowOnly) { if (shadow[o]) { out[q] = 0; out[q + 1] = 0; out[q + 2] = 0; out[q + 3] = 255; } continue; }
       const v = mat[o];
       if (!v) {
         // kontur: qo'shni to'la piksel bo'lsa
         const nb = (px > 0 && mat[o - 1]) || (px < W - 1 && mat[o + 1]) || (py > 0 && mat[o - W]) || (py < Hh - 1 && mat[o + W]);
         if (nb) { out[q] = OUTLINE[0]; out[q + 1] = OUTLINE[1]; out[q + 2] = OUTLINE[2]; out[q + 3] = 255; }
-        else if (shadow[o] && !opts.noShadow) { out[q] = 0; out[q + 1] = 0; out[q + 2] = 0; out[q + 3] = 92; }
         continue;
       }
       const r = R[v];

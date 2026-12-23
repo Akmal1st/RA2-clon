@@ -118,6 +118,8 @@ TB.Game = (function () {
       v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId, ruins: S.ruins || [],
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
+      // Uchayotgan snaryadlar va superqurol zarbalari (ularda faqat oddiy qiymatlar bor)
+      projectiles: (S.projectiles || []).map((p) => Object.assign({}, p)), strikes: (S.strikes || []).map((k) => Object.assign({}, k)),
       cam: cam ? { x: cam.x, y: cam.y } : null,
     };
   }
@@ -153,6 +155,9 @@ TB.Game = (function () {
       if (e.t === 'b') TB.E.markBld(S, e, e.id);
     }
     S.ruins = Array.isArray(d.ruins) ? d.ruins : [];
+    // Eski saqlashlarda snaryad va zarbalar bo'lmagan: bo'sh massiv
+    S.projectiles = Array.isArray(d.projectiles) ? d.projectiles.map((p) => Object.assign({}, p)) : [];
+    S.strikes = Array.isArray(d.strikes) ? d.strikes.map((k) => Object.assign({}, k)) : [];
     return S;
   }
 
@@ -204,8 +209,10 @@ TB.Game = (function () {
     }
   }
 
+  const NOT_BASE = new Set(['house', 'wall', 'bridge']);
   function alive(S, owner) {
-    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && e.kind !== 'house') || e.kind === 'mcv'));
+    // Bazani tirik saqlaydigan binolar: uy, devor va köprik hisobga olinmaydi
+    return S.entities.some((e) => !e.dead && e.owner === owner && ((e.t === 'b' && !NOT_BASE.has(e.kind)) || e.kind === 'mcv'));
   }
 
   // ---------- Simulyatsiya qadami ----------
@@ -221,14 +228,14 @@ TB.Game = (function () {
       if (u.dead || u.t !== 'u' || u.owner > 1) continue;
       const d = TB.UNITS[u.kind];
       if (u.hp >= d.hp || d.naval) continue;
-      const b = svc.find((s) => s.owner === u.owner && near(u, s, R + (d.air ? TB.TILE : 0)));
+      const b = svc.find((s) => s.owner === u.owner && near(u, s, R + TB.alt(d, u)));
       if (!b) continue;
       const p = S.players[u.owner];
       const heal = Math.min(d.hp - u.hp, d.hp * 0.12);
       const cost = (heal / d.hp) * d.cost * 0.15;
       if (p.credits < cost) continue;
       p.credits -= cost; u.hp += heal;
-      if (Math.random() < 0.6) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: TB.alt(d) || 8, t: 0, dur: 0.3, r: 3 });
+      if (Math.random() < 0.6) S.effects.push({ type: 'spark', x: u.x, y: u.y, z: TB.alt(d, u) || 8, t: 0, dur: 0.3, r: 3 });
       done.add(u.id);
     }
     return done;
