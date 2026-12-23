@@ -601,8 +601,11 @@ TB.R = (function () {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
             // daraja bo'yicha yorug'lik: tepalik yorug'roq, chuqurlik to'qroq
-            const f = TB.STYLE_I ? (h0 >= 1 ? 0.93 : h0 < 0 ? 0.9 : 1) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
+            const A2 = TB.CLIFF === 'A2';
+            const f = TB.STYLE_I ? (A2 ? (h0 >= 1 ? 1 : h0 < 0 ? 0.8 : 1) : (h0 >= 1 ? 0.93 : h0 < 0 ? 0.9 : 1)) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
+            // A2: past yer siyrak gorizontal shtrix bilan ajraladi
+            if (A2 && h0 < 0 && (py % 5) === 0) col = [0x8c, 0x86, 0x76];
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
             if (TB.STYLE_I) { /* ink: LIP/RIM chizilmaydi */ }
