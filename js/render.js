@@ -682,8 +682,9 @@ TB.R = (function () {
         if (TB.CLIFF && TB.STYLE_I) {
           const hh = (j) => S.height[j], cap = (v) => Math.min(3, v);
           const walls = [];
-          if (dx && !brT.has(i + 1)) walls.push({ x0: (x + 1) * T, y0: (y + 0.08) * T, x1: (x + 1) * T, y1: (y + 0.92) * T, d: S.terrain[i + 1] === TB.T.CHASM ? 3 : cap(h - hh(i + 1)) });
-          if (dy && !brT.has(i + W)) walls.push({ x0: (x + 0.08) * T, y0: (y + 1) * T, x1: (x + 0.92) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? 3 : cap(h - hh(i + W)) });
+          const E0 = TB.CLIFF === 'A2' ? 0 : 0.08, E1 = TB.CLIFF === 'A2' ? 1 : 0.92; // A2: devorlar qo'shnisiga tutashadi
+          if (dx && !brT.has(i + 1)) walls.push({ f: 'dx', x0: (x + 1) * T, y0: (y + E0) * T, x1: (x + 1) * T, y1: (y + E1) * T, d: S.terrain[i + 1] === TB.T.CHASM ? 3 : cap(h - hh(i + 1)) });
+          if (dy && !brT.has(i + W)) walls.push({ f: 'dy', x0: (x + E0) * T, y0: (y + 1) * T, x1: (x + E1) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? 3 : cap(h - hh(i + W)) });
           for (const wl of walls) {
             const A2 = TB.CLIFF === 'A2';
             const hgt = wl.d * (A2 ? 11 : 7);
@@ -702,28 +703,27 @@ TB.R = (function () {
             };
             const edgeLine = (dy0, dy1, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(top[0][0], top[0][1] + dy0); for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1] + dy0); g.stroke(); };
             if (A2) {
-              // A2: yaxlit devor (bo'lak choklari yo'q), balandroq, ustida aniq kontur, tubida soya, uchlari tabiiy
-              const tp = (k) => 0.9 + 0.1 * Math.sin(Math.PI * k / seg);
-              const bot = top.map((pt, k) => [pt[0], pt[1] + hgt * tp(k)]);
+              // A2: yaxlit, to'g'ri pastki chiziq (tapering yo'q), bir xil zichlikdagi shtrix (ekran x bo'yicha), ikki yuz turli tonda
+              const bot = top.map((pt) => [pt[0], pt[1] + hgt]);
+              const fill = wl.f === 'dy' ? '#d6d1c3' : '#e6e2d8';
               g.beginPath(); g.moveTo(top[0][0], top[0][1]);
               for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]);
               for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1]);
-              g.closePath(); g.fillStyle = '#e6e2d8'; g.fill();
-              g.strokeStyle = 'rgba(30,32,34,0.5)'; g.lineWidth = 0.6;
-              for (let k = 0; k <= seg * 3; k++) {
-                const t = k / (seg * 3), j = Math.min(seg - 1, Math.floor(t * seg)), u = t * seg - j;
-                const sx = top[j][0] + (top[j + 1][0] - top[j][0]) * u, sy = top[j][1] + (top[j + 1][1] - top[j][1]) * u;
-                const by = bot[j][1] + (bot[j + 1][1] - bot[j][1]) * u;
-                g.beginPath(); g.moveTo(sx, sy + 1); g.lineTo(sx, by - 2); g.stroke();
+              g.closePath(); g.fillStyle = fill; g.fill();
+              const xa = top[0][0], xb = top[seg][0], ya = top[0][1], yb = top[seg][1];
+              const slope = xb !== xa ? (yb - ya) / (xb - xa) : 0;
+              g.strokeStyle = 'rgba(30,32,34,0.55)'; g.lineWidth = 0.6;
+              for (let x = Math.ceil(Math.min(xa, xb) / 3) * 3; x <= Math.max(xa, xb); x += 3) {
+                const yy = ya + (x - xa) * slope;
+                g.beginPath(); g.moveTo(x, yy + 1.5); g.lineTo(x, yy + hgt - 2); g.stroke();
               }
-              g.beginPath(); g.moveTo(bot[0][0], bot[0][1] - 1);
-              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1] - 1);
-              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1] + 2.5);
-              g.closePath(); g.fillStyle = '#8c8676'; g.fill();
+              g.fillStyle = '#8c8676';
+              g.beginPath(); g.moveTo(bot[0][0], bot[0][1] - 1.5);
+              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1] - 1.5);
+              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1] + 1);
+              g.closePath(); g.fill();
               g.strokeStyle = '#1e2022'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(top[0][0], top[0][1]);
               for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]); g.stroke();
-              g.lineWidth = 1; g.beginPath(); g.moveTo(bot[0][0], bot[0][1]);
-              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1]); g.stroke();
               continue;
             }
             if (TB.CLIFF === 'B') {
