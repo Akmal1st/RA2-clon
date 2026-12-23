@@ -140,7 +140,7 @@ TB.VX = (function () {
       if (m.team !== undefined) { const t = TEAM_R[team] || TEAM_R[2]; r = m.team ? t.b : t.r; hl = '#ffffff'; }
       if (STYLE_I) {
         // ink-art: jamoa materiallari muted kobalt/qizil, boshqalari qog'oz-grafit shkalasi
-        const INK_TEAM = { 0: ['#1c3a57', '#2B5B84', '#3c74a6', '#5b8fbf', '#8fb6d9'], 1: ['#5a1f1a', '#7d2a24', '#A63A3A', '#bf5a52', '#d98a84'] };
+        const INK_TEAM = { 0: ['#14283b', '#1d3d59', '#2B5B84', '#3f6f99', '#5a86ad'], 1: ['#4a1714', '#6e2420', '#A63A3A', '#b8554b', '#cf7a71'] };
         if (m.team !== undefined) {
           r = INK_TEAM[team] || INK_TEAM[0];
           hl = '#f2f0eb';
@@ -281,6 +281,19 @@ TB.VX = (function () {
       if (spec[o] && !r.glow) col = r.hl;
       else col = r.r[Math.max(0, Math.min(4, Math.floor(l)))];
       out[q] = col[0]; out[q + 1] = col[1]; out[q + 2] = col[2]; out[q + 3] = 255;
+    }
+    if (STYLE_I && !opts.shadowOnly) {
+      // ink-art: siluet konturi (grafit, 1px) — bo'sh piksel bilan chegarada
+      const src = new Uint8Array(W * Hh);
+      for (let i = 0; i < W * Hh; i++) src[i] = out[i * 4 + 3] ? 1 : 0;
+      const ink = [0x1e, 0x20, 0x22];
+      for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+        const o = py * W + px;
+        if (!src[o]) continue;
+        const edge = (px === 0 || py === 0 || px === W - 1 || py === Hh - 1 ||
+          !src[o - 1] || !src[o + 1] || !src[o - W] || !src[o + W]);
+        if (edge) { const q = o * 4; out[q] = ink[0]; out[q + 1] = ink[1]; out[q + 2] = ink[2]; }
+      }
     }
     g.putImageData(img, 0, 0);
     return { c, ox, oy };
