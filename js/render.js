@@ -456,7 +456,9 @@ TB.R = (function () {
     // Dunyo nuqtasidagi yer turi (chegara shovqin bilan siljigan)
     const typeAt = (wx, wy, px, py, amp) => {
       const k = (py & 255) * N + (px & 255);
-      const ox = (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
+      const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
+      const jarNear = TB.STYLE_I && (tAt(tx0, ty0) === 6 || tAt(tx0 + 1, ty0) === 6 || tAt(tx0 - 1, ty0) === 6 || tAt(tx0, ty0 + 1) === 6 || tAt(tx0, ty0 - 1) === 6);
+      const ox = jarNear ? 0 : (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = jarNear ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
       const t = tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
       // chegara katagi (to'rtburchakdan tashqari) qirra yonida siljishsiz katakka almashtiriladi
       return t === 5 ? tAt(Math.floor(wx / T), Math.floor(wy / T)) : t;
@@ -479,7 +481,7 @@ TB.R = (function () {
     // Tabiiy egri qirg'oq (B uslubi): balandlik ham shovqin bilan siljigan nuqtada o'qiladi
     const heAt = (wx, wy, px, py) => {
       const k = (py & 255) * N + (px & 255);
-      const ox = (nWarp[k] - 0.5) * 20 + (nWarp2[k] - 0.5) * 26, oy = (nWarp[(k + 97) & 65535] - 0.5) * 20 + (nWarp2[(k + 4111) & 65535] - 0.5) * 26;
+      const ox = TB.STYLE_I ? 0 : (nWarp[k] - 0.5) * 20 + (nWarp2[k] - 0.5) * 26, oy = TB.STYLE_I ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * 20 + (nWarp2[(k + 4111) & 65535] - 0.5) * 26;
       let x = Math.floor((wx + ox) / T), y = Math.floor((wy + oy) / T);
       x = x < 0 ? 0 : x >= W ? W - 1 : x; y = y < 0 ? 0 : y >= Hh ? Hh - 1 : y;
       return HE[y * W + x];
@@ -542,7 +544,7 @@ TB.R = (function () {
           // suv bo'yidagi ho'l qum
           if (typeAt(wx + 4, wy, px, py, 18) === 2 || typeAt(wx, wy + 4, px, py, 18) === 2 || typeAt(wx - 4, wy, px, py, 18) === 2 || typeAt(wx, wy - 4, px, py, 18) === 2) col = WET;
           // o't chegarasida to'q chiziq (qum/tuproq ustiga o't qirrasi)
-          else if ((t === 0 || t === 4) && typeAt(wx, wy + 3, px, py, 18) === 1) col = EDGE;
+          else if (!TB.STYLE_I && (t === 0 || t === 4) && typeAt(wx, wy + 3, px, py, 18) === 1) col = EDGE; // ink: yashil chiziq yo'q (shovqinli manba)
           // mayda detallar: o't tutamlari, toshchalar
           const h = H(px, py, 3);
           if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
@@ -550,7 +552,12 @@ TB.R = (function () {
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
           if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
-          if (TB.STYLE_I && t === 6) col = TB.JAR_V === 'B' ? [0xd9, 0xd4, 0xc6] : TB.JAR_V === 'C' ? [0x3a, 0x38, 0x34] : (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
+          if (TB.STYLE_I && t === 6) {
+            col = (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
+            const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+            // yaqin (quyi) chekka: qalin to'g'ri chiziq, katak chegarasida
+            if ((wx % T > T - 2.5 && tAt(tx + 1, ty) !== 6) || (wy % T > T - 2.5 && tAt(tx, ty + 1) !== 6)) col = INK_LINE;
+          }
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (HE && FLAT[fi]) {
@@ -588,7 +595,7 @@ TB.R = (function () {
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
-            if (TB.STYLE_I) { if (h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75 && (wy % TB.TILE) < 2) col = INK_LINE; }
+            if (TB.STYLE_I) { /* ink: LIP/RIM chizilmaydi */ }
             else if (h0 - hd >= 0.75) col = LIP;
             // orqa qirra: tepalik ortidagi past yer bilan chegara to'q chiziq
             else if (!TB.STYLE_I && h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
@@ -652,10 +659,11 @@ TB.R = (function () {
       const hAt = (i) => S.height[i];
       for (let y = 0; y < Hh - 1; y++) for (let x = 0; x < W - 1; x++) {
         const i = y * W + x, h = hAt(i);
-        if (!h || S.terrain[i] === TB.T.CHASM || S.terrain[i] === 2) continue;
+        if (S.terrain[i] === TB.T.CHASM || S.terrain[i] === 2) continue;
         // +x qirrasi (o'ng pastga) va +y qirrasi (chap pastga) tushgan bo'lsa
-        const dx = hAt(i + 1) < h - 0.5, dy = hAt(i + W) < h - 0.5;
-        if (!dx && !dy) continue;
+        const dx = hAt(i + 1) < h - 0.5 || S.terrain[i + 1] === TB.T.CHASM, dy = hAt(i + W) < h - 0.5 || S.terrain[i + W] === TB.T.CHASM;
+        const bx = x > 0 && hAt(i - 1) < h - 0.5, by = y > 0 && hAt(i - W) < h - 0.5;
+        if (!dx && !dy && !bx && !by) continue;
         const cnt = 6;
         for (let k = 0; k < cnt; k++) {
           const f = (k + 0.5) / cnt, seed = (x * 131 + y * 17 + k * 7 + 1) | 0;
@@ -663,11 +671,14 @@ TB.R = (function () {
           const pair = (k % 2) ? 0.18 : -0.12; // juft toshlar: pastroq ikkinchi qator
           const sc = 0.8 + ((seed * 37) % 10) / 40;
           const dest = [];
-          if (dx) dest.push([(x + 1) * T, (y + f) * T]);
-          if (dy) dest.push([(x + f) * T, (y + 1) * T]);
-          for (const [wx, wy] of dest) {
+          if (dx) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
+          if (dy) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
+          if (bx) dest.push([x * T, (y + f) * T, false]);
+          if (by) dest.push([(x + f) * T, y * T, false]);
+          for (const [wx, wy, sink] of dest) {
             const sx = Math.round(wx - wy - TOX + pair * T), sy = Math.round((wx + wy) / 2 - TOY + (k % 2) * 3);
-            g.drawImage(sp.c, sx - sp.w * sc / 2, sy - sp.h * sc + 4, sp.w * sc, sp.h * sc);
+            const q = sink ? sc * 0.6 : sc, dy2 = sink ? 9 : 4;
+            g.drawImage(sp.c, sx - sp.w * q / 2, sy - sp.h * q + dy2, sp.w * q, sp.h * q);
           }
         }
       }
