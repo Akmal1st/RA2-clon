@@ -403,3 +403,20 @@ body.ink #tabs button.active canvas, body.ink #tabs button.active svg, body.ink 
 body.ink #res, body.ink #res span { color: #1e2022; }
 body.ink #tabs canvas { filter: brightness(0) !important; opacity: 0.9 !important; }
 body.ink #tabs button.active canvas { filter: brightness(0) invert(1) !important; opacity: 1 !important; }
+/* ink: kontrast tuzatishlari (energiya, sarlavha, radar, kartochkalar) */
+body.ink #logo { background: #f2f0eb; color: #1e2022; text-shadow: none; border: 1.5px solid #1e2022; }
+body.ink #logo #difftag { color: #4a4d50; }
+body.ink #minimap { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink #btn-radar { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; }
+body.ink #powertext { color: #2b5b84; font-weight: 700; text-shadow: none; }
+body.ink #powerbar { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink #radarbig { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink .bbtn { background: #f2f0eb; }
+body.ink .bbtn canvas { background: #f2f0eb; }
+body.ink .bbtn .cost { background: #f2f0eb; color: #a8701d; padding: 0 2px; }
+body.ink .bbtn .state { top: 20px; left: 4px; right: 4px; background: #f2f0eb; border: 1px solid #1e2022; color: #1e2022; font-size: 9px; line-height: 10px; padding: 1px 2px; text-shadow: none; }
+body.ink .bbtn.locked canvas { filter: grayscale(1) opacity(0.35); }
+body.ink .bbtn.locked .lbl { color: #1e2022; }
+body.ink .bbtn.locked .cost { color: #6b6e70; }
+body.ink .bbtn .state { height: 12px; line-height: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+body.ink .bbtn .state:empty { display: none; }
