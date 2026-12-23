@@ -450,3 +450,27 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
   #app #viewport { flex: 1 1 auto; min-height: 0; }
   #touchbar { bottom: auto; top: 8px; }
 }
+/* TELEFON (portret) 2-bosqich: radar xarita burchagida, bitta yuqori qator, kartochka nomi to'liq */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { max-height: none; }
+  #miniwrap { position: fixed; top: 8px; right: 8px; z-index: 4; width: 84px; height: 44px; padding: 0; border: 1.5px solid #1e2022; background: #f2f0eb; }
+  #minimap { width: 80px; height: 40px; border: 0; }
+  #btn-radar { top: 0; right: 0; width: 18px; height: 18px; }
+  #res { order: 1; flex: 0 0 auto; padding: 2px 6px; gap: 6px; }
+  #res #gametime { font-size: 11px; }
+  #powerrow { order: 2; flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 4px; }
+  #powertext { font-size: 9px; }
+  #powerbar { width: 100%; height: 8px; }
+  #btn-menu { order: 3; align-self: center; width: auto; padding: 3px 8px; font-size: 10px; margin: 0 4px; }
+  #sidebar > #res, #sidebar > #powerrow, #sidebar > #btn-menu { position: relative; }
+  #sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 3px 4px 0; }
+  #tabs { order: 4; flex: 0 0 100%; height: 40px; }
+  #tabs button { height: 40px; }
+  #tabs button canvas { width: 26px; height: 22px; }
+  #buildgrid { order: 5; flex: 0 0 100%; }
+  #buildgrid .bbtn { height: 104px; width: 96px; flex: 0 0 96px; }
+  #buildgrid .bbtn canvas { height: 50px; }
+  #buildgrid .bbtn .lbl { font-size: 9px; line-height: 10px; white-space: normal; height: 22px; }
+  #buildgrid .bbtn .cost { font-size: 9px; }
+  #touchbar { top: 8px; left: 8px; transform: none; }
+}
