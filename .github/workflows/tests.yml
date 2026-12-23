@@ -25,6 +25,8 @@ jobs:
         run: node tests/touch.mjs
       - name: Yo'l topish sinovi
         run: node tests/pathfinding.mjs
+      - name: Tayyor xaritalar sinovi
+        run: node tests/maps.mjs
       - name: Texnologiya daraxti sinovi
         run: node tests/techtree.mjs
       - name: Ekran joylashuvi sinovi (1366x768)

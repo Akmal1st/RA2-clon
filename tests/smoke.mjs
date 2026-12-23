@@ -57,7 +57,7 @@ const res = await page.evaluate(() => {
   }
   // Xarita shakli: yangi o'yin izometrik to'rtburchak, kamera undan chiqmaydi; eski (v1) saqlash romb xaritada ochiladi
   const R = S.rect, cam = TB.UI.cam;
-  const old = JSON.parse(json); old.v = 1; delete old.shape;
+  const old = JSON.parse(json); old.v = 1; delete old.shape; delete old.map;
   const S3 = TB.Game.deserialize(old);
   const shape = { shape: S.shape, rectW: R.x1 - R.x0, rectH: R.y1 - R.y0, edgeOk: S.terrain[0] === TB.T.EDGE && S.terrain[S.starts[0].y * S.W + S.starts[0].x] !== TB.T.EDGE, oldShape: S3.shape, oldW: S3.W, size: S.size, reloadShape: S2.shape };
   return { shape, placed, repaired, buildings: mine.filter((e) => e.t === 'b').length, units: mine.filter((e) => e.t === 'u').length, saveBytes: json.length, loadedEntities: S2.entities.length };

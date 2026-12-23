@@ -908,7 +908,7 @@ TB.UI = (function () {
   }
 
   function showNewGame() {
-    const seed = Math.floor(Math.random() * 999999);
+    const pick = 1 + Math.floor(Math.random() * TB.MAPS.length);
     overlay(`
       <h2>Tezkor jang</h2>
       <div class="form">
@@ -916,14 +916,8 @@ TB.UI = (function () {
         <div class="radios" id="ng-diff">
           ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="diff" value="${k}" ${k === 'normal' ? 'checked' : ''}> ${d.name}</label>`).join('')}
         </div>
-        <label>Xarita ölçami</label>
-        <div class="radios">
-          <label><input type="radio" name="size" value="small"> Kiçik</label>
-          <label><input type="radio" name="size" value="medium" checked> Örta</label>
-          <label><input type="radio" name="size" value="large"> Katta</label>
-        </div>
-        <label>Xarita raqami (seed)</label>
-        <input type="number" id="ng-seed" value="${seed}">
+        <label>Xarita raqami (1–${TB.MAPS.length})</label>
+        <input type="number" id="ng-seed" min="1" max="${TB.MAPS.length}" value="${pick}">
         <label>Tomoningiz</label>
         <div class="factions">
           ${TB.FACTIONS.map((f, i) => `<label class="faction"><input type="radio" name="faction" value="${i}" ${i === 0 ? 'checked' : ''}>
@@ -1209,11 +1203,12 @@ TB.UI = (function () {
     quit: () => { autosave(); S = null; updateObjectives(); showMain(); },
     start: () => {
       const diff = document.querySelector('input[name=diff]:checked').value;
-      const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
-      const seed = parseInt($('#ng-seed').value, 10) || 1;
+      // Tayyor xaritalar: raqam diapazondan chiqsa, halqa bo'ylab o'raladi
+      const n = TB.MAPS.length;
+      const mapId = ((((parseInt($('#ng-seed').value, 10) || 1) - 1) % n + n) % n) + 1;
       const faction = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
       const colEl = document.querySelector('input[name=colony]:checked');
-      startGame(TB.Game.newState({ seed, size, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
+      startGame(TB.Game.newState({ mapId, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
       notify(`Öyin boşlandi · ${TB.DIFFICULTY[diff].name}`);
       notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
     },
