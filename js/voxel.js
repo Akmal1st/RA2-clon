@@ -292,7 +292,13 @@ TB.VX = (function () {
         if (!src[o]) continue;
         const edge = (px === 0 || py === 0 || px === W - 1 || py === Hh - 1 ||
           !src[o - 1] || !src[o + 1] || !src[o - W] || !src[o + W]);
-        if (edge) { const q = o * 4; out[q] = ink[0]; out[q + 1] = ink[1]; out[q + 2] = ink[2]; }
+        if (edge) { const q = o * 4; out[q] = ink[0]; out[q + 1] = ink[1]; out[q + 2] = ink[2]; continue; }
+        // yon yuzlar (qorong'iroq qog'oz tonlari): diagonal shtrix
+        const q = o * 4, lum = (out[q] * 0.3 + out[q + 1] * 0.59 + out[q + 2] * 0.11);
+        const mx = Math.max(out[q], out[q + 1], out[q + 2]), mn = Math.min(out[q], out[q + 1], out[q + 2]);
+        if (lum < 200 && lum > 60 && mx - mn < 26 && ((px + py) & 3) === 0) {
+          out[q] = out[q] * 0.6 + ink[0] * 0.4; out[q + 1] = out[q + 1] * 0.6 + ink[1] * 0.4; out[q + 2] = out[q + 2] * 0.6 + ink[2] * 0.4;
+        }
       }
     }
     g.putImageData(img, 0, 0);
