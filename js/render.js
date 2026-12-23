@@ -430,6 +430,7 @@ TB.R = (function () {
       });
     }
     const ST = TB.STYLE_Q || TB.STYLE_T;
+    TB.JAR_V = (location.search.match(/[?&]jar=([ABC])/) || [])[1] || 'A'; // jar varianti sinovi (A/B/C)
     TB.NOFOG = (TB.STYLE_T || TB.STYLE_I) && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun (terrakota va ink)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
@@ -549,7 +550,7 @@ TB.R = (function () {
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
           if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
-          if (TB.STYLE_I && t === 6) col = ((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b];
+          if (TB.STYLE_I && t === 6) col = TB.JAR_V === 'B' ? [0xd9, 0xd4, 0xc6] : TB.JAR_V === 'C' ? [0x3a, 0x38, 0x34] : (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (HE && FLAT[fi]) {
@@ -572,7 +573,7 @@ TB.R = (function () {
             if (TB.STYLE_I) {
               // ink: ikki devor yuzi ikki zichlikda (tayl diagonali juftligi bo'yicha): izometrik ajralish
               const tw = ((Math.floor(wx / T) - Math.floor(wy / T)) & 1) === 0;
-              col = face <= 2 ? INK_LINE : (tw ? ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER) : ((px % 2) === 0 ? INK_LINE : [0xe2, 0xde, 0xd2]));
+              col = face <= 2 ? INK_LINE : TB.JAR_V === 'B' ? (((px + py) % 3) === 0 ? INK_LINE : CLIFF_PAPER) : TB.JAR_V === 'C' ? (face <= 5 ? CLIFF_PAPER : INK_LINE) : (tw ? ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER) : ((px % 2) === 0 ? INK_LINE : [0xe2, 0xde, 0xd2]));
             }
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
