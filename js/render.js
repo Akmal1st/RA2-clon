@@ -959,46 +959,57 @@ TB.R = (function () {
   // Korpus va minora alohida keshlanadi (32 yo'nalish), shuning uchun minora mustaqil aylanadi.
   const VQ = TB.VX.QN;
   function teamOf(owner) { return TB.TEAMS[owner] ? TB.TEAMS[owner].id : 2; }
-  function vehicleHullSprite(e, time, Z) {
+  function vehicleParts(e, time, Z) {
     const d = TB.UNITS[e.kind], team = teamOf(e.owner);
     const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
     const moving = e.path && e.path.length && !d.air && !d.naval;
     const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
     const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
     const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
-    const lift = TB.alt(d, e);   // qöngan samolyot yerda, uchayotgani balandda
-    return TB.VX.sprite(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), () => {
-      const mdl = TB.VXM.get(e.kind, f, cargo);
-      return TB.VX.render(mdl.hull, a, team, Z, { lift, dark: dmg ? 0.9 : 0 });
+    const lift = TB.alt(d, e);   // qo'ngan samolyot yerda, uchayotgani balandda
+    return { d, team, q, a, f, cargo, dmg, lift };
+  }
+  function vehicleHullSprite(e, time, Z, c) {
+    c = c || vehicleParts(e, time, Z);
+    return TB.VX.sprite(['vh', e.kind, c.team, c.q, c.f, c.cargo, c.dmg, Z, c.lift].join('|'), () => {
+      const mdl = TB.VXM.get(e.kind, c.f, c.cargo);
+      return TB.VX.render(mdl.hull, c.a, c.team, Z, { lift: c.lift, dark: c.dmg ? 0.9 : 0 });
     });
   }
+  // Minora alohida detal: balandligi (lift + pivot z) render ichida hisobga olinadi, shunda
+  // uning soyasi ham aynan shu balandlikdan yerga tushadi.
+  function vehicleTurretAt(e, x, y, time, Z, c) {
+    c = c || vehicleParts(e, time, Z);
+    const mdl = TB.VXM.get(e.kind, c.f, c.cargo);
+    if (!mdl.turret) return null;
+    const [px, py, pz] = mdl.pivot;
+    const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
+    const ts = TB.VX.sprite(['vt', e.kind, c.team, tq, c.dmg, c.lift, Z].join('|'), () =>
+      TB.VX.render(mdl.turret, ta, c.team, Z, { lift: c.lift + pz, dark: c.dmg ? 0.9 : 0 }));
+    // otgandan keyin minora biroz orqaga tepiladi
+    const rc = c.d.weapon && e.cool > c.d.weapon.rate * 0.82 ? -1.6 : 0;
+    const wx = px * Math.cos(c.a) - py * Math.sin(c.a) + rc * Math.cos(ta), wy = px * Math.sin(c.a) + py * Math.cos(c.a) + rc * Math.sin(ta);
+    return { sp: ts, x: Math.round(x + (wx - wy) * Z), y: Math.round(y + ((wx + wy) / 2) * Z) };
+  }
+  function vehicleRotorAt(e, x, y, time, Z, c) {
+    c = c || vehicleParts(e, time, Z);
+    if (!(c.d.air && !c.d.plane)) return null;
+    const rf = Math.floor(time * 20 + e.id) % 4;
+    const lift = c.lift + 10.5;
+    const rs = TB.VX.sprite(['vr', rf, lift, Z].join('|'), () =>
+      TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { lift }));
+    return { sp: rs, x, y };
+  }
   function drawVehicle(g, e, x, y, time, Z) {
-    const d = TB.UNITS[e.kind], team = teamOf(e.owner);
-    const q = TB.VX.qdir(e.dir), a = q / VQ * Math.PI * 2;
-    const moving = e.path && e.path.length && !d.air && !d.naval;
-    const f = moving ? Math.floor(time * 9 + e.id) % 3 : 0;
-    const cargo = d.capacity ? Math.round((e.cargo || 0) / d.capacity * 4) : 0;
-    const dmg = e.hp < d.hp * 0.35 ? 1 : 0;
-    const lift = TB.alt(d, e);   // qöngan samolyot yerda, uchayotgani balandda
+    const c = vehicleParts(e, time, Z);
     if (e.cloaked) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
-    const hs = vehicleHullSprite(e, time, Z);
+    const hs = vehicleHullSprite(e, time, Z, c);
     g.drawImage(hs.c, x - hs.ox, y - hs.oy);
-    const mdl = TB.VXM.get(e.kind, f, cargo);
-    if (mdl.turret) {
-      const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
-      const ts = TB.VX.sprite(['vt', e.kind, team, tq, dmg, Z].join('|'), () => TB.VX.render(mdl.turret, ta, team, Z, { noShadow: true, dark: dmg ? 0.9 : 0 }));
-      const [px, py, pz] = mdl.pivot;
-      // otgandan keyin minora biroz orqaga tepiladi
-      const rc = d.weapon && e.cool > d.weapon.rate * 0.82 ? -1.6 : 0;
-      const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
-      g.drawImage(ts.c, Math.round(x + (wx - wy) * Z) - ts.ox, Math.round(y + ((wx + wy) / 2 - pz - lift) * Z) - ts.oy);
-    }
+    const t = vehicleTurretAt(e, x, y, time, Z, c);
+    if (t) g.drawImage(t.sp.c, t.x - t.sp.ox, t.y - t.sp.oy);
     g.globalAlpha = 1;
-    if (d.air && !d.plane) {
-      const rf = Math.floor(time * 20 + e.id) % 4;
-      const rs = TB.VX.sprite(['vr', rf, Z].join('|'), () => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, { noShadow: true, lift: lift + 10.5 }));
-      g.globalAlpha = 0.75; g.drawImage(rs.c, x - rs.ox, y - rs.oy); g.globalAlpha = 1;
-    }
+    const r = vehicleRotorAt(e, x, y, time, Z, c);
+    if (r) { g.globalAlpha = 0.75; g.drawImage(r.sp.c, r.x - r.sp.ox, r.y - r.sp.oy); g.globalAlpha = 1; }
   }
   // ---------- Voksel piyodalar ----------
   // 16 yo'nalish, 4 yurish kadri, otish holati
@@ -1073,22 +1084,35 @@ TB.R = (function () {
     const bs = TB.VX.sprite(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), () => TB.VX.render(info.body, 0, team, Z, { dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }));
     return { d, team, stage, dmg, on, ch, ck, info, bs };
   }
+  // Bino detallari (aylanadigan minora, radar likopchasi va h.k.): har biri o'z balandligidan
+  // soya tashlaydi; balandlik render ichidagi lift ga beriladi, shuning uchun sprite ham, soya ham mos.
+  function buildingTurretAt(kind, d, info, team, b, x, y, Z) {
+    const tq = TB.VX.qdir(b ? b.tdir : -Math.PI / 4), ta = tq / VQ * Math.PI * 2;
+    const [px, py, pz] = info.pivot;
+    const ts = TB.VX.sprite(['vbt', kind, team, tq, Z].join('|'), () =>
+      TB.VX.render(info.turretM, ta, team, Z, { lift: pz }));
+    const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
+    const c = Math.cos(ta), s = Math.sin(ta);
+    return { sp: ts, x: Math.round(x + (px - py + rc * (c - s)) * Z), y: Math.round(y + ((px + py + rc * (c + s)) / 2) * Z) };
+  }
+  function buildingPartAt(info, team, b, x, y, time, Z) {
+    const fr = Math.floor(time * 5 + (b ? b.id : 0)) % 16;
+    const [px, py, pz] = info.part.pivot;
+    const ps = TB.VX.sprite(['vbp', info.part.kind, fr, pz, team, Z].join('|'), () =>
+      TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, { lift: pz }));
+    return { sp: ps, x: Math.round(x + (px - py) * Z), y: Math.round(y + ((px + py) / 2) * Z) };
+  }
   function drawBuildingVx(g, kind, owner, b, x, y, time, Z) {
     const { d, team, stage, info, bs } = buildingBodySprite(kind, owner, b, time, Z);
     g.drawImage(bs.c, x - bs.ox, y - bs.oy);
     if (stage < 5) return;
     if (info.turretM) {
-      const tq = TB.VX.qdir(b ? b.tdir : -Math.PI / 4), ta = tq / VQ * Math.PI * 2;
-      const ts = TB.VX.sprite(['vbt', kind, team, tq, Z].join('|'), () => TB.VX.render(info.turretM, ta, team, Z, { noShadow: true }));
-      const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
-      const [px, py, pz] = info.pivot;
-      g.drawImage(ts.c, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z) - ts.ox, Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2 - pz) * Z) - ts.oy);
+      const t = buildingTurretAt(kind, d, info, team, b, x, y, Z);
+      g.drawImage(t.sp.c, t.x - t.sp.ox, t.y - t.sp.oy);
     }
     if (info.part) {
-      const fr = Math.floor(time * 5 + (b ? b.id : 0)) % 16;
-      const ps = TB.VX.sprite(['vbp', info.part.kind, fr, team, Z].join('|'), () => TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, { noShadow: true }));
-      const [px, py, pz] = info.part.pivot;
-      g.drawImage(ps.c, Math.round(x + (px - py) * Z) - ps.ox, Math.round(y + ((px + py) / 2 - pz) * Z) - ps.oy);
+      const p = buildingPartAt(info, team, b, x, y, time, Z);
+      g.drawImage(p.sp.c, p.x - p.sp.ox, p.y - p.sp.oy);
     }
   }
   function treeSprite(v, sc, Z) {
@@ -1368,16 +1392,38 @@ TB.R = (function () {
         } else {
           const e = it.e;
           if (e.kind === 'bridge') continue;
+          const a = e.cloaked ? 0.4 : 1;
           if (e.t === 'b') {
             const kind = vxVariant(S, e);
             if (!TB.VXB.has(kind)) continue;
             [x, y] = L(e.x, e.y);
-            sh = buildingBodySprite(kind, e.owner, e, time, Z).bs.sh;
-          } else {
-            const d = TB.UNITS[e.kind];
-            [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
-            if (d.infantry) sh = infSprite(e.kind, e.owner, e.dir, infPose(e, d), Z).sh;
-            else if (TB.VXM.has(e.kind)) sh = vehicleHullSprite(e, time, Z).sh;
+            const v = buildingBodySprite(kind, e.owner, e, time, Z);
+            if (v.bs.sh) shadowAdd(v.bs.sh, x, y, a);
+            if (v.stage === 5) {
+              if (v.info.turretM) {
+                const t = buildingTurretAt(kind, v.d, v.info, v.team, e, x, y, Z);
+                if (t.sp.sh) shadowAdd(t.sp.sh, t.x, t.y, a);
+              }
+              if (v.info.part) {
+                const p = buildingPartAt(v.info, v.team, e, x, y, time, Z);
+                if (p.sp.sh) shadowAdd(p.sp.sh, p.x, p.y, a);
+              }
+            }
+            continue;
+          }
+          const d = TB.UNITS[e.kind];
+          [x, y] = L(e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0));
+          if (d.infantry) {
+            sh = infSprite(e.kind, e.owner, e.dir, infPose(e, d), Z).sh;
+          } else if (TB.VXM.has(e.kind)) {
+            const c = vehicleParts(e, time, Z);
+            sh = vehicleHullSprite(e, time, Z, c).sh;
+            if (sh) shadowAdd(sh, x, y, a);
+            const t = vehicleTurretAt(e, x, y, time, Z, c);
+            if (t && t.sp.sh) shadowAdd(t.sp.sh, t.x, t.y, a);
+            const r = vehicleRotorAt(e, x, y, time, Z, c);
+            if (r && r.sp.sh) shadowAdd(r.sp.sh, r.x, r.y, a);
+            continue;
           }
         }
         if (sh) shadowAdd(sh, x, y, it.e && it.e.cloaked ? 0.4 : 1);

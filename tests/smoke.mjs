@@ -666,6 +666,101 @@ for (const [faction, colony] of [[0, 'arctic'], [0, 'sky'], [0, 'port'], [1, 'oa
   if (r.shadowMask.shDirect !== 0 || r.shadowMask.maxA !== 255) fail('soyalar yagona niqobda birlashtirilmadi (ustma-ust qorayishi): ' + JSON.stringify(r.shadowMask));
 }
 
+// Detal soyalari: bino minoralari, radar likopchalari, texnika minoralari va parraklar soyasi
+// o'z shakli va balandligiga mos holda yagona niqobga tushishi, asosiy kanvasga to'g'ridan-to'g'ri
+// chizilmasligi va obyektlardan oldin qo'yilishi tekshiriladi
+{
+  const r = await page.evaluate(() => {
+    const G = TB.Game, E = TB.E, R = TB.R;
+    const cleanUI = () => ({ selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1, inside: false } });
+    const S = G.newState({ seed: 33, size: 64, difficulty: 'easy', faction: 0 });
+    S.ai.mode = 'off';
+    S.entities.length = 0; S.byId.clear();
+    S.effects = []; S.strikes = []; S.projectiles = [];
+    S.terrain.fill(TB.T.GRASS); if (S.height) S.height.fill(0); if (S.ramp) S.ramp.fill(0);
+    S.ore.fill(0); S.explored.fill(1); S.visible.fill(1);
+    R.buildTerrain(S);
+    const bKinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'wall' && k !== 'bridge' && TB.VXB.has(k)).filter((k) => {
+      const info = TB.VXB.get(k, 5, 0, 1, 0);
+      return info && (info.turretM || info.part);
+    });
+    const uKinds = Object.keys(TB.UNITS).filter((k) => TB.VXM.has(k)).filter((k) => {
+      const d = TB.UNITS[k], mdl = TB.VXM.get(k, 0, 0);
+      return mdl && (mdl.turret || (d.air && !d.plane));
+    });
+    bKinds.forEach((k, i) => {
+      const b = E.createBuilding(S, 0, k, 10 + (i % 5) * 5, 10 + Math.floor(i / 5) * 5, true);
+      b.tdir = i * 0.7;
+    });
+    uKinds.forEach((k, i) => {
+      const d = TB.UNITS[k], u = E.createUnit(S, 0, k, (10 + i * 4) * TB.TILE, (28 + Math.floor(i / 7) * 5) * TB.TILE);
+      u.tdir = i * 0.6;
+      if (d.air) u.landed = false;
+    });
+    // Barcha obyektlar ko'rinadigan katta kadr
+    const pts = S.entities.map((e) => TB.Iso.toScreen(e.x, e.y));
+    const x0 = Math.min(...pts.map((p) => p[0])) - 110, y0 = Math.min(...pts.map((p) => p[1])) - 150;
+    const x1 = Math.max(...pts.map((p) => p[0])) + 110, y1 = Math.max(...pts.map((p) => p[1])) + 150;
+    const c = document.createElement('canvas'); c.width = Math.ceil(x1 - x0); c.height = Math.ceil(y1 - y0);
+    const mainCtx = c.getContext('2d');
+    const isDetail = (k) => ['vbt', 'vbp', 'vt', 'vr'].includes(k.split('|')[0]);
+    const rec = { sprites: [], shadows: [], direct: 0, order: 0 };
+    const origSprite = TB.VX.sprite;
+    TB.VX.sprite = function (key, make) {
+      const sp = origSprite.call(this, key, make);
+      if (sp && sp.c && isDetail(key)) {
+        sp.c.__key = key; sp.c.__meta = { ox: sp.ox, oy: sp.oy };
+        if (sp.sh && sp.sh.c) {
+          sp.sh.c.__key = key + '#sh'; sp.sh.c.__meta = { ox: sp.sh.ox, oy: sp.sh.oy };
+          if (sp.sh.c.__px === undefined) {
+            const d = sp.sh.c.getContext('2d').getImageData(0, 0, sp.sh.c.width, sp.sh.c.height).data;
+            let n = 0, maxA = 0;
+            for (let i = 3; i < d.length; i += 4) { if (d[i] > 0) n++; if (d[i] > maxA) maxA = d[i]; }
+            sp.sh.c.__px = n; sp.sh.c.__maxA = maxA;
+          }
+        }
+      }
+      return sp;
+    };
+    const origDI = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (src, ...rest) {
+      const seq = rec.order++;
+      if (src && src.__key) {
+        const key = src.__key, meta = src.__meta;
+        if (key.endsWith('#sh')) {
+          const base = key.slice(0, -3);
+          if (mainCtx && this === mainCtx) rec.direct++;
+          else if (isDetail(base)) rec.shadows.push({ key: base, at: `${meta.ox + rest[0]},${meta.oy + rest[1]}`, px: src.__px, maxA: src.__maxA, ga: this.globalAlpha, seq });
+        } else if (isDetail(key)) rec.sprites.push({ key, at: `${meta.ox + rest[0]},${meta.oy + rest[1]}`, seq });
+      }
+      return origDI.call(this, src, ...rest);
+    };
+    try { R.draw(mainCtx, S, { x: x0, y: y0 }, cleanUI(), 1, 1, 1); }
+    finally { CanvasRenderingContext2D.prototype.drawImage = origDI; TB.VX.sprite = origSprite; }
+    const counts = {};
+    for (const p of ['vbt', 'vbp', 'vt', 'vr']) {
+      const sp = rec.sprites.filter((r) => r.key.split('|')[0] === p);
+      const sh = rec.shadows.filter((r) => r.key.split('|')[0] === p);
+      const sig = (list) => list.map((r) => r.key + '@' + r.at).sort().join('|');
+      counts[p] = {
+        n: sp.length, sh: sh.length,
+        anchorOk: sp.length > 0 && sp.length === sh.length && sig(sp) === sig(sh),
+        solid: sh.every((r) => r.px > 0 && r.maxA === 255 && r.ga === 1),
+        before: Math.max(...sh.map((r) => r.seq)) < Math.min(...sp.map((r) => r.seq)),
+      };
+    }
+    return { counts, direct: rec.direct, bKinds, uKinds, sprites: rec.sprites.length, shadows: rec.shadows.length };
+  });
+  console.log('detal soyalari', JSON.stringify(r));
+  for (const p of ['vbt', 'vbp', 'vt', 'vr']) {
+    const q = r.counts[p];
+    if (!q.anchorOk) fail(`detal soyasi ${p} mos joyga/obyektga chizilmadi: ` + JSON.stringify(q));
+    if (!q.solid) fail(`detal soyasi ${p} niqobda to'liq qora emas: ` + JSON.stringify(q));
+    if (!q.before) fail(`detal soyasi ${p} obyektdan keyin chizildi: ` + JSON.stringify(q));
+  }
+  if (r.direct !== 0) fail('detal soyasi asosiy kanvasga to\'g\'ridan-to\'g\'ri chizildi');
+}
+
 // 6) Bino atrofidagi devor ringi va harakatlanuvchi birliklar atrofida
 {
   const r = await page.evaluate(() => {
