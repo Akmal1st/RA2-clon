@@ -549,7 +549,7 @@ TB.R = (function () {
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (HE && FLAT[fi]) {
           const h0 = HE[fi];
-          if (!isW && h0 !== 0) { const f = h0 >= 1 ? 1 + 0.1 * h0 : 0.8; col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
+          if (!isW && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
         } else if (HE) {
           // yuqoridagi (ekranda) baland yer shu nuqtani devor bilan yopadimi?
           const h0 = heAt(wx, wy, px, py);
@@ -569,7 +569,7 @@ TB.R = (function () {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
             // daraja bo'yicha yorug'lik: tepalik yorug'roq, chuqurlik to'qroq
-            const f = h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1;
+            const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : h0 < 0 ? 0.9 : 1) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
