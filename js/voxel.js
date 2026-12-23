@@ -144,6 +144,10 @@ TB.VX = (function () {
         if (m.team !== undefined) {
           r = INK_TEAM[team] || INK_TEAM[0];
           hl = '#f2f0eb';
+        } else if (m.name === 'ore') {
+          // ink: ruda tilla-jigarrang urg'u (#C88A2E) shkalasida
+          r = ['#5a3d14', '#8a5f22', '#C88A2E', '#d9a656', '#eccb8a'];
+          hl = '#f2f0eb';
         } else if (r) {
           // har bir rangning yorqinligini qog'oz shkalasiga (grafit -> qog'oz) moslaymiz
           const L = (c) => { const v = hex(c); return (v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) / 255; };
