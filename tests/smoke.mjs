@@ -507,6 +507,47 @@ if (det.pxMaxA !== 255) fail('piksel rejimi niqobi max=' + det.pxMaxA);
 if (det.vecShDirect !== 0) fail('vektor rejimda soya bevosita chizildi: ' + det.vecShDirect);
 if (det.vecMaxA !== 255) fail('vektor rejim niqobi max=' + det.vecMaxA);
 if (det.vecLayers.indexOf('shadow') < 0 || det.vecLayers.indexOf('shadow') > det.vecLayers.indexOf('objects')) fail('vektor qatlam tartibi: ' + det.vecLayers.join(','));
+// ---------- Regressiya: bino atrofidagi devor ringi va birliklar (e.x + e.y tartibi) ----------
+const ring = await page.evaluate(() => {
+  const E = TB.E, T = TB.TILE;
+  TB.UI.startGame(TB.Game.newState({ seed: 5, size: 48, difficulty: 'easy', faction: 0, colony: 'arctic' }));
+  const S = TB.UI.state;
+  const bx = 14, by = 14;
+  for (let y = by - 4; y <= by + 6; y++) for (let x = bx - 4; x <= bx + 6; x++) { S.explored[y * S.W + x] = 1; S.visible[y * S.W + x] = 1; }
+  const bar = E.createBuilding(S, 0, 'barracks', bx, by, true); bar.built = 1;
+  const tiles = [];
+  for (let x = bx - 1; x <= bx + 3; x++) tiles.push([x, by - 1], [x, by + 3]);
+  for (let y = by; y <= by + 2; y++) tiles.push([bx - 1, y], [bx + 3, y]);
+  const walls = tiles.map(([x, y]) => { const w = E.createBuilding(S, 0, 'wall', x, y, true); w.built = 1; return w; });
+  // birliklar katak markazida: oldida (janub-sharq), orqada (shimol-g'arb)
+  const units = [
+    E.createUnit(S, 0, 'ltank', (bx + 5.5) * T, (by + 6.5) * T),
+    E.createUnit(S, 0, 'ltank', (bx - 2.5) * T, (by - 2.5) * T),
+    E.createUnit(S, 0, 'rifle', (bx + 2.5) * T, (by + 5.5) * T),
+    E.createUnit(S, 0, 'rifle', (bx + 1.5) * T, (by - 2.5) * T),
+  ];
+  const [scx, scy] = TB.Iso.toScreen((bx + 1) * T, (by + 1) * T);
+  const cam = { x: scx - 450, y: scy - 300 };
+  const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+  const ui = { selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1 }, mouseWorld: null };
+  TB.R.draw(c.getContext('2d'), S, cam, ui, 1, TB.R.PSC, 1);
+  const labels = TB.R.stats.labels.slice();
+  const pos = (id) => labels.findIndex((l) => l.endsWith(':' + id));
+  const bad = [];
+  for (const u of units) {
+    // birlik tanasi markazidagi (x + y) va devor tomonlari (katak chegarasi)
+    const su = (u.x + u.y) / T;
+    for (const w of walls) {
+      const near = w.tx + w.w + w.ty + w.h, far = w.tx + w.ty;
+      const iu = pos(u.id), iw = pos(w.id);
+      if (su > near && !(iu > iw)) bad.push('old:' + u.kind + '>' + w.tx + ',' + w.ty);
+      if (su < far && !(iu < iw)) bad.push('orqa:' + u.kind + '<' + w.tx + ',' + w.ty);
+    }
+  }
+  return { bad, n: walls.length, units: units.length };
+});
+console.log('devor ringi', JSON.stringify(ring));
+if (ring.bad.length) fail('devor ringi va birliklar tartibi: ' + ring.bad.join(' '));
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');
