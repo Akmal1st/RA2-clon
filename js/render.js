@@ -802,33 +802,44 @@ TB.R = (function () {
   // va faqat ob'ektlar o'zgarganda (yoki kamera siljiganda) qayta chiziladi. Birliklar soyasi har kadr,
   // shtrixsiz, bir tusli (kichik) qilib chiziladi.
   let shCache = null, shCacheKey = '';
-  function inkShadowFrame(g, list, groundSp, cam, pxItem) {
-    const W = g.canvas.width, H = g.canvas.height;
+  function inkShadowFrame(g, S, list, groundSp, cam, pxItem, Z) {
     const isU = (it) => !!(it.e && it.e.t === 'u');
-    let h = 0;
-    for (const it of list) {
-      if (isU(it)) continue;
+    // Qo'zg'almas obyektlar: butun xarita bo'yicha (ekran kesimiga bog'liq emas)
+    const statics = [];
+    for (const t of trees) statics.push({ tree: t });
+    for (const e of S.entities) if (!e.dead && e.t !== 'u' && e.kind !== 'bridge' && TB.E.visibleToPlayer(S, e)) statics.push({ e });
+    let h = statics.length;
+    for (const it of statics) {
       const x = it.tree ? it.tree.x : it.e.x, y = it.tree ? it.tree.y : it.e.y;
-      h = (h * 31 + Math.round(x * 4) + Math.round(y * 4) * 7 + (it.tree ? it.tree.v * 3 + 1 : 5)) | 0;
+      h = (h * 31 + Math.round(x * 4) + Math.round(y * 4) * 7 + (it.tree ? it.tree.v * 3 + 1 : (it.e.owner || 0) * 5 + it.e.kind.length)) | 0;
     }
-    for (const [, qx, qy] of groundSp) h = (h * 17 + Math.round(qx) + Math.round(qy) * 3) | 0;
-    const key = h + '|' + cam.x + '|' + cam.y + '|' + W + 'x' + H;
-    if (!shCache || shCache.width !== W || shCache.height !== H) { shCache = TB.PX.canvas(W, H); shCacheKey = ''; }
+    const cw = terrain.width, ch = terrain.height;
+    const key = h + '|' + cw + 'x' + ch;
+    if (!shCache || shCache.width !== cw || shCache.height !== ch) { shCache = TB.PX.canvas(cw, ch); shCacheKey = ''; }
     if (key !== shCacheKey) {
-      const cg = shCache.getContext('2d');
-      cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, W, H);
-      maskBegin(g);
-      for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
-      for (const it of list) if (!isU(it)) pxItem(it, true);
-      maskFlush(cg);
+      // kesh kamera holatiga bog'liq emas: kanvas koordinatasi = terrain koordinatasi (kamera TOX,TOY da)
+      const sCx = cam.x, sCy = cam.y, sOX = OX, sOY = OY;
+      cam.x = TOX; cam.y = TOY; OX = -TOX; OY = -TOY;
+      try {
+        const cg = shCache.getContext('2d');
+        cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, cw, ch);
+        maskBegin({ canvas: { width: cw, height: ch } });
+        for (const it of statics) pxItem(it, true);
+        maskFlush(cg);
+      } finally { cam.x = sCx; cam.y = sCy; OX = sOX; OY = sOY; }
       shCacheKey = key;
     }
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(shCache, 0, 0); g.restore();
-    // birliklar soyasi: shtrixsiz, yengil bir tusli
+    // keshni xuddi zamin kabi, kamera siljishi bo'yicha joylash
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    g.drawImage(shCache, Math.round((TOX - cam.x) * Z), Math.round((TOY - cam.y) * Z));
+    g.restore();
+    // dinamik qism: birliklar va ruda/quduq soyasi — shtrixsiz, yengil bir tusda
     maskBegin(g);
+    for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
     for (const it of list) if (isU(it)) pxItem(it, true);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.3; g.imageSmoothingEnabled = false; g.drawImage(shMask, 0, 0); g.restore();
   }
+
   // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
   function vxSpr(key, mk) {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
@@ -1640,7 +1651,7 @@ TB.R = (function () {
         groundSp.push([wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy]);
       }
       stats.layers.push('ground');
-      if (TB.STYLE_I) inkShadowFrame(g, list, groundSp, cam, pxItem);
+      if (TB.STYLE_I) inkShadowFrame(g, S, list, groundSp, cam, pxItem, Z);
       else {
         maskBegin(g);
         for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
