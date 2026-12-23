@@ -465,6 +465,48 @@ if (reg.altFly !== 40 || reg.altLand !== 3 || reg.altGround !== 0) fail('TB.alt:
 if (!reg.aliveWithWall) fail('devor/köprik bazani tirik ushlab turibdi');
 if (reg.superOutside) fail('superqurol xarita tashqarisiga ura oladi');
 if (!reg.superFog) fail('superqurol tumanga ura oladi');
+// ---------- Regressiya: detal soyalari, vektor rejim niqobi, tartib ----------
+const det = await page.evaluate(() => {
+  const E = TB.E, out = {};
+  TB.UI.startGame(TB.Game.newState({ seed: 11, size: 48, difficulty: 'easy', faction: 0, colony: 'arctic' }));
+  const S = TB.UI.state;
+  const hq = S.entities.find((e) => e.owner === 0 && e.kind === 'hq');
+  const cx = hq.x + 90, cy = hq.y;
+  E.createUnit(S, 0, 'heli', cx, cy);
+  E.createUnit(S, 0, 'ltank', cx + 60, cy + 40);
+  E.createBuilding(S, 0, 'turret', hq.tx + 6, hq.ty + 6, true).built = 1;
+  E.createBuilding(S, 0, 'radar', hq.tx - 6, hq.ty + 6, true).built = 1;
+  const ui = { selected: new Set(), placing: null, drag: null, marker: null, hoverId: 0, mouse: { x: -1, y: -1 }, mouseWorld: null };
+  const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+  const g = c.getContext('2d');
+  const [scx, scy] = TB.Iso.toScreen(cx, cy), cam = { x: scx - 450, y: scy - 300 };
+  TB.R.stats.recording = true; TB.R.stats.puts = [];
+  TB.R.draw(g, S, cam, ui, 1, TB.R.PSC, 1);
+  const puts = TB.R.stats.puts;
+  out.tags = [...new Set(puts.map((p) => p.tag))].sort();
+  out.pairs = {};
+  for (const t of ['vt', 'vbt', 'vbp', 'vr']) out.pairs[t] = [puts.some((p) => p.tag === t && p.sh), puts.some((p) => p.tag === t && !p.sh)];
+  out.silBad = puts.filter((p) => p.sh && p.blackOk === false).length;
+  out.orderSorted = TB.R.stats.order.every((v, i, a) => i === 0 || a[i - 1] <= v);
+  out.airLast = TB.R.stats.order.length > 0 && TB.R.stats.order[TB.R.stats.order.length - 1] >= 1e7;
+  out.pxMaxA = TB.R.maskAlphaMax();
+  // Vektor rejim (zoom 0.5): niqob, bevosita soya chizilmaydi
+  TB.R.stats.recording = false;
+  TB.R.draw(g, S, cam, ui, 1, 0.5, 1);
+  out.vecLayers = TB.R.stats.layers.slice();
+  out.vecShDirect = TB.R.stats.shDirect;
+  out.vecMaxA = TB.R.maskAlphaMax();
+  return out;
+});
+console.log('detal', JSON.stringify(det));
+for (const t of ['vt', 'vbt', 'vbp', 'vr']) if (!det.pairs[t] || !det.pairs[t][0] || !det.pairs[t][1]) fail("detal soyasi yo'q: " + t);
+if (det.silBad) fail('soya siluети qora/alpha 255 emas: ' + det.silBad);
+if (!det.orderSorted) fail('chizish tartibi (e.x + e.y) saralanmagan');
+if (!det.airLast) fail('uchuvchi birliklar oxirida emas');
+if (det.pxMaxA !== 255) fail('piksel rejimi niqobi max=' + det.pxMaxA);
+if (det.vecShDirect !== 0) fail('vektor rejimda soya bevosita chizildi: ' + det.vecShDirect);
+if (det.vecMaxA !== 255) fail('vektor rejim niqobi max=' + det.vecMaxA);
+if (det.vecLayers.indexOf('shadow') < 0 || det.vecLayers.indexOf('shadow') > det.vecLayers.indexOf('objects')) fail('vektor qatlam tartibi: ' + det.vecLayers.join(','));
 if (errors.length) fail('sahifa xatolari:\n' + errors.join('\n'));
 await browser.close();
 console.log(process.exitCode ? 'SINOV MUVAFFAQIYATSIZ' : 'SINOV ÖTDI (skrinşotlar: tests/output/)');
