@@ -613,6 +613,64 @@ TB.R = (function () {
         g.drawImage(sp.c, sx - sp.ox, sy - sp.oy);
       }
     }
+    // ink: plato chekkasiga tosh ustunlar (notekis, qatlamli). Sprite'lar bir marta keshlanadi.
+    if (TB.STYLE_I) {
+      const stoneCache = new Map();
+      const stoneSprite = (seed) => {
+        if (stoneCache.has(seed)) return stoneCache.get(seed);
+        let st = (seed * 2654435761) >>> 0 || 1; const rnd = () => (st = (st * 1664525 + 1013904223) >>> 0) / 4294967296;
+        const SW = 16 + Math.round(rnd() * 10), SH = Math.round(SW * (1.4 + rnd() * 0.8)), SC = 2;
+        const cv = TB.PX.canvas((SW + 6) * SC, (SH + 14) * SC), sg = cv.getContext('2d');
+        sg.scale(SC, SC); sg.translate(3, 3); sg.lineJoin = 'round';
+        const cx = SW / 2, cy = SW * 0.22, rx = SW / 2, ry = SW * (0.2 + rnd() * 0.1);
+        const n = 5 + Math.floor(rnd() * 3), top = [];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.4, q = 0.85 + rnd() * 0.2;
+          top.push([cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q * (rnd() < 0.5 ? 0.8 : 1.1)]);
+        }
+        top.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+        const tipL = top.reduce((a, q) => (q[0] < a[0] ? q : a)), tipR = top.reduce((a, q) => (q[0] > a[0] ? q : a));
+        const bot = SH * 0.92, bl = [cx - rx * (1.1 + rnd() * 0.1), bot + rnd() * 1.5], br = [cx + rx * (1.1 + rnd() * 0.1), bot + rnd() * 1.5];
+        const mid = [cx + (rnd() - 0.5) * SW * 0.2, cy + ry * 0.25]; // umumiy pastki qirra nuqtasi
+        const brk = [mid[0] - SW * 0.04, bot + 1];
+        const path = (pts) => { sg.beginPath(); sg.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sg.lineTo(pts[i][0], pts[i][1]); sg.closePath(); };
+        const shadowPts = [tipL, mid, brk, bl, [tipL[0] - 0.5, tipL[1] + 3]];
+        path(shadowPts); sg.fillStyle = '#8c8676'; sg.fill(); sg.strokeStyle = '#1e2022'; sg.lineWidth = 0.75; sg.stroke();
+        path([tipR, mid, [brk[0] + SW * 0.1, brk[1] - SH * 0.04], br, [tipR[0] + 0.5, tipR[1] + 3]]);
+        sg.fillStyle = '#c4bda9'; sg.fill(); sg.stroke();
+        // yon yuzga faset (qiya siniq chiziq)
+        sg.beginPath(); sg.moveTo(mid[0] + SW * 0.12, mid[1] + SH * 0.1); sg.lineTo(br[0] - SW * 0.05, bot * 0.55); sg.stroke();
+        path(top); sg.fillStyle = '#f2f0eb'; sg.fill(); sg.lineWidth = 1.5; sg.stroke();
+        sg.save(); path(shadowPts); sg.clip();
+        sg.strokeStyle = 'rgba(30,32,34,0.75)'; sg.lineWidth = 0.6;
+        for (let x = -SH; x < SW * 2; x += 2.6) { sg.beginPath(); sg.moveTo(x, 0); sg.lineTo(x + SH, SH); sg.stroke(); }
+        sg.restore();
+        const out = { c: cv, w: (SW + 6), h: (SH + 14) };
+        stoneCache.set(seed, out); return out;
+      };
+      const hAt = (i) => S.height[i];
+      for (let y = 0; y < Hh - 1; y++) for (let x = 0; x < W - 1; x++) {
+        const i = y * W + x, h = hAt(i);
+        if (!h || S.terrain[i] === TB.T.CHASM || S.terrain[i] === 2) continue;
+        // +x qirrasi (o'ng pastga) va +y qirrasi (chap pastga) tushgan bo'lsa
+        const dx = hAt(i + 1) < h - 0.5, dy = hAt(i + W) < h - 0.5;
+        if (!dx && !dy) continue;
+        const cnt = 6;
+        for (let k = 0; k < cnt; k++) {
+          const f = (k + 0.5) / cnt, seed = (x * 131 + y * 17 + k * 7 + 1) | 0;
+          const sp = stoneSprite(seed % 12 + 1);
+          const pair = (k % 2) ? 0.18 : -0.12; // juft toshlar: pastroq ikkinchi qator
+          const sc = 0.8 + ((seed * 37) % 10) / 40;
+          const dest = [];
+          if (dx) dest.push([(x + 1) * T, (y + f) * T]);
+          if (dy) dest.push([(x + f) * T, (y + 1) * T]);
+          for (const [wx, wy] of dest) {
+            const sx = Math.round(wx - wy - TOX + pair * T), sy = Math.round((wx + wy) / 2 - TOY + (k % 2) * 3);
+            g.drawImage(sp.c, sx - sp.w * sc / 2, sy - sp.h * sc + 4, sp.w * sc, sp.h * sc);
+          }
+        }
+      }
+    }
     terrain = c;
 
     // Daraxtlar ro'yxati (ob'ektlar bilan birga saralanadi)
