@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs 8080",
-    "test": "node tests/smoke.mjs && node tests/campaign.mjs && node tests/touch.mjs && node tests/pathfinding.mjs && node tests/techtree.mjs && node tests/layout.mjs && node tests/balance.mjs",
+    "test": "node tests/smoke.mjs && node tests/campaign.mjs && node tests/touch.mjs && node tests/pathfinding.mjs && node tests/techtree.mjs && node tests/layout.mjs && node tests/balance.mjs && node tests/maps.mjs",
     "fetch-assets": "sh tools/fetch-kenney.sh",
     "build-fx": "python3 tools/build-fx.py",
     "test:smoke": "node tests/smoke.mjs"

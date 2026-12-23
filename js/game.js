@@ -28,10 +28,11 @@ TB.Game = (function () {
     };
   }
 
-  function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null], relief = true) {
-    const m = TB.Map.generate(seed, size, shape, relief);
+  // mapData: tayyor xarita (TB.Map.ready); berilmasa, seed dan protsedural xarita yaratiladi (eski saqlashlar va kampaniya)
+  function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null], relief = true, mapData = null) {
+    const m = mapData ? TB.Map.fromData(mapData) : TB.Map.generate(seed, size, shape, relief);
     return {
-      seed, size, difficulty, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
+      seed, size: m.size || size, difficulty, mapId: mapData ? mapData.id : null, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
       height: m.height, ramp: m.ramp, relief, bridgeSpots: m.bridges || [], brg: new Uint8Array(m.W * m.H), ruins: [],
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
@@ -44,11 +45,14 @@ TB.Game = (function () {
   function newState(opts) {
     const faction = opts.faction || 0;
     TB.setFactions(faction);
+    // Tezkor jang: tayyor xarita (mapId). Eski chaqiruvlar (seed + size) uchun protsedural xarita
+    const md = TB.Map.ready(opts.mapId);
+    const seed = md ? md.id : opts.seed;
     // Koloniya: o'yinchi tanlagani (yoki fraksiyaning birinchisi); AI uchun xarita raqamidan tasodifiy
     const mine = TB.coloniesOf(faction), theirs = TB.coloniesOf(1 - faction);
     const col0 = (TB.colony(opts.colony) && TB.colony(opts.colony).faction === faction) ? opts.colony : mine[0].id;
-    const col1 = opts.aiColony && TB.colony(opts.aiColony) ? opts.aiColony : theirs[Math.abs(opts.seed * 7 + 3) % theirs.length].id;
-    const S = baseState(opts.seed, opts.size, opts.difficulty, faction, 'rect', [col0, col1]);
+    const col1 = opts.aiColony && TB.colony(opts.aiColony) ? opts.aiColony : theirs[Math.abs(seed * 7 + 3) % theirs.length].id;
+    const S = baseState(seed, md ? md.size : opts.size, opts.difficulty, faction, 'rect', [col0, col1], true, md);
     S.starts.forEach((s, owner) => {
       TB.E.createBuilding(S, owner, 'hq', s.x - 1, s.y - 1, true);
       const dx = owner === 0 ? 1 : -1, dy = owner === 0 ? -1 : 1;
@@ -78,6 +82,7 @@ TB.Game = (function () {
 
   // Neytral fuqaro binolari (simmetrik juftlar)
   function placeHouses(S) {
+    if (S.mapId) return placeHousesFree(S);
     const R = TB.U.rng(S.seed + 99);
     const n = S.size >= 64 ? 4 : 2;
     let placed = 0;
@@ -109,13 +114,33 @@ TB.Game = (function () {
     }
   }
 
+  // Tayyor xaritalar: neytral binolar simmetrik juftlik emas, tasodifiy (urug' bo'yicha) joylanadi
+  function placeHousesFree(S) {
+    const R = TB.U.rng(S.seed * 31 + 7);
+    const want = S.size >= 64 ? 4 : 2;
+    const far = (x, y, d) => S.starts.every((st) => Math.hypot(st.x - x, st.y - y) >= d);
+    let placed = 0;
+    for (let tries = 0; tries < 400 && placed < want; tries++) {
+      const tx = 2 + Math.floor(R() * (S.W - 4)), ty = 2 + Math.floor(R() * (S.H - 4));
+      if (!far(tx, ty, 14) || !TB.E.canPlace(S, 2, 'house', tx, ty, { ignoreAdj: true })) continue;
+      TB.E.createBuilding(S, 2, 'house', tx, ty, true).floors = 1 + Math.floor(R() * 3);
+      placed++;
+    }
+    for (let tries = 0; tries < 400; tries++) {
+      const tx = 2 + Math.floor(R() * (S.W - 4)), ty = 2 + Math.floor(R() * (S.H - 4));
+      if (!far(tx, ty, 16) || !TB.E.canPlace(S, 2, 'workshop', tx, ty, { ignoreAdj: true })) continue;
+      TB.E.createBuilding(S, 2, 'workshop', tx, ty, true);
+      break;
+    }
+  }
+
   // ---------- Saqlash ----------
   function serialize(S, cam) {
     const ents = S.entities.filter((e) => !e.dead).map((e) => Object.assign({}, e));
     let explored = '';
     for (let i = 0; i < S.explored.length; i++) explored += S.explored[i] ? '1' : '0';
     return {
-      v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time,
+      v: 3, shape: S.shape, relief: !!S.relief, seed: S.seed, size: S.size, difficulty: S.difficulty, time: S.time, map: S.mapId || null,
       ore: Array.from(S.ore), explored, entities: ents, nextId: S.nextId, ruins: S.ruins || [],
       players: S.players, ai: Object.assign({}, S.ai, { seen: S.ai.seen ? [...S.ai.seen] : [], inSight: undefined }), lastAlert: S.lastAlert, mission: S.mission || null,
       // Uchayotgan snaryadlar va superqurol zarbalari (ularda faqat oddiy qiymatlar bor)
@@ -128,7 +153,8 @@ TB.Game = (function () {
     TB.setFactions(faction);
     // v1 saqlashlar romb xaritada o'ynalgan: o'sha shakl qayta yaratiladi
     // v3 dan boshlab xaritada relyef bor; eskilari tekis holda qayta yaratiladi
-    const S = baseState(d.seed, d.size, d.difficulty, faction, d.shape || 'diamond', [null, null], d.v >= 3 && d.relief !== false);
+    // map: tayyor xarita raqami (eski saqlashlarda yo'q: ular protsedural xaritada)
+    const S = baseState(d.seed, d.size, d.difficulty, faction, d.shape || 'diamond', [null, null], d.v >= 3 && d.relief !== false, d.map ? TB.Map.ready(d.map) : null);
     S.time = d.time; S.nextId = d.nextId; S.lastAlert = d.lastAlert || -99;
     S.ore = Uint16Array.from(d.ore);
     for (let i = 0; i < d.explored.length; i++) S.explored[i] = d.explored.charCodeAt(i) === 49 ? 1 : 0;
