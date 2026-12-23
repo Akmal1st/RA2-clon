@@ -560,7 +560,10 @@ TB.R = (function () {
           // yuqoridagi (ekranda) baland yer shu nuqtani devor bilan yopadimi?
           const h0 = heAt(wx, wy, px, py);
           let face = 0, top = 0;
+          // ink: devor notekis, tishli tosh ustunlar (har ustun uchun turli balandlik)
+          const tooth = TB.STYLE_I ? Math.round(6 + nSmall[(px * 53 + py * 3) & 65535] * 12) : FACE + 2;
           for (let s = 2; s <= FACE + 2; s += 2) {
+            if (s > tooth) break;
             const hu = heAt(wx - s, wy - s, px, py - s);
             if (hu - h0 >= 0.75) { face = s; top = hu; break; }
           }
