@@ -401,5 +401,22 @@ TB.Map = (function () {
     }
   }
 
-  return { generate };
+  // Tayyor xarita (js/maps.js dagi yozuv, tools/make-maps.mjs yaratgan). Kodlash: tur*8 + (balandlik+1)*2 + qiyalik
+  function fromData(d) {
+    const W = d.W, N = W * W, a = (W - 1) / 2, T = TB.TILE;
+    const terrain = new Uint8Array(N), height = new Int8Array(N), ramp = new Uint8Array(N), ore = new Uint16Array(N);
+    for (let i = 0; i < N; i++) {
+      const v = d.codes.charCodeAt(i) - 48;
+      terrain[i] = v >> 3; height[i] = ((v >> 1) & 3) - 1; ramp[i] = v & 1;
+    }
+    for (let k = 0; k < d.ore.length; k += 2) ore[d.ore[k]] = d.ore[k + 1];
+    const box = { x0: -a * T, x1: a * T, y0: ((W - a) * T) / 2, y1: ((W + a) * T) / 2 };
+    return { W, H: W, terrain, ore, height, ramp, bridges: (d.bridges || []).map((tiles) => ({ tiles: tiles.slice() })), wells: d.wells.slice(), starts: d.starts.map(([x, y]) => ({ x, y })), slots: (d.slots || []).map(([x, y]) => ({ x, y })), shape: 'rect', rect: box, size: d.size };
+  }
+  // Tayyor xarita raqami bo'yicha (1..TB.MAPS.length); yo'q bo'lsa null
+  function ready(id) {
+    return (TB.MAPS && id) ? TB.MAPS.find((m) => m.id === id) || null : null;
+  }
+
+  return { generate, fromData, ready };
 })();

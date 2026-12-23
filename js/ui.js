@@ -35,6 +35,21 @@ TB.UI = (function () {
     return ctx;
   }
   let paused = false, lastFrame = 0, acc = 0, realTime = 0, autosaveT = 60, uiT = 0, miniT = 0;
+  // FPS ko'rsatkichi: har 0.5 s da bir o'lchov; oxirgi 10 s ichidagi eng past qiymat ko'rsatiladi
+  let fpsBox = null, fpsAcc = 0, fpsN = 0, fpsSamples = [];
+  function fpsReset() { fpsAcc = 0; fpsN = 0; fpsSamples = []; }
+  function fpsTick(d) {
+    if (d <= 0 || d > 1) return; // tab yashirin bo'lgan paytdagi katta sakrashlarni o'tkazib yuboramiz
+    fpsAcc += d; fpsN++;
+    if (fpsAcc < 0.5) return;
+    fpsSamples.push(fpsN / fpsAcc);
+    if (fpsSamples.length > 20) fpsSamples.shift();
+    fpsAcc = 0; fpsN = 0;
+    const last = fpsSamples.slice(-2);
+    const cur = last.reduce((a, b) => a + b, 0) / last.length;
+    const low = Math.min(...fpsSamples);
+    fpsBox.textContent = `FPS: ${Math.round(cur)} · eng past: ${Math.round(low)}`;
+  }
   // Piksel kursorlar (hujum nishoni va tanlash qo'li)
   const CUR_ATK = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAAAsklEQVR4nN2WMQ7DIAxFP1WGKL1OxxygY46aMQfI2Ou0yuZOX6q+5JigCNS8FQw8WxgSAoa+t2gOAHy2Le2N33IWOQP3FDR5Px9ZC92XFwDfrJ2RmqR53c09sWk0wDerb5RrwpNH42pWzagrrYkH43/MDKhpdDSg1LidEXNL1IA11XuicUo7o6gGXi/TODWsZnR4I5tGi+pxykaldMw5b3DUyyKa97oLv0fKdf4Myt/9677rnG+sSx5jpwAAAABJRU5ErkJggg==) 13 13, crosshair';
   const CUR_SEL = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAuUlEQVR4nM3Wuw3CMBSF4T8olROJMhI7sETESIzBTBmBhikokSCtqY4CpsgDX9uncmQrvp8fknGt8651HqPsrH78M4GVxFxQq/G6DwA0Xe8BxudYxZggnUCJLUkveNzOQDxJeoESS5JPoPwryS9QtkrKEShrJeUJlKWScgT74wWApuuDnvD7O/kEh9MVmNZYa64Uc5MrvSQ+TgMwVRj2SyJhOTc5rDxW0u3BXOVb98JesHTg3Ls1m+ANqXB5skHt+0MAAAAASUVORK5CYII=) 0 0, pointer';
@@ -908,7 +923,7 @@ TB.UI = (function () {
   }
 
   function showNewGame() {
-    const seed = Math.floor(Math.random() * 999999);
+    const pick = 1 + Math.floor(Math.random() * TB.MAPS.length);
     overlay(`
       <h2>Tezkor jang</h2>
       <div class="form">
@@ -916,14 +931,8 @@ TB.UI = (function () {
         <div class="radios" id="ng-diff">
           ${Object.entries(TB.DIFFICULTY).map(([k, d]) => `<label><input type="radio" name="diff" value="${k}" ${k === 'normal' ? 'checked' : ''}> ${d.name}</label>`).join('')}
         </div>
-        <label>Xarita ölçami</label>
-        <div class="radios">
-          <label><input type="radio" name="size" value="small"> Kiçik</label>
-          <label><input type="radio" name="size" value="medium" checked> Örta</label>
-          <label><input type="radio" name="size" value="large"> Katta</label>
-        </div>
-        <label>Xarita raqami (seed)</label>
-        <input type="number" id="ng-seed" value="${seed}">
+        <label>Xarita raqami (1–${TB.MAPS.length})</label>
+        <input type="number" id="ng-seed" min="1" max="${TB.MAPS.length}" value="${pick}">
         <label>Tomoningiz</label>
         <div class="factions">
           ${TB.FACTIONS.map((f, i) => `<label class="faction"><input type="radio" name="faction" value="${i}" ${i === 0 ? 'checked' : ''}>
@@ -1046,8 +1055,10 @@ TB.UI = (function () {
         <label>Ovoz balandligi</label><input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.volume}">
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
+        <label class="chk"><input type="checkbox" id="set-fps" ${settings.fps ? 'checked' : ''}> FPS körsatkiçi</label>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+    o.querySelector('#set-fps').onchange = (e) => { settings.fps = e.target.checked; TB.Storage.saveSettings(settings); fpsReset(); };
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
     o.querySelector('#set-music').onchange = (e) => { settings.music = e.target.checked; TB.Audio.setMusic(settings.music); TB.Storage.saveSettings(settings); };
@@ -1209,11 +1220,12 @@ TB.UI = (function () {
     quit: () => { autosave(); S = null; updateObjectives(); showMain(); },
     start: () => {
       const diff = document.querySelector('input[name=diff]:checked').value;
-      const size = TB.MAP_SIZES[document.querySelector('input[name=size]:checked').value];
-      const seed = parseInt($('#ng-seed').value, 10) || 1;
+      // Tayyor xaritalar: raqam diapazondan chiqsa, halqa bo'ylab o'raladi
+      const n = TB.MAPS.length;
+      const mapId = ((((parseInt($('#ng-seed').value, 10) || 1) - 1) % n + n) % n) + 1;
       const faction = parseInt(document.querySelector('input[name=faction]:checked').value, 10) || 0;
       const colEl = document.querySelector('input[name=colony]:checked');
-      startGame(TB.Game.newState({ seed, size, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
+      startGame(TB.Game.newState({ mapId, difficulty: diff, faction, colony: colEl ? colEl.value : null }));
       notify(`Öyin boşlandi · ${TB.DIFFICULTY[diff].name}`);
       notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring");
     },
@@ -1303,9 +1315,15 @@ TB.UI = (function () {
   }
 
   function frame(ts) {
-    const dt = Math.min(0.1, (ts - lastFrame) / 1000 || 0);
+    const rawDt = (ts - lastFrame) / 1000 || 0;
+    const dt = Math.min(0.1, rawDt);
     lastFrame = ts;
     realTime += dt;
+    if (fpsBox) {
+      const want = !!(settings.fps && S);
+      if (want) fpsTick(rawDt);
+      if (fpsBox.hidden === want) fpsBox.hidden = !want;
+    }
     if (S) {
       if (!paused && !S.over) {
         // Kamera
@@ -1398,6 +1416,7 @@ TB.UI = (function () {
   function init() {
     canvas = $('#game'); g = canvas.getContext('2d');
     mini = $('#minimap'); mg = mini.getContext('2d');
+    fpsBox = $('#fpsbox');
     TB.Audio.setVolume(settings.volume);
     TB.Audio.setMusic(settings.music);
     window.addEventListener('resize', resize);

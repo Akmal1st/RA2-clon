@@ -37,7 +37,7 @@ npx playwright install chromium
 npm test               # tests/smoke.mjs, skrinshotlar tests/output/ ga yoziladi
 ```
 
-Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (`tests/smoke.mjs`, `campaign.mjs`, `touch.mjs`, `pathfinding.mjs`, `techtree.mjs`, `layout.mjs` (1366x768 ekran), `balance.mjs` (AI har koloniya bilan 12 daqiqa o'ynaydi va laboratoriya/koloniya obyektlarini qurishi tekshiriladi; teng narxli duellar jadvali chiqadi, 4 baravardan katta ustunlik belgilanadi — yangi birlik qo'shsangiz `DUELS` ga ham yozing); bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
+Har bir o'zgarishdan keyin `npm test` ni ishga tushiring (`tests/smoke.mjs`, `campaign.mjs`, `touch.mjs`, `pathfinding.mjs`, `techtree.mjs`, `layout.mjs` (1366x768 ekran), `balance.mjs` (AI har koloniya bilan 12 daqiqa o'ynaydi va laboratoriya/koloniya obyektlarini qurishi tekshiriladi; tasodifiy sonlar belgilangan urug' bilan almashtirilgan, shuning uchun natija takrorlanadi; teng narxli duellar jadvali faqat `BALANCE_REPORT=1` bilan chiqadi — yangi birlik qo'shsangiz `DUELS` ga ham yozing); bittasini alohida ham ishga tushirish mumkin). GitHub Actions ularni har bir PR'da ishga tushiradi (`.github/workflows/tests.yml`). Sahifa xatolari bo'lsa sinov muvaffaqiyatsiz tugaydi. Sinov ichida simulyatsiyani tezlashtirish uchun `TB.Game.step(S, TB.TICK)` ni sikl bilan chaqiring. Holatga `TB.UI.state` orqali kiriladi.
 
 ## Arxitektura
 
@@ -49,7 +49,8 @@ Skriptlar `index.html` da shu tartibda yuklanadi:
 | `js/util.js` | `TB.U`: hash, clamp, burchak yordamchilari |
 | `js/storage.js` | `TB.Storage`: localStorage (profil, tarix, sozlamalar, saqlash slotlari) |
 | `js/audio.js` | WebAudio bilan sintezlangan ovoz va musiqa |
-| `js/map.js` | Protsedural, 180° simmetrik xarita. Pastki yarmi yuqori yarmidan ko'chiriladi, shuning uchun yangi xususiyatni yuqori yarmiga (`starts[1]` yoniga) qo'ying. Standart shakl `'rect'` (RA2'dagidek): katak to'ri `2a+1` (a = size/√2), o'ynaladigan maydon ekranga parallel izometrik to'rtburchak (`S.rect`, 2:1), tashqaridagi kataklar `TB.T.EDGE` (yurib/uchib bo'lmaydi, chizilmaydi). Joylashuvlar uchun `P(fu, fv)`. Bazalar chap va o'ng chetda. `'diamond'` faqat eski (v1) saqlashlar uchun |
+| `js/maps.js` | 20 ta tayyor, 180° simmetrik EMAS xarita (`tools/make-maps.mjs` yaratadi; qayta yaratish: `node tools/make-maps.mjs`). Tezkor jang shulardan birini tanlaydi (`TB.Map.ready`, `TB.Map.fromData`); saqlashda `map` raqami yoziladi, eski saqlashlar esa protsedural xaritada qoladi |
+| `js/map.js` | Protsedural, 180° simmetrik xarita (kampaniya va eski saqlashlar uchun). Pastki yarmi yuqori yarmidan ko'chiriladi, shuning uchun yangi xususiyatni yuqori yarmiga (`starts[1]` yoniga) qo'ying. Standart shakl `'rect'` (RA2'dagidek): katak to'ri `2a+1` (a = size/√2), o'ynaladigan maydon ekranga parallel izometrik to'rtburchak (`S.rect`, 2:1), tashqaridagi kataklar `TB.T.EDGE` (yurib/uchib bo'lmaydi, chizilmaydi). Joylashuvlar uchun `P(fu, fv)`. Bazalar chap va o'ng chetda. `'diamond'` faqat eski (v1) saqlashlar uchun |
 | `js/path.js` | A* (binary heap, 8 yo'nalish, `land`/`water`/`air` rejimlari), mintaqalar (yetib bo'lmaydigan nishon → eng yaqin nuqta), yo'lni tekislash (string pulling), band kataklarni aylanib o'tish; sinov: `tests/pathfinding.mjs` |
 | `js/entities.js` | `TB.E`: birlik/bino yaratish, harakat, jang, snaryadlar, ruda, ishlab chiqarish navbatlari, garnizon, muhandis, superqurollar, veteranlik |
 | `js/ai.js` | Kompyuter raqib: qurilish rejasi, iqtisod, hujum to'lqinlari, superqurol, muhandis. `ai.mode`: `'off'` (qurmaydi, hujum qilmaydi, faqat turgan joyida himoyalanadi va binolarini ta'mirlaydi), `'defend'` (quradi, hujum qilmaydi; hozircha missiyalarda ishlatilmaydi), boshqa qiymat yoki yo'q bo'lsa odatiy. AI tuman bilan cheklangan (`updateVision`, `ai.seen`): faqat o'zi ko'rgan nishonlarni biladi, kemalarni faqat suv yonidagi nishonga yuboradi |
@@ -90,6 +91,7 @@ npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 ## Git
 
 - `main` asosiy branch. O'zgarishlarni alohida branchda qilib, PR oching.
+- Avtomatik merge: Akmal1st ochgan, qoralama bo'lmagan PR testlar o'tishi bilan squash qilib merge qilinadi (`tests.yml` dagi `automerge`). PR ni commit'lar to'liq push bo'lguncha **draft** holatida saqlang, tayyor bo'lgach `ready_for_review` qiling.
 - Commit xabarlari o'zbek tilida, qisqa sarlavha va kerak bo'lsa tushuntirish bilan yoziladi.
 
 ## Keyingi g'oyalar
