@@ -1305,6 +1305,7 @@ TB.R = (function () {
     }
     list.sort((a, b) => a.d - b.d);
     stats.order = list.map((it) => it.d);
+    stats.labels = list.map((it) => (it.tree ? 'tree' : it.e.kind + ':' + it.e.id));
 
     // Ruda kristallari va quduqlar (piksel-art): soyalari obyektlar bilan bitta niqobga yig'iladi va yer qatlamiga
     // bir marta qo'yiladi; o'zlari soyadan keyin chiziladi (shDefer)
