@@ -105,7 +105,8 @@ TB.UI = (function () {
   // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (1) masshtabida yordamchi canvasga
   // tayyor sprite'lar bilan chiziladi. 1x va 2x da butun songa qirrali kattalashtiriladi,
   // 0.5x va 0.25x da esa kattaroq canvasga chizilib, silliq kichraytiriladi (uzoqdan umumiy ko'rinish).
-  const ZOOMS = [0.25, 0.5, 1, 2];
+  // Zoom doim 1x (Akmal, 2026-12-23): boshqa darajalar olib tashlandi
+  const ZOOMS = [1];
   const snapZoom = (z) => ZOOMS.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
