@@ -367,6 +367,7 @@ TB.R = (function () {
         shallow: ['#4f7f99', '#5b8fa8', '#6a9fb8', '#7ab0c6', '#8cc2d4', '#a0d2e0'].map(hx),
       });
     }
+    const INK_DOT = hx('#d9d4c8');
     if (TB.STYLE_I) {
       // "Ink-art" (Akmal, 2026-12-23): iliq qog'oz foni, grafit siyoh, past kontrastli dot-grid zamin
       Object.assign(RAMP, {
@@ -508,6 +509,8 @@ TB.R = (function () {
           const h = H(px, py, 3);
           if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
+          // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
+          if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (HE && FLAT[fi]) {
