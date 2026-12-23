@@ -569,7 +569,11 @@ TB.R = (function () {
             col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (face > FACE - 2) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0];
             // ink: jar devori vertikal shtrix bilan (grafit chiziq + qog'oz), chetida qalin chiziq
-            if (TB.STYLE_I) col = face <= 2 ? INK_LINE : ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER);
+            if (TB.STYLE_I) {
+              // ink: ikki devor yuzi ikki zichlikda (tayl diagonali juftligi bo'yicha): izometrik ajralish
+              const tw = ((Math.floor(wx / T) - Math.floor(wy / T)) & 1) === 0;
+              col = face <= 2 ? INK_LINE : (tw ? ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER) : ((px % 2) === 0 ? INK_LINE : [0xe2, 0xde, 0xd2]));
+            }
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
