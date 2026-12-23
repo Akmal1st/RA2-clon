@@ -149,7 +149,7 @@ TB.VX = (function () {
           const L = (c) => { const v = hex(c); return (v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) / 255; };
           const mix2 = (a, b, t) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
           const G = [0x1e, 0x20, 0x22], P = [0xf2, 0xf0, 0xeb];
-          r = r.map((c) => { const t = 0.12 + L(typeof c === 'string' ? c : c) * 0.8; return toHex(mix2(G, P, t)); });
+          r = r.map((c) => { const t = 0.5 + L(typeof c === 'string' ? c : c) * 0.5; return toHex(mix2(G, P, t)); });
           hl = hl ? toHex(mix2(G, P, 0.95)) : hl;
         }
       } else if (STYLE_Q || STYLE_T) {
