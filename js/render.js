@@ -353,6 +353,20 @@ TB.R = (function () {
       shallow: ['#174566', '#1d5479', '#24638b', '#2f749b', '#3e86aa', '#5199b8'].map(hx),
     };
     // "Quyoshli tosh" sinov uslubi (?uslub=quyosh): zaytun-ocher yer, tosh, sovuqroq suv (docs/yangi-uslub.md)
+    if (TB.STYLE_T) {
+      // "Terrakota" sinov uslubi: issiq qishloq palitrasi (Andy Romanchik rasmidan ilhom, nusxa emas)
+      Object.assign(RAMP, {
+        grass: ['#3a4a22', '#4a5c2a', '#5b6e33', '#6d8240', '#85974f', '#9aab62'].map(hx),
+        dry: ['#5c2c1a', '#733822', '#8b4a2a', '#a45e36', '#bd7444', '#d68e58'].map(hx),
+        dirt: ['#7a5a3a', '#8f6a44', '#a87c50', '#c49a6c', '#d4ad82', '#e0bf98'].map(hx),
+        sand: ['#8a6a4a', '#a07c58', '#b8906a', '#cfa77e', '#e0bc96', '#ecd0b0'].map(hx),
+        gravel: ['#4b4650', '#5e5a64', '#716d78', '#858090', '#9b97a6', '#b5b1bf'].map(hx),
+        forest: ['#2e3a1a', '#3c4a22', '#4c5c2c', '#5e6f36', '#72843f', '#879a4c'].map(hx),
+        chasm: ['#241a16', '#2f231e', '#3b2d26', '#483830', '#56453b', '#66554a'].map(hx),
+        deep: ['#2a4a62', '#315670', '#3a6280', '#456f8e', '#527d9c', '#618ba9'].map(hx),
+        shallow: ['#4f7f99', '#5b8fa8', '#6a9fb8', '#7ab0c6', '#8cc2d4', '#a0d2e0'].map(hx),
+      });
+    }
     if (TB.STYLE_Q) {
       Object.assign(RAMP, {
         grass: ['#4f4f2a', '#5e6b2e', '#6b7a34', '#7a8f3c', '#8f9a4a', '#a8a86a'].map(hx),
@@ -366,7 +380,8 @@ TB.R = (function () {
         shallow: ['#3a6e8c', '#44809d', '#4f92ad', '#5b9fbb', '#6aaec8', '#7bbfd5'].map(hx),
       });
     }
-    const FOAM = TB.STYLE_Q ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_Q ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = TB.STYLE_Q ? hx('#2a1d1a') : hx('#15240e');
+    const ST = TB.STYLE_Q || TB.STYLE_T;
+    const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
     const vnoise = (cell) => {
