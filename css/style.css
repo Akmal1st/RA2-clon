@@ -450,5 +450,3 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
   #app #viewport { flex: 1 1 auto; min-height: 0; }
   #touchbar { bottom: auto; top: 8px; }
 }
-/* telefon: boshqaruv tugmalari faqat birlik tanlanganda yoki rejim yoqilganda chiqadi */
-@media (max-width: 760px) and (orientation: portrait) { body.touch #touchbar { display: none; } body.touch #touchbar.tb-on { display: flex; } }
