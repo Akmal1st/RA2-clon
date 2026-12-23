@@ -563,7 +563,7 @@ TB.R = (function () {
           if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % 4) === 0) col = [0x9a, 0x96, 0x8b];
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
           if (TB.STYLE_I && t === 6) {
-            col = (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
+            col = TB.CLIFF === 'A2' ? (((px + py) & 1) === 0 ? INK_LINE : [0x3a, 0x3c, 0x3e]) : (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
             const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
             // yaqin (quyi) chekka: qalin to'g'ri chiziq, katak chegarasida
             if ((wx % T > T - 2.5 && tAt(tx + 1, ty) !== 6) || (wy % T > T - 2.5 && tAt(tx, ty + 1) !== 6)) col = INK_LINE;
@@ -605,7 +605,15 @@ TB.R = (function () {
             const f = TB.STYLE_I ? (A2 ? (h0 >= 1 ? 1 : h0 < 0 ? 0.8 : 1) : (h0 >= 1 ? 0.93 : h0 < 0 ? 0.9 : 1)) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // A2: past yer siyrak gorizontal shtrix bilan ajraladi
-            if (A2 && h0 < 0 && (py % 5) === 0) col = [0x8c, 0x86, 0x76];
+            if (A2) {
+              // past tub: to'qroq, siyrak diagonal shtrix (suv emas); keng soya baland yer tomondan; near qirra kontur
+              const hR = heAt(wx - 6, wy - 6, px, py - 6), hF = heAt(wx + 3, wy + 3, px, py + 3), hB = heAt(wx - 3, wy - 3, px, py - 3);
+              if (h0 < 0) {
+                if (hR > h0 + 0.5) col = [col[0] * 0.6 | 0, col[1] * 0.6 | 0, col[2] * 0.6 | 0]; // keng soya
+                if ((px + py) % 9 === 0) col = [0x5e, 0x5a, 0x50];
+                if (hF >= 0 && hF > h0 + 0.5) col = INK_LINE; // past yerning yaqin qirrasi
+              } else if (h0 >= 1 && hB < h0 - 0.5) col = INK_LINE; // baland yerning orqa qirrasi
+            }
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
             if (TB.STYLE_I) { /* ink: LIP/RIM chizilmaydi */ }
