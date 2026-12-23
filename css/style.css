@@ -483,3 +483,11 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
   #powerbar { display: none; }
   #powertext { font-size: 10px; }
 }
+
+/* telefon: bo'limlar qatori har doim pastda; kartochkalar uning ustida ochiladi */
+@media (max-width: 760px) and (orientation: portrait) {
+  #buildgrid { order: 4; }
+  #tabs { order: 5; height: 46px; }
+  #tabs button { height: 46px; min-height: 44px; }
+  #touchbar button { font-size: 16px; min-width: 44px; min-height: 44px; padding: 0 10px; }
+}
