@@ -561,7 +561,9 @@ TB.R = (function () {
           const h0 = heAt(wx, wy, px, py);
           let face = 0, top = 0;
           // ink: devor notekis, tishli tosh ustunlar (har ustun uchun turli balandlik)
-          const tooth = TB.STYLE_I ? Math.round(6 + nSmall[(px * 53 + py * 3) & 65535] * 12) : FACE + 2;
+          // ink: tosh ustunlar, har ustun 5px kenglikda, balandligi o'z ustuniga bog'liq
+          const colId = Math.floor(px / 5);
+          const tooth = TB.STYLE_I ? Math.round(5 + nSmall[(colId * 97) & 65535] * 13) : FACE + 2;
           for (let s = 2; s <= FACE + 2; s += 2) {
             if (s > tooth) break;
             const hu = heAt(wx - s, wy - s, px, py - s);
@@ -576,7 +578,7 @@ TB.R = (function () {
             if (TB.STYLE_I) {
               // ink: ikki devor yuzi ikki zichlikda (tayl diagonali juftligi bo'yicha): izometrik ajralish
               const tw = ((Math.floor(wx / T) - Math.floor(wy / T)) & 1) === 0;
-              col = face <= 2 ? INK_LINE : TB.JAR_V === 'B' ? (((px + py) % 3) === 0 ? INK_LINE : CLIFF_PAPER) : TB.JAR_V === 'C' ? (face <= 5 ? CLIFF_PAPER : INK_LINE) : (tw ? ((px % 3) === 0 ? INK_LINE : CLIFF_PAPER) : ((px % 2) === 0 ? INK_LINE : [0xe2, 0xde, 0xd2]));
+              col = face <= 2 ? INK_LINE : (px % 5 === 0 ? INK_LINE : (face <= 3 ? [0xf2, 0xf0, 0xeb] : ((colId & 1) ? CLIFF_PAPER : [0xbd, 0xb6, 0xa5]))); if (face > 2 && face <= 4 && !(px % 5 === 0)) col = [0xf2, 0xf0, 0xeb];
             }
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
