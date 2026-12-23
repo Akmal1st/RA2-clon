@@ -53,7 +53,12 @@ TB.R = (function () {
     return gr;
   }
   // Izometrik quti (x0..x1, y0..y1 dunyo pikselda, z0..z1 balandlik)
+  // Ink-art: jamoa ranglari (brif bo'yicha) va grafit kontur
+  const INK_TEAM = { '#3d8fe0': '#2B5B84', '#d9473b': '#A63A3A' };
+  const INK_LINE = '#1e2022';
+  function inkTeam(c) { return INK_TEAM[c] || null; }
   function box(g, x0, y0, x1, y1, z0, z1, c, opts = {}) {
+    if (TB.STYLE_I) return inkBox(g, x0, y0, x1, y1, z0, z1, c, opts);
     const top = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
     const left = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)];
     const right = [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)];
@@ -65,6 +70,25 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0, y1, z1)); g.lineTo(...P(x1, y1, z1)); g.lineTo(...P(x1, y0, z1)); g.stroke();
       g.strokeStyle = 'rgba(0,0,0,0.35)';
       g.beginPath(); g.moveTo(...P(x1, y1, z0)); g.lineTo(...P(x1, y1, z1)); g.stroke();
+    }
+    return top;
+  }
+  function inkBox(g, x0, y0, x1, y1, z0, z1, c, opts = {}) {
+    const top = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
+    const left = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)];
+    const right = [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)];
+    const acc = inkTeam(c);
+    // yon yuzlar: qog'oz, chap yuz biroz to'qroq (yorug'lik chapdan)
+    poly(g, left, '#e4dfd2', INK_LINE, 1.4);
+    poly(g, right, '#cfc9bb', INK_LINE, 1.4);
+    // tom: jamoa bo'lsa jamoa rangi, aks holda qog'oz
+    poly(g, top, acc || '#f2f0eb', INK_LINE, 1.4);
+    if (acc) {
+      // jamoa rangi tomida ingichka qog'oz chiziq (tanib olish uchun)
+      const m = top.map(([x, y]) => [x, y]);
+      g.strokeStyle = '#f2f0eb'; g.lineWidth = 1; g.beginPath();
+      g.moveTo(m[0][0] + (m[1][0] - m[0][0]) * 0.2, m[0][1] + (m[1][1] - m[0][1]) * 0.2);
+      g.lineTo(m[3][0] + (m[2][0] - m[3][0]) * 0.2, m[3][1] + (m[2][1] - m[3][1]) * 0.2); g.stroke();
     }
     return top;
   }
@@ -104,6 +128,15 @@ TB.R = (function () {
     if (!inMask) stats.shDirect++;
     const d = h * 0.8;
     const pts = [P(x0, y0), P(x1, y0), P(x1 + d, y0 + d * 0.2), P(x1 + d, y1 + d * 0.2), P(x0 + d, y1 + d * 0.2), P(x0, y1)];
+    if (TB.STYLE_I && !inMask) {
+      // ink: diagonal cross-hatching soya (qog'ozga shtrix)
+      poly(g, pts, '#f2f0eb', INK_LINE, 1);
+      g.save(); g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]); g.closePath(); g.clip();
+      g.strokeStyle = INK_LINE; g.lineWidth = 0.8; g.beginPath();
+      for (let i = -400; i < 400; i += 4) { g.moveTo(x0 + i, y0 + 400); g.lineTo(x0 + i + 400, y0); }
+      g.stroke(); g.restore();
+      return;
+    }
     poly(g, pts, inMask ? '#000' : 'rgba(0,0,0,0.28)');
   }
 
