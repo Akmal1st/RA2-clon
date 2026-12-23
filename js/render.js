@@ -16,7 +16,7 @@ TB.R = (function () {
   // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
   let TOX = 0, TOY = 0;
   // ink: tosh sprite'lari indeksi (katak bo'yicha) — birliklar ustidan qayta chizish uchun
-  let stoneGrid = null;
+  let stoneGrid = null, dbgCam = { x: 0, y: 0 };
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
@@ -437,7 +437,7 @@ TB.R = (function () {
     TB.NOFOG = (TB.STYLE_T || TB.STYLE_I) && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun (terrakota va ink)
     // faqat sinov uchun qatlam bayroqlari (ink FPS tahlili)
     const qf = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
-    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = qf('redraw'); // birlik-tosh qayta chizish: hozircha faqat ?redraw=1 bilan (tekshirilmagan)
+    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = !qf('noredraw'); // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -1500,7 +1500,7 @@ TB.R = (function () {
     if (!terrain) return;
     g.setTransform(zoom, 0, 0, zoom, 0, 0);
     const VW = vw / zoom, VH = vh / zoom;
-    OX = -cam.x; OY = -cam.y;
+    OX = -cam.x; OY = -cam.y; dbgCam = { x: cam.x, y: cam.y };
     // Yer
     const sx0 = Math.max(0, cam.x - TOX), sy0 = Math.max(0, cam.y - TOY);
     const sx1 = Math.min(terrain.width, cam.x - TOX + VW), sy1 = Math.min(terrain.height, cam.y - TOY + VH);
@@ -2283,5 +2283,7 @@ TB.R = (function () {
     for (let o = 3; o < d.length; o += 4) if (d[o] > mx) mx = d[o];
     return mx;
   }
-  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax };
+  // sinov uchun: tosh indeksi va terrain koordinata kesimi (o'yin mantiqiga ta'sir qilmaydi)
+  const dbg = { stones: () => stoneGrid, origin: () => [TOX, TOY], cam: () => dbgCam };
+  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax, dbg };
 })();
