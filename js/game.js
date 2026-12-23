@@ -32,7 +32,7 @@ TB.Game = (function () {
   function baseState(seed, size, difficulty, faction = 0, shape = 'rect', colonies = [null, null], relief = true, mapData = null) {
     const m = mapData ? TB.Map.fromData(mapData) : TB.Map.generate(seed, size, shape, relief);
     return {
-      seed, size: m.size || size, difficulty, mapId: mapData ? mapData.id : null, W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
+      seed, size: m.size || size, difficulty, mapId: mapData ? mapData.id : null, slots: m.slots || [], W: m.W, H: m.H, terrain: m.terrain, ore: m.ore, wells: m.wells, starts: m.starts, shape: m.shape, rect: m.rect,
       height: m.height, ramp: m.ramp, relief, bridgeSpots: m.bridges || [], brg: new Uint8Array(m.W * m.H), ruins: [],
       bld: new Int32Array(m.W * m.H), explored: new Uint8Array(m.W * m.H), visible: new Uint8Array(m.W * m.H),
       entities: [], byId: new Map(), nextId: 1, projectiles: [], effects: [], events: [],
