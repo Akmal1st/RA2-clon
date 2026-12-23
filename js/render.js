@@ -15,6 +15,8 @@ TB.R = (function () {
   let terrainPx = null;
   // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
   let TOX = 0, TOY = 0;
+  // ink: tosh sprite'lari indeksi (katak bo'yicha) — birliklar ustidan qayta chizish uchun
+  let stoneGrid = null;
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
@@ -360,6 +362,7 @@ TB.R = (function () {
 
   // ---------- Yer ----------
   function buildTerrain(S) {
+    stoneGrid = null; // ink bo'lmasa tosh indeksi yo'q
     if (!treeSprites.length) makeSprites();
     const W = S.W, Hh = S.H;
     const RB = S.rect || { x0: -Hh * T, x1: W * T, y0: 0, y1: ((W + Hh) * T) / 2 };
@@ -432,6 +435,9 @@ TB.R = (function () {
     const ST = TB.STYLE_Q || TB.STYLE_T;
     TB.JAR_V = (location.search.match(/[?&]jar=([ABC])/) || [])[1] || 'A'; // jar varianti sinovi (A/B/C)
     TB.NOFOG = (TB.STYLE_T || TB.STYLE_I) && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun (terrakota va ink)
+    // faqat sinov uchun qatlam bayroqlari (ink FPS tahlili)
+    const qf = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
+    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = qf('redraw'); // birlik-tosh qayta chizish: hozircha faqat ?redraw=1 bilan (tekshirilmagan)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -551,7 +557,7 @@ TB.R = (function () {
           if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
-          if (TB.STYLE_I && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
+          if (TB.STYLE_I && !TB.NODOT && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
           // ink: rampa (qiyalik) yuzasi diagonal shtrix bilan, kirish joyi ajralib tursin
           if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % 4) === 0) col = [0x9a, 0x96, 0x8b];
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
@@ -627,6 +633,7 @@ TB.R = (function () {
     // ink: plato chekkasiga tosh ustunlar (notekis, qatlamli). Sprite'lar bir marta keshlanadi.
     if (TB.STYLE_I) {
       const stoneCache = new Map();
+      stoneGrid = new Map();
       const stoneSprite = (seed) => {
         if (stoneCache.has(seed)) return stoneCache.get(seed);
         let st = (seed * 2654435761) >>> 0 || 1; const rnd = () => (st = (st * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -686,7 +693,12 @@ TB.R = (function () {
           for (const [wx, wy, sink] of dest) {
             const sx = Math.round(wx - wy - TOX + pair * T), sy = Math.round((wx + wy) / 2 - TOY + (k % 2) * 3);
             const q = sink ? sc * 0.6 : sc, dy2 = sink ? 9 : 4;
-            g.drawImage(sp.c, sx - sp.w * q / 2, sy - sp.h * q + dy2, sp.w * q, sp.h * q);
+            const rx = sx - sp.w * q / 2, ry = sy - sp.h * q + dy2, rw = sp.w * q, rh = sp.h * q;
+            g.drawImage(sp.c, rx, ry, rw, rh);
+            const rec = { x: rx, y: ry, w: rw, h: rh, c: sp.c, d: wx + wy };
+            const gk = Math.floor(rx / 64) + ',' + Math.floor(ry / 64);
+            if (!stoneGrid.has(gk)) stoneGrid.set(gk, []);
+            stoneGrid.get(gk).push(rec);
           }
         }
       }
@@ -761,6 +773,7 @@ TB.R = (function () {
   function maskPut(sp, ax, ay) { const s = silOf(sp); shCtx.drawImage(s.c, Math.round(ax) - s.ox, Math.round(ay) - s.oy); }
   // Niqobni yer qatlamiga bir marta qo'yish (SHADOW_ALPHA bilan)
   function maskFlush(g) {
+    if (TB.STYLE_I && TB.NOHATCH) return;
     if (TB.STYLE_I) {
       // ink-art: soya diagonal shtrix bilan (grafit chiziqlar), niqob bo'yicha kesiladi
       if (!inkHatch) {
@@ -769,7 +782,10 @@ TB.R = (function () {
         hg.beginPath(); hg.moveTo(-1, 6); hg.lineTo(6, -1); hg.moveTo(-1, 0); hg.lineTo(0, -1); hg.moveTo(5, 7); hg.lineTo(7, 5); hg.stroke();
         inkHatch = g.createPattern(hc, 'repeat');
       }
-      const tmp = TB.PX.canvas(shMask.width, shMask.height), tg = tmp.getContext('2d');
+      // ink: vaqtinchalik kanvas har kadr yaratilmaydi, bir marta ajratiladi va qayta ishlatiladi
+      if (!inkTmp || inkTmp.width !== shMask.width || inkTmp.height !== shMask.height) inkTmp = TB.PX.canvas(shMask.width, shMask.height);
+      const tmp = inkTmp, tg = tmp.getContext('2d');
+      tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tmp.width, tmp.height);
       tg.drawImage(shMask, 0, 0);
       tg.globalCompositeOperation = 'source-in'; tg.fillStyle = inkHatch; tg.fillRect(0, 0, tmp.width, tmp.height);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.85; g.imageSmoothingEnabled = false;
@@ -781,7 +797,7 @@ TB.R = (function () {
     g.drawImage(shMask, 0, 0); g.restore();
     stats.layers.push('shadow');
   }
-  let inkHatch = null;
+  let inkHatch = null, inkTmp = null;
   // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
   function vxSpr(key, mk) {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
@@ -1508,10 +1524,34 @@ TB.R = (function () {
       }
     }
 
+    // ink: birlik toshlar ORTIDA bo'lsa (toshning chuqurligi birlikdan katta), o'sha toshlarni birlik ustidan qayta chizamiz.
+    // Faqat birlik kesishadigan katak(lar) tekshiriladi, shuning uchun narx kichik.
+    const redrawStonesOverUnits = (g, lst) => {
+      const done = new Set();
+      for (const it of lst) {
+        const e = it.e;
+        if (!e || e.t !== 'u' || (TB.UNITS[e.kind] && TB.UNITS[e.kind].air)) continue;
+        const du = e.x + e.y;
+        const ux = (e.x - e.y - cam.x) * Z, uy = ((e.x + e.y) / 2 - cam.y) * Z;
+        const X0 = ux - 24, X1 = ux + 24, Y0 = uy - 56, Y1 = uy + 16;
+        // ekran -> terrain kanvas (birlik uchun) koordinata: ekran = (p + TOX - cam.x) * Z
+        const cx0 = X0 / Z - TOX + cam.x, cx1 = X1 / Z - TOX + cam.x, cy0 = Y0 / Z - TOY + cam.y, cy1 = Y1 / Z - TOY + cam.y;
+        for (let gx = Math.floor(cx0 / 64); gx <= Math.floor(cx1 / 64); gx++) for (let gy = Math.floor(cy0 / 64); gy <= Math.floor(cy1 / 64); gy++) {
+          const arr = stoneGrid.get(gx + ',' + gy); if (!arr) continue;
+          for (const r of arr) {
+            if (r.d <= du || done.has(r)) continue;
+            if (r.x + r.w < cx0 || r.x > cx1 || r.y + r.h < cy0 || r.y > cy1) continue;
+            done.add(r);
+            g.drawImage(r.c, Math.round((r.x + TOX - cam.x) * Z), Math.round((r.y + TOY - cam.y) * Z), Math.round(r.w * Z), Math.round(r.h * Z));
+          }
+        }
+      }
+    };
     // Piksel-art rejimda bitta obyektni chizish (sh = true: faqat soyasi niqobga qo'shiladi)
     const pxItem = (it, sh) => {
-      if (it.tree) { const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
+      if (it.tree) { if (TB.NOTREE) return; const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
       const e = it.e;
+      if (TB.NOBLD && e.t === 'b') return;
       if (e.t === 'b' && drawSprBuilding(g, e, L, sh)) return;
       if (e.kind === 'bridge') { if (!sh) drawBridge(g, e, L); return; }
       if (e.t === 'b') {
@@ -1685,6 +1725,7 @@ TB.R = (function () {
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
       stats.layers.push('objects');
       for (const it of list) pxItem(it, false);
+      if (stoneGrid && TB.REDRAW_ON) redrawStonesOverUnits(g, list);
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (const it of list) {
       if (it.tree) {
