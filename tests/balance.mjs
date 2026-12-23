@@ -11,12 +11,24 @@ import { resolve, dirname } from 'node:path';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const URL = process.env.GAME_URL || pathToFileURL(resolve(ROOT, 'index.html')).href;
 const fail = (msg) => { console.error('XATO:', msg); process.exitCode = 1; };
+const REPORT = !!process.env.BALANCE_REPORT;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 page.setDefaultTimeout(600000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
+// AI tasodifiy sonlardan foydalanadi (ai.js, entities.js). Ularni belgilangan urug' bilan almashtiramiz,
+// shunda sinov har safar bir xil natija beradi (oldin ~1 ta ishga tushirishda 20 tadan biri tasodifan yiqilardi).
+await page.addInitScript(() => {
+  let s = 20261223;
+  Math.random = () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+});
 await page.goto(URL);
 await page.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
 
@@ -59,7 +71,8 @@ const DUELS = [
   ['laser', 'htank'], ['flame', 'htank'], ['laser', 'flame'], ['cryo', 'htank'], ['rtruck', 'arty'], ['heli', 'ltank'],
   ['guard', 'rifle'], ['guard', 'sniper'], ['guard', 'rocket'],
 ];
-const rows = await page.evaluate((DUELS) => {
+// Duellar jadvali faqat ma'lumot uchun (hech narsani to'xtatmaydi): BALANCE_REPORT=1 bilan chiqadi
+const rows = REPORT ? await page.evaluate((DUELS) => {
   const out = [];
   for (const [a, b] of DUELS) {
     let wins = 0, valA = 0, valB = 0;
@@ -105,8 +118,8 @@ const rows = await page.evaluate((DUELS) => {
     out.push({ a, b, wins, valA: Math.round(valA / 3), valB: Math.round(valB / 3) });
   }
   return out;
-}, DUELS);
-console.log('\nTeng narxli duellar ($6000, 3 xarita): A ğalabalari, qolgan qiymat');
+}, DUELS) : [];
+if (REPORT) console.log('\nTeng narxli duellar ($6000, 3 xarita): A ğalabalari, qolgan qiymat');
 for (const r of rows) {
   const ratio = (r.valA + 1) / (r.valB + 1);
   const flag = ratio > 4 && r.valA > 1500 ? '  <- A juda kuçli' : ratio < 0.25 && r.valB > 1500 ? '  <- A juda kuçsiz' : '';
