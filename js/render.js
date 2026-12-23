@@ -798,6 +798,37 @@ TB.R = (function () {
     stats.layers.push('shadow');
   }
   let inkHatch = null, inkTmp = null;
+  // ink: soya ikki qatlamda. Qo'zg'almas narsalar (daraxt, bino, ruda, quduq) soyasi shtrix bilan keshlanadi
+  // va faqat ob'ektlar o'zgarganda (yoki kamera siljiganda) qayta chiziladi. Birliklar soyasi har kadr,
+  // shtrixsiz, bir tusli (kichik) qilib chiziladi.
+  let shCache = null, shCacheKey = '';
+  function inkShadowFrame(g, list, groundSp, cam, pxItem) {
+    const W = g.canvas.width, H = g.canvas.height;
+    const isU = (it) => !!(it.e && it.e.t === 'u');
+    let h = 0;
+    for (const it of list) {
+      if (isU(it)) continue;
+      const x = it.tree ? it.tree.x : it.e.x, y = it.tree ? it.tree.y : it.e.y;
+      h = (h * 31 + Math.round(x * 4) + Math.round(y * 4) * 7 + (it.tree ? it.tree.v * 3 + 1 : 5)) | 0;
+    }
+    for (const [, qx, qy] of groundSp) h = (h * 17 + Math.round(qx) + Math.round(qy) * 3) | 0;
+    const key = h + '|' + cam.x + '|' + cam.y + '|' + W + 'x' + H;
+    if (!shCache || shCache.width !== W || shCache.height !== H) { shCache = TB.PX.canvas(W, H); shCacheKey = ''; }
+    if (key !== shCacheKey) {
+      const cg = shCache.getContext('2d');
+      cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, W, H);
+      maskBegin(g);
+      for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
+      for (const it of list) if (!isU(it)) pxItem(it, true);
+      maskFlush(cg);
+      shCacheKey = key;
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(shCache, 0, 0); g.restore();
+    // birliklar soyasi: shtrixsiz, yengil bir tusli
+    maskBegin(g);
+    for (const it of list) if (isU(it)) pxItem(it, true);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.3; g.imageSmoothingEnabled = false; g.drawImage(shMask, 0, 0); g.restore();
+  }
   // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
   function vxSpr(key, mk) {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
@@ -1609,10 +1640,13 @@ TB.R = (function () {
         groundSp.push([wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy]);
       }
       stats.layers.push('ground');
-      maskBegin(g);
-      for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
-      for (const it of list) pxItem(it, true);
-      maskFlush(g);
+      if (TB.STYLE_I) inkShadowFrame(g, list, groundSp, cam, pxItem);
+      else {
+        maskBegin(g);
+        for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
+        for (const it of list) pxItem(it, true);
+        maskFlush(g);
+      }
       for (const [sp, qx, qy] of groundSp) blit(sp, qx, qy);
       // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
