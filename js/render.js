@@ -100,10 +100,11 @@ TB.R = (function () {
   }
   // Soya (quyosh chap-yuqoridan): poydevorni o'ngga-pastga cho'zadi
   function shadow(g, x0, y0, x1, y1, h) {
-    stats.shDirect++;
+    const inMask = g === shCtx;
+    if (!inMask) stats.shDirect++;
     const d = h * 0.8;
     const pts = [P(x0, y0), P(x1, y0), P(x1 + d, y0 + d * 0.2), P(x1 + d, y1 + d * 0.2), P(x0 + d, y1 + d * 0.2), P(x0, y1)];
-    poly(g, pts, 'rgba(0,0,0,0.28)');
+    poly(g, pts, inMask ? '#000' : 'rgba(0,0,0,0.28)');
   }
 
   // ---------- Sprite stacking (birliklar va minoralar uchun) ----------
@@ -572,7 +573,7 @@ TB.R = (function () {
   // Har bir obyektning soyasi yagona shMask ga qora siluet (alpha 255) bo'lib yig'iladi, keyin yer qatlamiga
   // SHADOW_ALPHA bilan bir marta qo'yiladi: ustma-ust tushgan soyalar qoraymaydi. Sprite'larning o'zida soya yo'q.
   const SHADOW_ALPHA = 92;
-  const stats = { shDirect: 0, layers: [] };
+  const stats = { shDirect: 0, layers: [], order: [], puts: [], recording: false };
   let shMask = null, shCtx = null;
   // Voksel bo'lmagan (PX) sprite uchun siluet: alpha bo'yicha qora nusxa, o'ng-pastga biroz siljigan
   function silOf(sp) {
@@ -585,10 +586,12 @@ TB.R = (function () {
     sp.sh = { c, ox: sp.ox, oy: sp.oy };
     return sp.sh;
   }
-  function maskBegin(g) {
+  // vec = true: vektor rejim (kamera va zoom transformi bilan), aks holda piksel koordinatalari
+  function maskBegin(g, vec = false) {
     const W = g.canvas.width, H = g.canvas.height;
     if (!shMask || shMask.width !== W || shMask.height !== H) { shMask = TB.PX.canvas(W, H); shCtx = shMask.getContext('2d'); }
     shCtx.setTransform(1, 0, 0, 1, 0, 0); shCtx.clearRect(0, 0, W, H); shCtx.imageSmoothingEnabled = false;
+    if (vec) shCtx.setTransform(g.getTransform());
   }
   // Siluetni niqobga qo'yish; (ax, ay) — sprite anchor nuqtasi (model markazining yerdagi nuqtasi)
   function maskPut(sp, ax, ay) { const s = silOf(sp); shCtx.drawImage(s.c, Math.round(ax) - s.ox, Math.round(ay) - s.oy); }
@@ -603,18 +606,28 @@ TB.R = (function () {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
   }
   // Sprite'ni ekranga (sh = false) yoki soya niqobiga (sh = true) qo'yish; (ax, ay) — anchor
-  function putSp(g, sp, ax, ay, sh) {
+  function putSp(g, sp, ax, ay, sh, tag = '') {
+    if (stats.recording) stats.puts.push({ tag, sh: !!sh, w: sp.c.width, h: sp.c.height, blackOk: sh ? silBlackOk(silOf(sp)) : null });
     if (sh) maskPut(sp, ax, ay); else g.drawImage(sp.c, ax - sp.ox, ay - sp.oy);
   }
+  // Sinov: siluet barcha piksellari qora va alpha 0 yoki 255 ekanini tekshiradi
+  function silBlackOk(sil) {
+    const d = sil.c.getContext('2d').getImageData(0, 0, sil.c.width, sil.c.height).data;
+    for (let o = 0; o < d.length; o += 4) {
+      if (d[o + 3] !== 0 && d[o + 3] !== 255) return false;
+      if (d[o + 3] === 255 && (d[o] || d[o + 1] || d[o + 2])) return false;
+    }
+    return true;
+  }
 
-  function drawBuilding(g, kind, tm, tx, ty, w, h, time, b) {
+  function drawBuilding(g, kind, tm, tx, ty, w, h, time, b, sh = false) {
     const x0 = tx * T, y0 = ty * T, x1 = (tx + w) * T, y1 = (ty + h) * T;
     const k = b ? Math.max(0.05, b.built) : 1; // qurilish jarayonida balandlik o'sadi
     const Z = (z) => z * k;
     const C = '#8a877d', CD = '#6a675f';
     const tdir = b ? b.tdir : -Math.PI / 4;
     const hgt = { hq: 30, power: 34, refinery: 26, barracks: 22, factory: 26, radar: 30, turret: 10, cannon: 14, tech: 26, airfield: 16, shipyard: 26, orbital: 40, missile: 16, house: 30 }[kind];
-    shadow(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, Z(hgt));
+    if (sh) { shadow(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, Z(hgt)); return; }
     // Beton poydevor
     if (kind !== 'house') box(g, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0, 3, kind === 'shipyard' ? '#6a675e' : '#77746b', { edge: false });
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -860,28 +873,27 @@ TB.R = (function () {
   }
   const B_HEIGHT = { superradar: 58, howitzer: 30, railgun: 22, vortex: 30, depot: 30, wall: 8, workshop: 30, forcegen: 34, bazaar: 26, ironshield: 20, flak: 18, seafort: 28, hq: 46, power: 36, refinery: 28, barracks: 32, factory: 28, radar: 36, turret: 14, cannon: 18, tech: 36, airfield: 30, shipyard: 40, orbital: 50, missile: 22, house: 36 };
 
-  function drawUnit(g, e, time) {
+  function drawUnit(g, e, time, sh = false) {
     const d = TB.UNITS[e.kind];
     const tm = TB.TEAMS[e.owner];
     if (d.infantry) {
       const [sx, sy] = P(e.x, e.y);
-      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(sx + 2, sy + 1, 6, 3, 0, 0, 7); g.fill();
+      if (sh) { g.fillStyle = '#000'; g.beginPath(); g.ellipse(sx + 2, sy + 1, 6, 3, 0, 0, 7); g.fill(); return; }
       drawSoldier(g, e.x, e.y, e.kind, tm, e.dir, e.anim);
       return;
     }
-    // Soya
+    // Soya niqobda chiziladi; bu yerda faqat kema izi (suv) qoladi
     const [sx, sy] = P(e.x, e.y);
-    if (d.naval) {
-      // Kema izi
-      if (e.path) {
-        g.fillStyle = 'rgba(230,245,255,0.35)';
-        const [bx, by] = P(e.x - Math.cos(e.dir) * d.radius * 1.4, e.y - Math.sin(e.dir) * d.radius * 1.4);
-        g.beginPath(); g.ellipse(bx, by, d.radius * 1.2, d.radius * 0.5, 0, 0, 7); g.fill();
-      }
-      g.fillStyle = 'rgba(0,20,40,0.35)'; g.beginPath(); g.ellipse(sx, sy + 1, d.radius * 1.7, d.radius * 0.75, 0, 0, 7); g.fill();
-    } else {
-      g.fillStyle = d.air ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.32)';
-      g.beginPath(); g.ellipse(sx + (d.air ? 10 : 4), sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7); g.fill();
+    if (sh) {
+      g.fillStyle = '#000'; g.beginPath();
+      if (d.naval) g.ellipse(sx, sy + 1, d.radius * 1.7, d.radius * 0.75, 0, 0, 7);
+      else g.ellipse(sx + (d.air ? 10 : 4), sy + 2, d.radius * 1.6, d.radius * 0.8, 0, 0, 7);
+      g.fill(); return;
+    }
+    if (d.naval && e.path) {
+      g.fillStyle = 'rgba(230,245,255,0.35)';
+      const [bx, by] = P(e.x - Math.cos(e.dir) * d.radius * 1.4, e.y - Math.sin(e.dir) * d.radius * 1.4);
+      g.beginPath(); g.ellipse(bx, by, d.radius * 1.2, d.radius * 0.5, 0, 0, 7); g.fill();
     }
     stack(g, e.x, e.y + (d.naval ? Math.sin(time * 2 + e.id) * 0.6 : 0), UNIT_LAYERS[e.kind], e.dir, e.tdir, tm, e.cargo / (d.capacity || 1));
     if (d.air) {
@@ -1026,7 +1038,7 @@ TB.R = (function () {
     const mdl = TB.VXM.get(e.kind, f, cargo);
     if (e.cloaked && !sh) g.globalAlpha = 0.4;   // ko'rinmas suvosti kemasi (o'zimizniki yoki fosh qilingan)
     const hs = vxSpr(['vh', e.kind, team, q, f, cargo, dmg, Z, lift].join('|'), (ex) => TB.VX.render(mdl.hull, a, team, Z, Object.assign({ lift, dark: dmg ? 0.9 : 0 }, ex)));
-    putSp(g, hs, x, y, sh);
+    putSp(g, hs, x, y, sh, 'vh');
     if (mdl.turret) {
       const tq = TB.VX.qdir(e.tdir), ta = tq / VQ * Math.PI * 2;
       const [px, py, pz] = mdl.pivot;
@@ -1036,14 +1048,14 @@ TB.R = (function () {
       // otgandan keyin minora biroz orqaga tepiladi
       const rc = d.weapon && e.cool > d.weapon.rate * 0.82 ? -1.6 : 0;
       const wx = px * Math.cos(a) - py * Math.sin(a) + rc * Math.cos(ta), wy = px * Math.sin(a) + py * Math.cos(a) + rc * Math.sin(ta);
-      putSp(g, ts, Math.round(x + (wx - wy) * Z), Math.round(y + ((wx + wy) / 2) * Z), sh);
+      putSp(g, ts, Math.round(x + (wx - wy) * Z), Math.round(y + ((wx + wy) / 2) * Z), sh, 'vt');
     }
     if (!sh) g.globalAlpha = 1;
     if (d.air && !d.plane) {
       const rf = Math.floor(time * 20 + e.id) % 4;
       const rs = vxSpr(['vr', rf, Z, lift].join('|'), (ex) => TB.VX.render(TB.VXM.rotor(rf), 0, 2, Z, Object.assign({ lift: lift + 10.5 }, ex)));
       if (!sh) g.globalAlpha = 0.75;
-      putSp(g, rs, x, y, sh);
+      putSp(g, rs, x, y, sh, 'vr');
       if (!sh) g.globalAlpha = 1;
     }
   }
@@ -1111,20 +1123,20 @@ TB.R = (function () {
     const ck = ch > 0.99 ? 2 : ch > 0.5 ? 1 : 0;
     const info = TB.VXB.get(kind, stage, dmg, on, ch);
     const bs = vxSpr(['vb', kind, team, stage, dmg, on, ck, Z].join('|'), (ex) => TB.VX.render(info.body, 0, team, Z, Object.assign({ dark: dmg === 2 ? 0.8 : dmg ? 0.35 : 0 }, ex)));
-    putSp(g, bs, x, y, sh);
+    putSp(g, bs, x, y, sh, 'vb');
     if (stage < 5) return;
     if (info.turretM) {
       const tq = TB.VX.qdir(b ? b.tdir : -Math.PI / 4), ta = tq / VQ * Math.PI * 2;
       const [px, py, pz] = info.pivot;
       const ts = vxSpr(['vbt', kind, team, tq, Z, pz].join('|'), (ex) => TB.VX.render(info.turretM, ta, team, Z, Object.assign({ lift: pz }, ex)));
       const w = d.weapon, rc = w && b && b.cool > w.rate * 0.82 ? -1.6 : 0;
-      putSp(g, ts, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z), Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2) * Z), sh);
+      putSp(g, ts, Math.round(x + (px - py + rc * (Math.cos(ta) - Math.sin(ta))) * Z), Math.round(y + ((px + py + rc * (Math.cos(ta) + Math.sin(ta))) / 2) * Z), sh, 'vbt');
     }
     if (info.part) {
       const fr = Math.floor(time * 5 + (b ? b.id : 0)) % 16;
       const [px, py, pz] = info.part.pivot;
       const ps = vxSpr(['vbp', info.part.kind, fr, team, Z, pz].join('|'), (ex) => TB.VX.render(TB.VXB.part(info.part.kind, fr), 0, team, Z, Object.assign({ lift: pz }, ex)));
-      putSp(g, ps, Math.round(x + (px - py) * Z), Math.round(y + ((px + py) / 2) * Z), sh);
+      putSp(g, ps, Math.round(x + (px - py) * Z), Math.round(y + ((px + py) / 2) * Z), sh, 'vbp');
     }
   }
   function treeSprite(v, sc, Z) {
@@ -1134,6 +1146,8 @@ TB.R = (function () {
   function oreSprite(n, v, Z) {
     return vxSpr('vore|' + n + '|' + v + '|' + Z, (ex) => TB.VX.render(TB.VXM.nature('ore', n * 2 + 1, v), 0, 2, Z, ex));
   }
+  const treeSilC = {};
+  function treeSil(v) { if (!treeSilC[v]) treeSilC[v] = silOf({ c: treeSprites[v], ox: 0, oy: 0 }).c; return treeSilC[v]; }
   function treeSpriteOld(v, sc, Z) {
     const sb = Math.round(sc * 8) / 8;
     return TB.PX.cached('t|' + v + '|' + sb + '|' + Z, 60 * sb * Z, 74 * sb * Z, (g) => {
@@ -1304,6 +1318,7 @@ TB.R = (function () {
       list.push({ d: t.x + t.y, tree: t });
     }
     list.sort((a, b) => a.d - b.d);
+    stats.order = list.map((it) => it.d);
 
     // Ruda kristallari va quduqlar (piksel-art): soyalari obyektlar bilan bitta niqobga yig'iladi va yer qatlamiga
     // bir marta qo'yiladi; o'zlari soyadan keyin chiziladi (shDefer)
@@ -1341,7 +1356,35 @@ TB.R = (function () {
         }
       }
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
-    } else for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    } else {
+      // Soyalar bitta niqobga: obyektlar, daraxt siluetlari va ruda; keyin yer qatlamiga bir marta
+      maskBegin(g, true);
+      const vecShadow = (it) => {
+        if (it.tree) {
+          const t = it.tree, [x, y] = P(t.x, t.y), sil = treeSil(t.v);
+          shCtx.drawImage(sil, x - 28 * t.s, y - 64 * t.s, sil.width * t.s, sil.height * t.s);
+          return;
+        }
+        const e = it.e;
+        if (e.kind === 'bridge') return;
+        if (e.t === 'b') drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true);
+        else drawUnit(shCtx, e, time, true);
+      };
+      for (const it of list) vecShadow(it);
+      for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+        const i = y * S.W + x, o = S.ore[i];
+        if (o <= 0 || !S.explored[i]) continue;
+        const n = Math.min(5, 1 + Math.floor(o / 90));
+        for (let k = 0; k < n; k++) {
+          const [px, py] = P((x + 0.15 + H(x, y, k + 90) * 0.7) * T, (y + 0.15 + H(x, y, k + 95) * 0.7) * T);
+          if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue;
+          const s = 2.5 + H(x, y, k + 99) * 2.5;
+          shCtx.fillStyle = '#000'; shCtx.beginPath(); shCtx.ellipse(px + 2, py + 1, s * 1.2, s * 0.5, 0, 0, 7); shCtx.fill();
+        }
+      }
+      maskFlush(g);
+      stats.layers.push('ground');
+      for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * S.W + x;
       const o = S.ore[i];
       if (o <= 0 || !S.explored[i]) continue;
@@ -1350,13 +1393,13 @@ TB.R = (function () {
         const [px, py] = P((x + 0.15 + H(x, y, k + 90) * 0.7) * T, (y + 0.15 + H(x, y, k + 95) * 0.7) * T);
         if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue;
         const s = 2.5 + H(x, y, k + 99) * 2.5;
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(px + 2, py + 1, s * 1.2, s * 0.5, 0, 0, 7); g.fill();
         g.fillStyle = '#4c5560';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s, py); g.lineTo(px, py + s * 0.5); g.fill();
         g.fillStyle = '#a4afbb';
         g.beginPath(); g.moveTo(px - s, py); g.lineTo(px, py - s * 2.6); g.lineTo(px + s * 0.1, py + s * 0.4); g.fill();
         g.fillStyle = 'rgba(255,255,220,0.8)'; g.fillRect(px - s * 0.4, py - s * 1.8, 1, s);
       }
+    }
     }
     if (!PXM) for (const w of S.wells) {
       const x = w % S.W, y = (w / S.W) | 0;
@@ -1370,6 +1413,7 @@ TB.R = (function () {
       g.fillStyle = gr; g.beginPath(); g.ellipse(px, py, 14, 7, 0, 0, 7); g.fill();
     }
 
+    if (!PXM) stats.layers.push('objects');
     // Tanlash belgilarini yer sathida chizish
     const sel = ui.selected;
     if (PXM) {
