@@ -5,7 +5,9 @@
   const LIFT_PX = 16; // bitta balandlik darajasi (ink devor balandligi bilan bir xil)
   const TB = (g.TB = g.TB || {});
   // ?relief=1 bayrog'i: balandlik bilan chizish (standart ko'rinish o'zgarmaydi)
-  TB.RELIEF = !!(g.location && /[?&]relief=1(&|$)/.test(g.location.search || ''));
+  // Ink rejimida standart: relyef yoqilgan. ?relief=0 bilan o'chiriladi, ?relief=1 bilan (ink bo'lmasa) yoqiladi.
+  const rq = (g.location && (g.location.search || '').match(/[?&]relief=(\d)/)) || null;
+  TB.RELIEF = rq ? rq[1] === '1' : !!TB.STYLE_I;
 
   // h darajali katakning ekran siljishi (piksel, yuqoriga musbat)
   function liftPx(h) { return (h || 0) * LIFT_PX; }
