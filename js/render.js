@@ -310,11 +310,40 @@ TB.R = (function () {
   }
 
   // ---------- Spritelar keshi ----------
+  // ink: daraxt qo'lda chizilgandek, tekis: qog'oz tanasi, grafit kontur, siyrak shtrix, qisqa tana
+  function drawFlatTree(g, v) {
+    const R = TB.U.rng(100 + v);
+    const INK = '#1e2022', PAPER = '#f2f0eb';
+    g.fillStyle = 'rgba(30,32,34,0.22)'; g.beginPath(); g.ellipse(28, 63, 15, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.fillRect(26, 42, 4, 20);
+    g.strokeStyle = INK; g.fillStyle = PAPER; g.lineWidth = 1.5;
+    if (v >= 2) {
+      // ignali daraxt: uchta uchburchak qatlam
+      for (let k = 0; k < 3; k++) {
+        const y0 = 10 + k * 11, w = 22 - k * 4;
+        g.beginPath(); g.moveTo(28, y0); g.lineTo(28 + w, y0 + 18); g.lineTo(28 - w, y0 + 18); g.closePath();
+        g.fill(); g.stroke();
+      }
+    } else {
+      // yapraqli daraxt: bir necha doira birlashgan tanasi
+      const cs = [[28, 24, 14], [20, 32, 10], [36, 32, 10], [28, 36, 11]];
+      g.beginPath(); for (const [x, y, r] of cs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); }
+      g.fill(); g.stroke();
+    }
+    // shtrix: o'ng pastki qismda, siyrak diagonal
+    g.save(); g.beginPath(); g.rect(14, 8, 30, 40); g.clip();
+    g.strokeStyle = INK; g.lineWidth = 1;
+    for (let x = 30; x < 50; x += 4) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x - 14, 48); g.stroke(); }
+    g.restore();
+    // ozgina tasodifiy barg kesimi (ko'rinish uchun)
+    g.fillStyle = INK; for (let k = 0; k < 3; k++) g.fillRect(16 + R() * 26, 14 + R() * 26, 1.5, 1.5);
+  }
   function makeSprites() {
     treeSprites = [];
     for (let v = 0; v < 4; v++) {
       const c = document.createElement('canvas'); c.width = 56; c.height = 70;
       const g = c.getContext('2d');
+      if (TB.STYLE_I) { drawFlatTree(g, v); treeSprites.push(c); continue; }
       const R = TB.U.rng(100 + v);
       // Soya
       g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(34, 62, 18, 7, 0, 0, Math.PI * 2); g.fill();
@@ -694,7 +723,7 @@ TB.R = (function () {
         const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY);
         const v = Math.floor(H(x, y, 50 + k) * 6);
         const sc = Math.round((0.9 + H(x, y, 60 + k) * 0.5) * 4) / 4;
-        const sp = TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
+        const sp = TB.STYLE_I ? flatRockSprite(v, sc) : TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
         g.drawImage(sp.c, sx - sp.ox, sy - sp.oy);
       }
     }
@@ -1569,7 +1598,44 @@ TB.R = (function () {
       putSp(g, ps, Math.round(x + (px - py) * Z), Math.round(y + ((px + py) / 2) * Z), sh, 'vbp');
     }
   }
+  // ink: tekis tosh (qo'lda chizilgandek): notekis tana, grafit kontur, siyrak shtrix, keshlanadi
+  const flatRockCache = new Map();
+  function flatRockSprite(v, sc) {
+    const key = v + '|' + sc;
+    let sp = flatRockCache.get(key);
+    if (sp) return sp;
+    const c = document.createElement('canvas'); c.width = 40; c.height = 30;
+    const g = c.getContext('2d'); const R = TB.U.rng(300 + v);
+    const INK = '#1e2022', PAPER = '#f2f0eb';
+    g.fillStyle = 'rgba(30,32,34,0.2)'; g.beginPath(); g.ellipse(21, 25, 15, 4, 0, 0, Math.PI * 2); g.fill();
+    const pts = []; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; const r = 12 + R() * 4; pts.push([20 + Math.cos(a) * r, 18 + Math.sin(a) * r * 0.6]); }
+    g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    g.save(); g.clip(); g.strokeStyle = INK; g.lineWidth = 1;
+    for (let x = 18; x < 36; x += 4) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x - 8, 26); g.stroke(); }
+    g.restore();
+    sp = { c, ox: 20 * sc, oy: 22 * sc, sh: null };
+    sp.sh = sp;
+    flatRockCache.set(key, sp);
+    return sp;
+  }
+  // ink: tekis daraxt sprite'i (qo'lda chizilgandek), keshlanadi; tana tagi anchor
+  const flatTreeCache = new Map();
+  function flatTreeSprite(v, sc) {
+    const k = Math.round(sc * 8) / 8, key = v + '|' + k;
+    let sp = flatTreeCache.get(key);
+    if (!sp) {
+      const c = document.createElement('canvas'); c.width = Math.ceil(56 * k) + 2; c.height = Math.ceil(70 * k) + 2;
+      const g = c.getContext('2d'); g.scale(k, k); g.translate(2 / k, 2 / k) ;
+      drawFlatTree(g, v);
+      sp = { c, ox: (28 + 1) * k, oy: (62 + 1) * k };
+      sp.sh = sp;
+      flatTreeCache.set(key, sp);
+    }
+    return sp;
+  }
   function treeSprite(v, sc, Z) {
+    if (TB.STYLE_I) return flatTreeSprite(v, sc * 0.95);
     const sb = Math.round(sc * 8) / 8;
     return vxSpr('vtree|' + v + '|' + sb + '|' + Z, (ex) => TB.VX.render(TB.VXM.nature('tree', v), 0, 2, Z, Object.assign({ scale: sb * 0.95 }, ex)));
   }
