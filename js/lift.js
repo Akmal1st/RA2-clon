@@ -7,7 +7,7 @@
   // ?relief=1 bayrog'i: balandlik bilan chizish (standart ko'rinish o'zgarmaydi)
   // Ink rejimida standart: relyef yoqilgan. ?relief=0 bilan o'chiriladi, ?relief=1 bilan (ink bo'lmasa) yoqiladi.
   const rq = (g.location && (g.location.search || '').match(/[?&]relief=(\d)/)) || null;
-  TB.RELIEF = rq ? rq[1] === '1' : !!TB.STYLE_I;
+  TB.RELIEF = rq ? rq[1] === '1' : true; // standart: relyef yoqilgan (ink va klassik)
 
   // h darajali katakning ekran siljishi (piksel, yuqoriga musbat)
   function liftPx(h) { return (h || 0) * LIFT_PX; }
