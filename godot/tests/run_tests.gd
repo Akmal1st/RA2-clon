@@ -29,6 +29,7 @@ func _ready() -> void:
 		elif p.begins_with("matrix="): _matrix(int(p.get_slice("=", 1)), p.get_slice(":", 1).split(",") if ":" in p else PackedStringArray())
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
+		elif p.begins_with("match="): _match(int(p.get_slice("=", 1)), "old" in p, "eco" in p, Array(p.get_slice("-", 1).split(",")) if "-" in p else [])
 	_clean_store()
 	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
 	get_tree().quit(1 if fails else 0)
@@ -292,6 +293,23 @@ func _terrain() -> void:
 
 ## Neft va Kuzatuv minoralari, boy ruda
 func _points() -> void:
+	# jarlik chetidan sakrab tushmaydi: birliklar turgan katak bazadan borib bo'ladigan joyda qoladi
+	for seed_: int in [396, 470, 777]:
+		var S := Sim.new(seed_, 48)
+		S.ai.enabled = false
+		var lab := S.path.regions(Pathfinder.LAND)
+		var units: Array[Ent] = S.entities.filter(func(e: Ent) -> bool: return e.is_unit)
+		for i in 10: units.append(S.create_unit(0, "harvester" if i % 2 else "scout", units[0].x, units[0].y))
+		var home := lab[S.tile_of(units[0].x, units[0].y)]
+		var R := U.Rng.new(seed_)
+		var bad := 0
+		for k in 12:
+			for u in units: S.order_move(u, R.next() * S.W * 32, R.next() * S.H * 32)
+			for i in 30 * 8:
+				S.step(U.TICK)
+				for u in units: if not u.dead and lab[S.tile_of(u.x, u.y)] != home: bad += 1
+		ok(bad == 0, "jarlikdan sakradi: %d (%d)" % [bad, seed_])
+		S.close()
 	for q in [[1, 48], [2, 48], [11, 64], [12345, 64], [777, 64], [5, 80], [99999, 80]]:
 		var S := Sim.new(q[0], q[1])
 		var n := {derrick = 0, watchtower = 0}
@@ -376,10 +394,12 @@ func _points() -> void:
 		for e in S.entities: if e.kind == "harvester": e.dead = true
 		var h := S.create_unit(0, "harvester", r.x, (r.ty + r.h) * 32 + 16)
 		var s0: float = S.players[0].stats.harvested
-		for i in 30 * 120:
+		var load_ := 0.0
+		for i in 30 * 240:
 			S.step(U.TICK)
+			load_ = maxf(load_, h.cargo)
 			if S.players[0].stats.harvested > s0 and h.cargo <= 0: break
-		got.append(S.players[0].stats.harvested - s0)
+		got.append((S.players[0].stats.harvested - s0) / load_)
 		S.close()
 	ok(got[0] > 0 and is_equal_approx(got[1], got[0] * 1.5), "boy ruda %s" % [got])
 
@@ -621,6 +641,39 @@ func _ai(colony: String) -> void:
 	ok(lab.size() >= 2, colony + ": laboratoriya obyektlari kam")
 	ok(own == "seafort" or kinds.has(own), colony + ": koloniya obyekti yo'q")
 	S.close()
+
+## Yangi AI eskisiga qarshi (tests/ai_old.gd): har bo'lak 2 o'yin, tomonlar almashadi. old: eski-eski (o'lchovni tekshirish).
+## eco: raqibi — yangi iqtisodli, lekin taktikasiz AI (taktikaning o'z hissasi)
+func _match(n: int, both_old := false, eco := false, off := []) -> void:
+	for side in 2:
+		var seed_ := 100 + n * 37
+		seed(seed_ + side)
+		var S := Sim.new(seed_, [48, 64][n % 2], n / 2 % 2, "normal", "", "")
+		var Old: GDScript = load("res://tests/ai_old.gd")
+		S.ai = Old.new(S, 1) if both_old or side == 0 else AI.new(S, 1)
+		S.rival = AI.new(S, 0) if side == 0 and not both_old else Old.new(S, 0)
+		if eco:
+			if side == 0: S.ai = AI.new(S, 1)
+			else: S.rival = AI.new(S, 0)
+			(S.ai if side == 0 else S.rival).tactics = false
+		(S.rival if side == 0 else S.ai).off = off
+		var worst := 0
+		var lead := 0.0   # 10-daqiqada mulk nisbati (log2): teng kuchli AI larni solishtirish uchun sezgir
+		while S.over == "" and S.time < 60 * (10 if eco else 25):
+			var t := Time.get_ticks_usec()
+			S.step(0.1)
+			worst = maxi(worst, Time.get_ticks_usec() - t)
+			S.events.clear()
+			S.sounds.clear()
+		var worth: Array[float] = [1, 1]
+		for e in S.entities: if e.owner < 2 and not e.def.has("point"): worth[e.owner] += e.def.cost * e.hp / e.max_hp
+		lead = clampf(log(worth[side] / worth[1 - side]) / log(2), -3, 3)
+		# natija "side" tomoni (yangi AI) uchun: g'alaba 1, vaqt tugasa mulk nisbatiga qarab
+		var r: float = float(S.over == ("win" if side == 0 else "loss")) if S.over != "" else 1.0 if worth[side] > worth[1 - side] * 1.4 else 0.0 if worth[1 - side] > worth[side] * 1.4 else 0.5
+		var st := [S.players[side].stats, S.players[1 - side].stats]
+		print("match %d tomon %d: natija %.1f, %d s, mulk %d/%d, yig'gan %d/%d, yo'qotgan %d/%d, to'lqin %d/%d, chekinish %d, ov %d, qanot %d, eng yomon qadam %d ms, ustunlik %+.2f" % [n, side, r, S.time, worth[side], worth[1 - side],
+			st[0].harvested, st[1].harvested, st[0].units_lost, st[1].units_lost, (S.rival if side == 0 else S.ai).waves, (S.ai if side == 0 else S.rival).waves, (S.rival if side == 0 else S.ai).fallbacks, (S.rival if side == 0 else S.ai).raids, (S.rival if side == 0 else S.ai).flanks, worst / 1000, lead])
+		S.close()
 
 func _test_map(m: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()

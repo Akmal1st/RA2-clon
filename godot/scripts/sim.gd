@@ -13,6 +13,7 @@ var relief := true
 var mission := {}                       # {id, done, failed}: kampaniya; bo'sh — tezkor jang
 var players: Array[Player] = []
 var ai: AI
+var rival: AI = null       # sinov: o'yinchi o'rnida o'ynaydigan ikkinchi AI
 var projectiles: Array[Dictionary] = []
 var effects: Array[Dictionary] = []     # {type, x, y, z, t, dur, r, ...}: faqat ko'rinish uchun
 var strikes: Array[Dictionary] = []     # superqurol zarbalari
@@ -77,6 +78,7 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	path = Pathfinder.new(self)
 	if not place: return
 	_place_start()
+	if DB.buildings.has("derrick"): _fill_wells()
 	_place_neutral()
 	for t in bridge_spots: create_bridge(t)
 	_place_points()
@@ -218,6 +220,29 @@ func _point_open(p: Vector2i, w: int) -> bool:
 	for e in entities:
 		if not e.is_unit and e.def.get("point", false) and U.hyp(e.tx - p.x, e.ty - p.y) < 8: return false
 	return true
+
+## Xarita generatori (JS dagi kabi) simmetriya paytida ko'p konlarning rudasini o'chirib yuboradi:
+## bo'sh konlar boshlang'ich ruda bilan to'ldiriladi. JS bilan bir xil xarita uchun map_gen.gd o'zgartirilmaydi.
+func _fill_wells() -> void:
+	for w in wells:
+		var m := W * H - 1 - w
+		if w > m: continue
+		var cx := w % W
+		var cy := w / W
+		var r := 3.5 if _rich[w] else 3.0
+		var tiles: Array[int] = []
+		var full := false
+		for y in range(maxi(0, cy - 4), mini(H, cy + 5)):
+			for x in range(maxi(0, cx - 4), mini(W, cx + 5)):
+				var i := y * W + x
+				full = full or ore[i] > 0
+				if U.hyp(x - cx, y - cy) <= r: tiles.append(i)
+		if full: continue
+		for i in tiles:
+			var d := U.hyp(i % W - cx, i / W - cy)
+			if U.hash2(i % W, i / W, 71) >= 1.1 - d / (r + 1): continue
+			var v := U.jround((300 if _rich[w] else 200) + U.hash2(i % W, i / W, 72) * 150 - d * 25)
+			for k: int in [i, W * H - 1 - i]: if terrain[k] < 2 and not ramp[k]: ore[k] = v
 
 ## Boy ruda: ikkala bazadan ham uzoq konlar. Yig'uvchi undan 1.5 baravar pul oladi
 const RICH_BONUS := 0.5
@@ -380,7 +405,8 @@ func set_path(u: Ent, px: float, py: float, avoid := PackedByteArray()) -> bool:
 	for i: int in p: pts.append(Vector2((i % W) * T + T / 2.0, (i / W) * T + T / 2.0))
 	u.stuck_t = 0
 	if pts.is_empty():
-		if path.passable(gy * W + gx, u.mode): pts.append(Vector2(px, py))
+		# bo'sh yo'l: shu katakda turibdi yoki manzilga borib bo'lmaydi (u holda joyida qoladi)
+		if tile_of(u.x, u.y) == gy * W + gx: pts.append(Vector2(px, py))
 	elif tile_of(pts[-1].x, pts[-1].y) == gy * W + gx:
 		pts[-1] = Vector2(px, py)   # oxirgi nuqta aniq maqsad
 	u.path = path.smooth(Vector2(u.x, u.y), pts, 3.0 if u.infantry else u.radius * 0.6, u.mode)
@@ -463,7 +489,9 @@ func move_along(u: Ent, dt: float) -> bool:
 		var nx := u.x + dx / dist * step
 		var ny := u.y + dy / dist * step
 		var here := tile_of(u.x, u.y)
-		if u.mode != Pathfinder.AIR and tile_of(nx, ny) != here and not path.passable(tile_of(nx, ny), u.mode) and path.passable(here, u.mode):
+		var next := tile_of(nx, ny)
+		if u.mode != Pathfinder.AIR and next != here and path.passable(here, u.mode) and not (path.passable(next, u.mode) and path.step_ok(here, next, u.mode)):
+			# jarlikdan ham sakramasin (yopiq pastlikka tushib qolmaydi)
 			# itarilgan birlik burchakni kesib o'tmasin: katak markazidan qayta yo'l
 			set_path(u, u.path[-1].x, u.path[-1].y)
 			u.path.insert(0, Vector2((here % W) * T + T / 2.0, (here / W) * T + T / 2.0))
@@ -617,7 +645,7 @@ func _order_formation(units: Array[Ent], goal: Vector2, attack: bool, append: bo
 	var time_ := 0.0
 	for u in units:
 		var d: float = from[u].distance_to(slot[u])
-		if is_same(orders[u], u.queue.back()) or not u.moving(): pass
+		if not u.moving() or (not u.queue.is_empty() and is_same(orders[u], u.queue.back())): pass
 		else:
 			d = 0
 			var p := Vector2(u.x, u.y)
@@ -832,6 +860,7 @@ func step(dt: float) -> void:
 	Economy.production(self, 0, dt)
 	Economy.production(self, 1, dt)
 	ai.update(dt)
+	if rival: rival.update(dt)
 	for e in entities:
 		if e.dead: continue
 		if e.is_unit:
@@ -898,3 +927,4 @@ func score() -> int:
 func close() -> void:
 	path.S = null
 	ai.S = null
+	if rival: rival.S = null

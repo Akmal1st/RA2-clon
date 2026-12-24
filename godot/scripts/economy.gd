@@ -313,6 +313,8 @@ static func regrow(S: Sim) -> void:
 
 static func _find_ore(S: Sim, cx: int, cy: int, max_r: int, u: Ent) -> int:
 	var claimed := {}
+	var lab := S.path.regions(Pathfinder.LAND)
+	var home := lab[S.tile_of(u.x, u.y)]
 	for e in S.entities:
 		if e.kind == "harvester" and e.owner == u.owner and e != u and not e.dead and e.ore_tile >= 0: claimed[e.ore_tile] = true
 	for r in max_r + 1:
@@ -324,7 +326,7 @@ static func _find_ore(S: Sim, cx: int, cy: int, max_r: int, u: Ent) -> int:
 			for x in range(cx - r, cx + r + 1, stp):
 				if x < 0 or x >= S.W: continue
 				var i := y * S.W + x
-				if S.ore[i] <= 0 or not S.path.passable(i, Pathfinder.LAND): continue
+				if S.ore[i] <= 0 or lab[i] != home or not S.path.passable(i, Pathfinder.LAND): continue
 				if claimed.has(i):
 					if fallback < 0: fallback = i
 					continue

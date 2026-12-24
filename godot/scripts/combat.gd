@@ -260,9 +260,10 @@ static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owne
 		if t.owner == 0 and S.time - S.last_alert > 12 and (not t.is_unit or t.kind == "harvester"):
 			S.last_alert = S.time
 			S.alert("Yiğuvçimiz hujumga uçradi!" if t.is_unit else "Bazamiz hujumga uçradi!", t.x, t.y)
-		if t.owner == 1 and from != Vector2.INF:
-			S.ai.attacked = from
-			S.ai.attacked_t = S.time
+		var bot := S.ai if t.owner == 1 else S.rival if t.owner == 0 else null
+		if bot and from != Vector2.INF:
+			bot.attacked = from
+			bot.attacked_t = S.time
 		# Qarshi hujum
 		if t.is_unit and src and not t.weapon.is_empty() and t.target == 0 and t.order == "idle" and t.stance != Ent.CEASE and can_hit(t.weapon, src): t.target = src.id
 	if t.hp <= 0: kill(S, t, owner, src)
