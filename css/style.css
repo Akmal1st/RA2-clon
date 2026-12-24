@@ -491,3 +491,15 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
   #tabs button { height: 46px; min-height: 44px; }
   #touchbar button { font-size: 16px; min-width: 44px; min-height: 44px; padding: 0 10px; }
 }
+
+/* telefon: panel balandligi mazmunga mos; pastki xavfsiz maydon; faol bo'lim aniq ko'rinadi */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { flex: 0 0 auto; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #buildgrid { flex: 0 0 auto; height: 117px; }
+  #tabs { flex: 0 0 46px; }
+  #touchbar button svg { display: block; }
+  #touchbar button { display: inline-flex; align-items: center; justify-content: center; }
+}
+body.ink #tabs button.active, body.ink #tabs button:active { background: #1e2022; color: #f2f0eb; border-color: #1e2022; }
+body.ink #tabs button.active canvas, body.ink #tabs button:active canvas { filter: brightness(0) invert(1) !important; }
+body.ink #tabs button.active svg { color: #f2f0eb; }
