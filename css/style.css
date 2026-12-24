@@ -559,3 +559,4 @@ body.ink #superpanel .swbar div { background: #A63A3A; }
 body.ink #superpanel .swstate { color: #2b5b84; }
 body.ink #superpanel.ready .swstate { color: #1e2022; }
 
+body.ink .bbtn .prog { background: repeating-linear-gradient(rgba(242,240,235,0.75) 0 2px, rgba(230,226,216,0.6) 2px 3px); }

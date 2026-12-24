@@ -2222,7 +2222,7 @@ TB.R = (function () {
         const inb = tx + x >= 0 && ty + y >= 0 && tx + x < S.W && ty + y < S.H;
         const tok = inb && (d.naval ? S.terrain[i] === TB.T.WATER : TB.BUILDABLE[S.terrain[i]]) && !S.bld[i] && !S.ore[i];
         const pts = [P((tx + x) * T + 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y + 1) * T - 1), P((tx + x) * T + 1, (ty + y + 1) * T - 1)];
-        poly(g, pts, ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)');
+        poly(g, pts, TB.STYLE_I ? (ok ? 'rgba(43,91,132,0.35)' : tok ? 'rgba(200,138,46,0.4)' : 'rgba(166,58,58,0.45)') : (ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)'));
       }
       g.save(); g.globalAlpha = 0.6;
       if (PXM && TB.VXB.has(ui.placing)) { g.setTransform(1, 0, 0, 1, 0, 0); const [x, y] = L((tx + d.w / 2) * T, (ty + d.h / 2) * T); drawBuildingVx(g, ui.placing, 0, null, x, y, time, Z); }
