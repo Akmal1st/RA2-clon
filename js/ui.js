@@ -105,7 +105,8 @@ TB.UI = (function () {
   // Grafika: piksel-art (o'lchovda eng yuqori FPS). Dunyo TB.R.PSC (1) masshtabida yordamchi canvasga
   // tayyor sprite'lar bilan chiziladi. 1x va 2x da butun songa qirrali kattalashtiriladi,
   // 0.5x va 0.25x da esa kattaroq canvasga chizilib, silliq kichraytiriladi (uzoqdan umumiy ko'rinish).
-  const ZOOMS = [0.25, 0.5, 1, 2];
+  // Zoom doim 1x (Akmal, 2026-12-23): boshqa darajalar olib tashlandi
+  const ZOOMS = [1];
   const snapZoom = (z) => ZOOMS.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
   const VW = () => canvas.width / zoom, VH = () => canvas.height / zoom;
   function onScreen(x, y, m = 0) {
@@ -125,7 +126,15 @@ TB.UI = (function () {
     cam.x = sx - VW() / 2; cam.y = sy - VH() / 2; clampCam();
   }
   // Kanvas pikseli -> dunyo koordinatasi
-  function toWorld(mx, my) { return TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y); }
+  function toWorld(mx, my) {
+    const sx = mx / zoom + cam.x, sy = my / zoom + cam.y;
+    // ?relief=1: bosilgan nuqta ko'rinadigan yuzaga (tepa yoki devor) tegishli
+    if (TB.RELIEF && S && S.height && TB.Lift) {
+      const sf = TB.Lift.surfaceAt(sx, sy, S.W, S.H, TB.TILE, (i) => TB.reliefH(S, i), -240, 48);
+      if (sf.idx >= 0) return TB.Iso.toWorld(sx, sy + sf.z);
+    }
+    return TB.Iso.toWorld(sx, sy);
+  }
   // Dunyo -> kanvas pikseli
   function toCanvas(wx, wy, z = 0) { const [sx, sy] = TB.Iso.toScreen(wx, wy, z); return [(sx - cam.x) * zoom, (sy - cam.y) * zoom]; }
 
@@ -146,7 +155,8 @@ TB.UI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
       const d = TB.UNITS[e.kind];
-      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7);
+      const lf = TB.liftOf ? TB.liftOf(e.x, e.y) : 0;
+      const [cx, cy] = toCanvas(e.x, e.y, (d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7) + lf);
       const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
       const dist = Math.hypot((mx - cx) * 0.8, my - cy);
       if (dist < r && dist < bd) { bd = dist; best = e; }
@@ -157,7 +167,8 @@ TB.UI = (function () {
       if (e.dead || e.t !== 'b' || !E.visibleToPlayer(S, e)) continue;
       const h = TB.R.B_HEIGHT[e.kind] * 0.75;
       for (const z of [0, h * 0.5, h]) {
-        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z);
+        const lb = TB.liftOf ? TB.liftOf((e.tx + e.w / 2) * T, (e.ty + e.h / 2) * T) : 0;
+        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z + lb);
         if (wx >= e.tx * T && wx < (e.tx + e.w) * T && wy >= e.ty * T && wy < (e.ty + e.h) * T) {
           if (e.x + e.y > bestD) { bestD = e.x + e.y; bestB = e; }
           break;
@@ -288,6 +299,10 @@ TB.UI = (function () {
     const LONG_PRESS = 450;
     const pos = (tc) => { const r = canvas.getBoundingClientRect(); return [tc.clientX - r.left, tc.clientY - r.top]; };
     if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    if (window.matchMedia && matchMedia('(max-width: 760px) and (orientation: portrait)').matches) { const mb = document.getElementById('btn-menu'); if (mb) mb.textContent = 'MENYU'; }
+    // telefon portret: kartochkalar qatori ochiq boshlanadi (tab bosilganda yopiladi/ochiladi)
+    if (window.matchMedia && matchMedia('(max-width: 760px) and (orientation: portrait)').matches) document.body.classList.add('dock-open');
+    if (TB.STYLE_I) document.body.classList.add('ink'); // ink-art: panel va tugmalar qog'oz uslubida
     const markTouch = () => { touchUntil = performance.now() + 1500; if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } };
     document.addEventListener('touchstart', markTouch, { passive: true, capture: true });
 
@@ -390,6 +405,7 @@ TB.UI = (function () {
     const bar = $('#touchbar');
     bar.querySelector('[data-tact=box]').classList.toggle('on', !!ui.boxMode);
     bar.querySelector('[data-tact=amove]').classList.toggle('on', !!ui.attackMove);
+    bar.classList.toggle('tb-on', ui.selected.size > 0 || !!ui.boxMode || !!ui.attackMove);
   }
   // Bitta bosish: joylashtirish, superqurol, tanlash yoki buyruq
   function tapAt(x, y, lastTap) {
@@ -687,7 +703,8 @@ TB.UI = (function () {
       }
     }
     document.querySelectorAll('#tabs button').forEach((b) => {
-      b.onclick = () => setTab(b.dataset.tab);
+      // telefon: bo'lim bosilganda kartochkalar qatori ochiladi, qayta bosilsa yopiladi
+      b.onclick = () => { const was = b.classList.contains('active') && document.body.classList.contains('dock-open'); setTab(b.dataset.tab); document.body.classList.toggle('dock-open', !was); window.dispatchEvent(new Event('resize')); };
       const key = TAB_KEYS[b.dataset.tab];
       if (key && !b.querySelector('canvas')) {
         if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.textContent.trim());
@@ -724,6 +741,7 @@ TB.UI = (function () {
     const max = Math.max(p.power, p.powerUsed, 1);
     $('#powerfill').style.width = Math.min(100, (p.power / max) * 100) + '%';
     $('#powerused').style.left = Math.min(100, (p.powerUsed / max) * 100) + '%';
+    $('#powertext').classList.toggle('low', !!p.lowPower);
     $('#powertext').textContent = p.lowPower ? `⚡ Yetmaydi: ${p.power} / ${p.powerUsed}` : `⚡ Energiya: ${p.power} / ${p.powerUsed}`;
     $('#powertext').classList.toggle('low', p.lowPower);
     $('#gametime').textContent = TB.U.fmtTime(S.time);
@@ -1397,7 +1415,7 @@ TB.UI = (function () {
       if (miniT <= 0) { miniT = 0.25; TB.R.drawMinimap(mg, S, cam, VW(), VH(), hasRadar()); }
       if (radarOpen) { bigT -= dt; if (bigT <= 0) { bigT = 0.2; TB.R.drawMinimap($('#bigradar').getContext('2d'), S, cam, VW(), VH(), hasRadar()); } }
     } else {
-      g.fillStyle = '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
+      g.fillStyle = TB.STYLE_I ? '#f2f0eb' : '#0b0f0b'; g.fillRect(0, 0, canvas.width, canvas.height);
     }
     requestAnimationFrame(frame);
   }

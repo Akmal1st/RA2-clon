@@ -373,3 +373,152 @@ canvas.picto { image-rendering: pixelated; pointer-events: none; }
 .inst-grid > div { background: rgba(0, 0, 0, 0.3); border: 1px solid #3a4530; padding: 8px 12px; }
 .inst-grid h3 { margin: 2px 0 6px; font-size: 13px; color: #f0c040; font-family: 'Courier New', monospace; text-transform: uppercase; }
 .inst-grid ol { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: #d6d2bc; }
+
+/* ink-art uslubi (?uslub=ink): yon panel va tugmalar qog'oz + grafit */
+body.ink #sidebar { background: #f2f0eb; border-left: 2px solid #1e2022; color: #1e2022; font-family: 'Courier New', monospace; }
+body.ink #minimap { border: 2px solid #1e2022; background: #f2f0eb; outline: none; }
+body.ink #res { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink #res * { color: #1e2022; }
+body.ink #res .money, body.ink #res #money { color: #a8701d; text-shadow: none; }
+body.ink #tabs button { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; }
+body.ink #tabs button.active, body.ink #tabs button:active { background: #1e2022; color: #f2f0eb; border-color: #1e2022; }
+body.ink #tabs button:hover { background: #d8d3c6; }
+body.ink .bbtn { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink .bbtn .lbl { background: #f2f0eb; color: #1e2022; font-weight: 700; }
+body.ink .bbtn .cost { color: #a8701d; text-shadow: none; }
+body.ink .bbtn:hover { border-color: #2b5b84; box-shadow: 0 0 0 1px #2b5b84 inset; }
+body.ink .bbtn.ready { border-color: #2b5b84; box-shadow: 0 0 0 2px #2b5b84 inset; }
+body.ink .bbtn.locked { filter: none; }
+body.ink .bbtn.locked canvas { filter: grayscale(1) opacity(0.45); }
+body.ink .bbtn.locked .lbl { color: #4a4d50; background: #f2f0eb; }
+body.ink .bbtn .state { color: #2b5b84; text-shadow: none; }
+body.ink #selinfo { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink #selinfo .shp, body.ink #selinfo .hint { color: #4a4d50; }
+body.ink .panel { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink .panel h2 { color: #1e2022; text-shadow: none; border-bottom: 1.5px solid #1e2022; }
+body.ink #sidebar button, body.ink .sbtns button, body.ink #btn-menu { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; }
+body.ink #sidebar button:hover, body.ink .sbtns button:hover, body.ink #btn-menu:hover { background: #d8d3c6; }
+body.ink #tabs canvas, body.ink #tabs svg, body.ink #tabs img { filter: brightness(0); }
+body.ink #tabs button.active canvas, body.ink #tabs button.active svg, body.ink #tabs button.active img, body.ink #tabs button:active canvas, body.ink #tabs button:active svg, body.ink #tabs button:active img { filter: brightness(0) invert(1); }
+body.ink #res, body.ink #res span { color: #1e2022; }
+body.ink #tabs canvas { filter: brightness(0) !important; opacity: 0.9 !important; }
+body.ink #tabs button.active canvas { filter: brightness(0) invert(1) !important; opacity: 1 !important; }
+/* ink: kontrast tuzatishlari (energiya, sarlavha, radar, kartochkalar) */
+body.ink #logo { background: #f2f0eb; color: #1e2022; text-shadow: none; border: 1.5px solid #1e2022; }
+body.ink #logo #difftag { color: #4a4d50; }
+body.ink #minimap { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink #btn-radar { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; }
+body.ink #powertext { color: #2b5b84; font-weight: 700; text-shadow: none; }
+body.ink #powerbar { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink #radarbig { background: #f2f0eb; border: 1.5px solid #1e2022; }
+body.ink .bbtn { background: #f2f0eb; }
+body.ink .bbtn canvas { background: #f2f0eb; }
+body.ink .bbtn .cost { background: #f2f0eb; color: #a8701d; padding: 0 2px; }
+body.ink .bbtn .state { top: 20px; left: 4px; right: 4px; background: #f2f0eb; border: 1px solid #1e2022; color: #1e2022; font-size: 9px; line-height: 10px; padding: 1px 2px; text-shadow: none; }
+body.ink .bbtn.locked canvas { filter: grayscale(1) opacity(0.35); }
+body.ink .bbtn.locked .lbl { color: #1e2022; }
+body.ink .bbtn.locked .cost { color: #6b6e70; }
+body.ink .bbtn .state { height: 12px; line-height: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+body.ink .bbtn .state:empty { display: none; }
+body.ink #touchbar button { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; }
+body.ink #touchbar button.on { background: #2b5b84; color: #f2f0eb; border-color: #1e2022; }
+body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-space: normal; overflow: hidden; top: 14px; }
+/* TELEFON (portret): ixcham pastki panel. Yuqorida bitta qator (radar, pul, energiya), pastda bo'lim qatori.
+   Bo'lim bosilganda kartochkalar yonga suriladi; xarita bosilganda yopiladi. Xarita ekranning katta qismini oladi. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { width: 100%; height: auto; max-height: 52dvh; display: flex; flex-direction: column; gap: 0; padding: 0; border-left: 0; border-top: 2px solid #1e2022; background: #f2f0eb; overflow: visible; }
+  #logo, #superpanel, #selinfo { display: none !important; }
+  #miniwrap { display: flex; order: 1; }
+  #minimap { width: 76px; height: 38px; }
+  #res { order: 2; flex-direction: row; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; }
+  #credits { font-size: 15px; }
+  #powerrow { order: 3; display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; }
+  #powertext { font-size: 9px; white-space: nowrap; overflow: hidden; }
+  #powerbar { width: 100%; height: 10px; }
+  #powerbar #powerfill, #powerbar #powerused { height: 100%; }
+  .top-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+  #tabs { order: 4; display: flex; gap: 2px; padding: 0 2px; }
+  #tabs button { flex: 1; height: 46px; padding: 0; font-size: 11px; min-width: 0; }
+  #tabs button canvas { width: 30px; height: 26px; }
+  #tabs button .key { display: none; }
+  #buildgrid { order: 5; display: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 6px; padding: 6px; min-height: 0; background: #e6e2d8; border-top: 1.5px solid #1e2022; }
+  body.dock-open #buildgrid { display: flex; }
+  #buildgrid .bbtn { flex: 0 0 104px; width: 104px; height: 112px; }
+  #buildgrid .bbtn canvas { height: 62px; }
+  #buildgrid .bbtn .lbl { font-size: 10px; }
+  #btn-menu { order: 6; align-self: stretch; padding: 8px 4px; }
+  #app #viewport { flex: 1 1 auto; min-height: 0; }
+  #touchbar { bottom: auto; top: 8px; }
+}
+/* TELEFON (portret) 2-bosqich: radar xarita burchagida, bitta yuqori qator, kartochka nomi to'liq */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { max-height: none; }
+  #miniwrap { position: fixed; top: 8px; right: 8px; z-index: 4; width: 84px; height: 44px; padding: 0; border: 1.5px solid #1e2022; background: #f2f0eb; }
+  #minimap { width: 80px; height: 40px; border: 0; }
+  #btn-radar { top: 0; right: 0; width: 18px; height: 18px; }
+  #res { order: 1; flex: 0 0 auto; padding: 2px 6px; gap: 6px; }
+  #res #gametime { font-size: 11px; }
+  #powerrow { order: 2; flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 4px; }
+  #powertext { font-size: 9px; }
+  #powerbar { width: 100%; height: 8px; }
+  #btn-menu { order: 3; align-self: center; width: auto; padding: 3px 8px; font-size: 10px; margin: 0 4px; }
+  #sidebar > #res, #sidebar > #powerrow, #sidebar > #btn-menu { position: relative; }
+  #sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 3px 4px 0; }
+  #tabs { order: 4; flex: 0 0 100%; height: 40px; }
+  #tabs button { height: 40px; }
+  #tabs button canvas { width: 26px; height: 22px; }
+  #buildgrid { order: 5; flex: 0 0 100%; }
+  #buildgrid .bbtn { height: 104px; width: 96px; flex: 0 0 96px; }
+  #buildgrid .bbtn canvas { height: 50px; }
+  #buildgrid .bbtn .lbl { font-size: 9px; line-height: 10px; white-space: normal; height: 22px; }
+  #buildgrid .bbtn .cost { font-size: 9px; }
+  #touchbar { top: 8px; left: 8px; transform: none; }
+}
+
+/* telefon: Hujum va × faqat birlik tanlanganda yoki rejim yoqilganda; energiya chizig'i yo'q */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.touch #touchbar [data-tact=amove], body.touch #touchbar [data-tact=clear] { display: none; }
+  body.touch #touchbar.tb-on [data-tact=amove], body.touch #touchbar.tb-on [data-tact=clear] { display: inline-block; }
+  body.touch #touchbar button { padding: 6px 10px; font-size: 12px; min-width: 0; }
+  #powerbar { display: none; }
+  #powertext { font-size: 10px; }
+}
+
+/* telefon: bo'limlar qatori har doim pastda; kartochkalar uning ustida ochiladi */
+@media (max-width: 760px) and (orientation: portrait) {
+  #buildgrid { order: 4; }
+  #tabs { order: 5; height: 46px; }
+  #tabs button { height: 46px; min-height: 44px; }
+  #touchbar button { font-size: 16px; min-width: 44px; min-height: 44px; padding: 0 10px; }
+}
+
+/* telefon: panel balandligi mazmunga mos; pastki xavfsiz maydon; faol bo'lim aniq ko'rinadi */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { flex: 0 0 auto; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #buildgrid { flex: 0 0 auto; height: 117px; }
+  #tabs { flex: 0 0 100%; height: 46px; }
+  #touchbar button svg { display: block; }
+  #touchbar button { display: inline-flex; align-items: center; justify-content: center; }
+}
+body.ink #tabs button.active, body.ink #tabs button:active { background: #1e2022; color: #f2f0eb; border-color: #1e2022; }
+body.ink #tabs button.active canvas, body.ink #tabs button:active canvas { filter: brightness(0) invert(1) !important; }
+body.ink #tabs button.active svg { color: #f2f0eb; }
+/* telefon: qator chetdan chetga, chap chiziq va ichki bo'shliq yo'q */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { padding: 0; border-left: 0; border-right: 0; }
+  #tabs { padding: 0; gap: 0; }
+  #tabs button { border-radius: 0; }
+  #buildgrid { padding: 6px 4px; }
+}
+@media (max-width: 760px) and (orientation: portrait) { body.ink #sidebar { border-left: 0; border-right: 0; } }
+/* ink: bildirishnoma qog'oz uslubida; yetmaydi ogohlantirishi qizil */
+body.ink .note { background: #f2f0eb; color: #1e2022; border: 1px solid #1e2022; border-left: 4px solid #1e2022; box-shadow: none; }
+body.ink .note.alert { border-left-color: #A63A3A; color: #A63A3A; }
+body.ink .note.warn { border-left-color: #C88A2E; color: #1e2022; }
+body.ink .note.good { border-left-color: #2B5B84; color: #1e2022; }
+body.ink #powertext.low { color: #A63A3A; font-weight: 700; }
+/* telefon (portret): bildirishnoma tugmalar ostida, ularni yopmasin */
+@media (max-width: 760px) and (orientation: portrait) { body.ink #notify { top: 64px; left: 8px; right: 8px; } }
+
+/* Telefonda FPS ko'rsatkichi tugmalar qatoridan pastda turadi (tugmalar yuqorida) */
+body.touch #fpsbox { top: 64px; left: 8px; }

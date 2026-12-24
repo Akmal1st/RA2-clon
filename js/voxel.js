@@ -119,8 +119,8 @@ TB.VX = (function () {
   };
   // "Quyoshli tosh" sinov uslubi (docs/yangi-uslub.md): ?uslub=quyosh bilan yoqiladi
   const STYLE = ((location.search.match(/[?&]uslub=(\w+)/) || [])[1]) || '';
-  const STYLE_Q = STYLE === 'quyosh', STYLE_T = STYLE === 'terrakota';
-  TB.STYLE = STYLE; TB.STYLE_Q = STYLE_Q; TB.STYLE_T = STYLE_T;
+  const STYLE_Q = STYLE === 'quyosh', STYLE_T = STYLE === 'terrakota', STYLE_I = STYLE === 'ink';
+  TB.STYLE = STYLE; TB.STYLE_Q = STYLE_Q; TB.STYLE_T = STYLE_T; TB.STYLE_I = STYLE_I;
   // Ramp rangini iliq zaytun tonga o'tkazadi va biroz yoritadi
   const toHex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   const qTone = (c) => mix(c, [140, 125, 82], 0.2).map((v) => Math.min(255, Math.round(v * 1.04)));
@@ -138,7 +138,32 @@ TB.VX = (function () {
       if (m.glow) { const c = hex(m.glow); out[k] = { r: [c, c, c, c, c], hl: mix(c, [255, 255, 255], 0.6), glow: true }; continue; }
       let r = m.r, hl = m.hl;
       if (m.team !== undefined) { const t = TEAM_R[team] || TEAM_R[2]; r = m.team ? t.b : t.r; hl = '#ffffff'; }
-      if (STYLE_Q || STYLE_T) {
+      if (STYLE_I) {
+        // ink-art: jamoa materiallari muted kobalt/qizil, boshqalari qog'oz-grafit shkalasi
+        const INK_TEAM = { 0: ['#14283b', '#1d3d59', '#2B5B84', '#2c4f70', '#33597b'], 1: ['#4a1714', '#6e2420', '#A63A3A', '#8e3430', '#92403a'] };
+        if (m.team !== undefined) {
+          r = INK_TEAM[team] || INK_TEAM[0];
+          hl = '#f2f0eb';
+        } else if (m.name === 'leaf' || m.name === 'leafL') {
+          // ink: daraxt barglari qog'oz tonida, soya tomoni grafit shtrixli
+          r = m.name === 'leaf' ? ['#1e2022', '#4b4f50', '#8c8f88', '#c4c0b2', '#e4dfd2'] : ['#1e2022', '#5a5d58', '#9a9d94', '#cdc8b9', '#ebe6d9'];
+          hl = '#f2f0eb';
+        } else if (m.name === 'bark') {
+          r = ['#1e2022', '#2e3132', '#45484a', '#5c5f60', '#7a7c78'];
+          hl = '#f2f0eb';
+        } else if (m.name === 'ore') {
+          // ink: ruda tilla-jigarrang urg'u (#C88A2E) shkalasida
+          r = ['#5a3d14', '#8a5f22', '#C88A2E', '#d9a656', '#eccb8a'];
+          hl = '#f2f0eb';
+        } else if (r) {
+          // har bir rangning yorqinligini qog'oz shkalasiga (grafit -> qog'oz) moslaymiz
+          const L = (c) => { const v = hex(c); return (v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) / 255; };
+          const mix2 = (a, b, t) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+          const G = [0x1e, 0x20, 0x22], P = [0xf2, 0xf0, 0xeb];
+          r = r.map((c) => { const t = 0.5 + L(typeof c === 'string' ? c : c) * 0.5; return toHex(mix2(G, P, t)); });
+          hl = hl ? toHex(mix2(G, P, 0.95)) : hl;
+        }
+      } else if (STYLE_Q || STYLE_T) {
         const tone = STYLE_T ? tTone : qTone;
         if (m.team !== undefined && QTEAM[team]) { r = QTEAM[team].r; hl = '#ffffff'; }
         else if (r) { r = r.map((c) => toHex(tone(typeof c === 'string' ? hex(c) : c))); hl = hl ? toHex(tone(hex(hl))) : hl; }
@@ -267,6 +292,25 @@ TB.VX = (function () {
       if (spec[o] && !r.glow) col = r.hl;
       else col = r.r[Math.max(0, Math.min(4, Math.floor(l)))];
       out[q] = col[0]; out[q + 1] = col[1]; out[q + 2] = col[2]; out[q + 3] = 255;
+    }
+    if (STYLE_I && !opts.shadowOnly) {
+      // ink-art: siluet konturi (grafit, 1px) — bo'sh piksel bilan chegarada
+      const src = new Uint8Array(W * Hh);
+      for (let i = 0; i < W * Hh; i++) src[i] = out[i * 4 + 3] ? 1 : 0;
+      const ink = [0x1e, 0x20, 0x22];
+      for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+        const o = py * W + px;
+        if (!src[o]) continue;
+        const edge = (px === 0 || py === 0 || px === W - 1 || py === Hh - 1 ||
+          !src[o - 1] || !src[o + 1] || !src[o - W] || !src[o + W]);
+        if (edge) { const q = o * 4; out[q] = ink[0]; out[q + 1] = ink[1]; out[q + 2] = ink[2]; continue; }
+        // yon yuzlar (qorong'iroq qog'oz tonlari): diagonal shtrix
+        const q = o * 4, lum = (out[q] * 0.3 + out[q + 1] * 0.59 + out[q + 2] * 0.11);
+        const mx = Math.max(out[q], out[q + 1], out[q + 2]), mn = Math.min(out[q], out[q + 1], out[q + 2]);
+        if (lum < 200 && lum > 60 && mx - mn < 26 && ((px + py) & 3) === 0) {
+          out[q] = out[q] * 0.6 + ink[0] * 0.4; out[q + 1] = out[q + 1] * 0.6 + ink[1] * 0.4; out[q + 2] = out[q + 2] * 0.6 + ink[2] * 0.4;
+        }
+      }
     }
     g.putImageData(img, 0, 0);
     return { c, ox, oy };

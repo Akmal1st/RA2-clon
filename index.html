@@ -17,10 +17,10 @@
     <div id="viewport"><canvas id="game"></canvas><div id="objectives"></div><div id="fpsbox" hidden></div>
       <div id="radarbig" hidden><div class="rhead"><span>RADAR</span><button id="radar-close" title="Yopiş (M)" aria-label="Yopiş">✕</button></div><canvas id="bigradar" width="720" height="360"></canvas></div>
       <div id="touchbar">
-        <button data-tact="all">Hammasi</button>
-        <button data-tact="box">Ramka</button>
-        <button data-tact="amove">Hujum</button>
-        <button data-tact="clear">✕</button>
+        <button data-tact="all" aria-label="Hammasi" title="Hammasi"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="9" r="1.6" fill="currentColor"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/><circle cx="16" cy="9" r="1.6" fill="currentColor"/><circle cx="8" cy="16" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/></svg></button>
+        <button data-tact="box" aria-label="Ramka" title="Ramka"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" stroke-dasharray="3 2"/><path d="M14 14 L21 21 M14 14 L14 19 M14 14 L19 14" /></svg></button>
+        <button data-tact="amove" aria-label="Hujum" title="Hujum"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button>
+        <button data-tact="clear" aria-label="Bekor qilish" title="Bekor qilish"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div></div>
     <aside id="sidebar">
       <div id="logo">TEMIR VODIY <span id="difftag"></span></div>
@@ -64,6 +64,7 @@
   <script src="js/voxel.js"></script>
   <script src="js/vxmodels.js"></script>
   <script src="js/vxbuild.js"></script>
+  <script src="js/lift.js"></script>
   <script src="js/render.js"></script>
   <script src="js/game.js"></script>
   <script src="js/ui.js"></script>

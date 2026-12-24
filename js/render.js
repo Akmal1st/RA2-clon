@@ -15,10 +15,21 @@ TB.R = (function () {
   let terrainPx = null;
   // Yer rasmining ekran koordinatalaridagi boshlanishi (to'rtburchak xaritada aynan o'ynaladigan maydon)
   let TOX = 0, TOY = 0;
+  // ink: tosh sprite'lari indeksi (katak bo'yicha) — birliklar ustidan qayta chizish uchun
+  let stoneGrid = null, dbgCam = { x: 0, y: 0 }, dbgShadowIds = [];
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
-  const P = (wx, wy, z = 0) => [wx - wy + OX, (wx + wy) / 2 - z + OY];
+  // relief: birlik/bino/soya uchun balandlik (LIFT_NOW, faqat obyekt chizilayotganda o'rnatiladi)
+  let LIFT_NOW = 0, relS = null;
+  const P = (wx, wy, z = 0) => [wx - wy + OX, (wx + wy) / 2 - z - LIFT_NOW + OY];
+  // Dunyo nuqtasidagi katak balandligi (piksel); ?relief=1 bo'lmasa 0
+  function liftOf(wx, wy) {
+    if (!TB.RELIEF || !relS || !relS.height) return 0;
+    const tx = Math.floor(wx / TB.TILE), ty = Math.floor(wy / TB.TILE);
+    if (tx < 0 || ty < 0 || tx >= relS.W || ty >= relS.H) return 0;
+    return TB.Lift.liftPx(TB.reliefH(relS, ty * relS.W + tx));
+  }
 
   // ---------- Ranglar ----------
   const rgbCache = {};
@@ -53,7 +64,12 @@ TB.R = (function () {
     return gr;
   }
   // Izometrik quti (x0..x1, y0..y1 dunyo pikselda, z0..z1 balandlik)
+  // Ink-art: jamoa ranglari (brif bo'yicha) va grafit kontur
+  const INK_TEAM = { '#3d8fe0': '#2B5B84', '#d9473b': '#A63A3A' };
+  const INK_LINE = '#1e2022';
+  function inkTeam(c) { return INK_TEAM[c] || null; }
   function box(g, x0, y0, x1, y1, z0, z1, c, opts = {}) {
+    if (TB.STYLE_I) return inkBox(g, x0, y0, x1, y1, z0, z1, c, opts);
     const top = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
     const left = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)];
     const right = [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)];
@@ -65,6 +81,25 @@ TB.R = (function () {
       g.beginPath(); g.moveTo(...P(x0, y1, z1)); g.lineTo(...P(x1, y1, z1)); g.lineTo(...P(x1, y0, z1)); g.stroke();
       g.strokeStyle = 'rgba(0,0,0,0.35)';
       g.beginPath(); g.moveTo(...P(x1, y1, z0)); g.lineTo(...P(x1, y1, z1)); g.stroke();
+    }
+    return top;
+  }
+  function inkBox(g, x0, y0, x1, y1, z0, z1, c, opts = {}) {
+    const top = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
+    const left = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)];
+    const right = [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)];
+    const acc = inkTeam(c);
+    // yon yuzlar: qog'oz, chap yuz biroz to'qroq (yorug'lik chapdan)
+    poly(g, left, '#e4dfd2', INK_LINE, 1.4);
+    poly(g, right, '#cfc9bb', INK_LINE, 1.4);
+    // tom: jamoa bo'lsa jamoa rangi, aks holda qog'oz
+    poly(g, top, acc || '#f2f0eb', INK_LINE, 1.4);
+    if (acc) {
+      // jamoa rangi tomida ingichka qog'oz chiziq (tanib olish uchun)
+      const m = top.map(([x, y]) => [x, y]);
+      g.strokeStyle = '#f2f0eb'; g.lineWidth = 1; g.beginPath();
+      g.moveTo(m[0][0] + (m[1][0] - m[0][0]) * 0.2, m[0][1] + (m[1][1] - m[0][1]) * 0.2);
+      g.lineTo(m[3][0] + (m[2][0] - m[3][0]) * 0.2, m[3][1] + (m[2][1] - m[3][1]) * 0.2); g.stroke();
     }
     return top;
   }
@@ -104,6 +139,15 @@ TB.R = (function () {
     if (!inMask) stats.shDirect++;
     const d = h * 0.8;
     const pts = [P(x0, y0), P(x1, y0), P(x1 + d, y0 + d * 0.2), P(x1 + d, y1 + d * 0.2), P(x0 + d, y1 + d * 0.2), P(x0, y1)];
+    if (TB.STYLE_I && !inMask) {
+      // ink: diagonal cross-hatching soya (qog'ozga shtrix)
+      poly(g, pts, '#f2f0eb', INK_LINE, 1);
+      g.save(); g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]); g.closePath(); g.clip();
+      g.strokeStyle = INK_LINE; g.lineWidth = 0.8; g.beginPath();
+      for (let i = -400; i < 400; i += 4) { g.moveTo(x0 + i, y0 + 400); g.lineTo(x0 + i + 400, y0); }
+      g.stroke(); g.restore();
+      return;
+    }
     poly(g, pts, inMask ? '#000' : 'rgba(0,0,0,0.28)');
   }
 
@@ -266,11 +310,40 @@ TB.R = (function () {
   }
 
   // ---------- Spritelar keshi ----------
+  // ink: daraxt qo'lda chizilgandek, tekis: qog'oz tanasi, grafit kontur, siyrak shtrix, qisqa tana
+  function drawFlatTree(g, v) {
+    const R = TB.U.rng(100 + v);
+    const INK = '#1e2022', PAPER = '#f2f0eb';
+    g.fillStyle = 'rgba(30,32,34,0.22)'; g.beginPath(); g.ellipse(28, 63, 15, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.fillRect(26, 42, 4, 20);
+    g.strokeStyle = INK; g.fillStyle = PAPER; g.lineWidth = 1.5;
+    if (v >= 2) {
+      // ignali daraxt: uchta uchburchak qatlam
+      for (let k = 0; k < 3; k++) {
+        const y0 = 10 + k * 11, w = 22 - k * 4;
+        g.beginPath(); g.moveTo(28, y0); g.lineTo(28 + w, y0 + 18); g.lineTo(28 - w, y0 + 18); g.closePath();
+        g.fill(); g.stroke();
+      }
+    } else {
+      // yapraqli daraxt: bir necha doira birlashgan tanasi
+      const cs = [[28, 24, 14], [20, 32, 10], [36, 32, 10], [28, 36, 11]];
+      g.beginPath(); for (const [x, y, r] of cs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); }
+      g.fill(); g.stroke();
+    }
+    // shtrix: o'ng pastki qismda, siyrak diagonal
+    g.save(); g.beginPath(); g.rect(14, 8, 30, 40); g.clip();
+    g.strokeStyle = INK; g.lineWidth = 1;
+    for (let x = 30; x < 50; x += 4) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x - 14, 48); g.stroke(); }
+    g.restore();
+    // ozgina tasodifiy barg kesimi (ko'rinish uchun)
+    g.fillStyle = INK; for (let k = 0; k < 3; k++) g.fillRect(16 + R() * 26, 14 + R() * 26, 1.5, 1.5);
+  }
   function makeSprites() {
     treeSprites = [];
     for (let v = 0; v < 4; v++) {
       const c = document.createElement('canvas'); c.width = 56; c.height = 70;
       const g = c.getContext('2d');
+      if (TB.STYLE_I) { drawFlatTree(g, v); treeSprites.push(c); continue; }
       const R = TB.U.rng(100 + v);
       // Soya
       g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(34, 62, 18, 7, 0, 0, Math.PI * 2); g.fill();
@@ -327,12 +400,21 @@ TB.R = (function () {
 
   // ---------- Yer ----------
   function buildTerrain(S) {
+    stoneGrid = (TB.RELIEF && TB.STYLE_I) ? new Map() : null; // ink bo'lmasa tosh indeksi yo'q (relief: tosh yo'q)
     if (!treeSprites.length) makeSprites();
     const W = S.W, Hh = S.H;
     const RB = S.rect || { x0: -Hh * T, x1: W * T, y0: 0, y1: ((W + Hh) * T) / 2 };
     const isRect = S.shape === 'rect';
     // Romb xaritada tepada qoyalar uchun zaxira; to'rtburchak xaritada qirralar tekis kesiladi
     TOX = RB.x0; TOY = isRect ? RB.y0 : RB.y0 - M;
+    // ?relief=1: yer rasmi h>0 tepalarni ko'tarib chizadi, yuqoriga zaxira joy kerak
+    const RELIEF = !!(TB.RELIEF && S.height); if (RELIEF) TOY -= 48;
+    // tez yo'l: tekis-0 zona katakları uchun ko'rish nuri qidirilmaydi
+    let flat0 = null, mx = 0;
+    if (RELIEF) {
+      mx = 0; for (let i = 0; i < S.height.length; i++) { const v = TB.reliefH(S, i); if (v > mx) mx = v; }
+      flat0 = TB.Lift.flatZero(W, Hh, (i) => TB.reliefH(S, i), mx);
+    }
     const cw = RB.x1 - RB.x0, ch = RB.y1 - TOY;
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d');
@@ -367,6 +449,22 @@ TB.R = (function () {
         shallow: ['#4f7f99', '#5b8fa8', '#6a9fb8', '#7ab0c6', '#8cc2d4', '#a0d2e0'].map(hx),
       });
     }
+    const INK_DOT = hx('#d9d4c8');
+    const INK_LINE = hx('#1e2022'), PAPER_LIGHT = hx('#f2f0eb');
+    if (TB.STYLE_I) {
+      // "Ink-art" (Akmal, 2026-12-23): iliq qog'oz foni, grafit siyoh, past kontrastli dot-grid zamin
+      Object.assign(RAMP, {
+        grass: ['#e4e0d6', '#e8e4da', '#ece8de', '#efebe2', '#f2f0eb', '#f5f3ee'].map(hx),
+        dry: ['#e0dacb', '#e5dfd0', '#ebe5d6', '#efe9dc', '#f2eee3', '#f5f2ea'].map(hx),
+        dirt: ['#dcd6c8', '#e2dccf', '#e8e2d5', '#ece7dc', '#f0ebe1', '#f4f1ea'].map(hx),
+        sand: ['#e6e0d2', '#ebe6d9', '#f0ebe0', '#f3efe6', '#f5f2eb', '#f8f6f1'].map(hx),
+        gravel: ['#d8d3c6', '#dfd9cc', '#e6e0d3', '#ebe6da', '#efebe1', '#f3f0e8'].map(hx),
+        forest: ['#d0cbbd', '#d8d2c4', '#e0dacc', '#e6e0d3', '#ebe6da', '#efebe2'].map(hx),
+        chasm: ['#2c2a26', '#34312d', '#3d3a35', '#47443e', '#524f47', '#5e5a52'].map(hx),
+        deep: ['#cdd3d6', '#d5dade', '#dde2e5', '#e3e8eb', '#e9edef', '#eff2f3'].map(hx),
+        shallow: ['#dbe1e3', '#e1e6e8', '#e7ecee', '#edf1f2', '#f1f4f5', '#f6f8f8'].map(hx),
+      });
+    }
     if (TB.STYLE_Q) {
       Object.assign(RAMP, {
         grass: ['#4f4f2a', '#5e6b2e', '#6b7a34', '#7a8f3c', '#8f9a4a', '#a8a86a'].map(hx),
@@ -381,7 +479,12 @@ TB.R = (function () {
       });
     }
     const ST = TB.STYLE_Q || TB.STYLE_T;
-    TB.NOFOG = TB.STYLE_T && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun
+    TB.JAR_V = (location.search.match(/[?&]jar=([ABC])/) || [])[1] || 'A'; // jar varianti sinovi (A/B/C)
+    TB.NOFOG = (TB.STYLE_T || TB.STYLE_I) && /[?&]nofog=1/.test(location.search); // faqat sinov suratlari uchun (terrakota va ink)
+    // faqat sinov uchun qatlam bayroqlari (ink FPS tahlili)
+    const qf = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
+    TB.NODOT = qf('nodot'); TB.NOHATCH = qf('nohatch'); TB.NOBLD = qf('nobld'); TB.NOTREE = qf('notree'); TB.REDRAW_ON = !qf('noredraw')
+  TB.CLIFF = (((location.search.match(/[?&]cliff=(\w+)/) || [])[1]) || '').toUpperCase() || null; // TEST: devor varianti A|B|C; // ink: birlik toshlar ORTIDA bo'lsa, o'sha toshlar birlik ustidan qayta chiziladi (?noredraw=1 bilan o'chadi)
     const FOAM = TB.STYLE_T ? hx('#e8f4f2') : ST ? hx('#c8e6e8') : hx('#cde4ea'), WET = TB.STYLE_T ? hx('#7a4f30') : ST ? hx('#6b5a3a') : hx('#5e4f36'), EDGE = ST ? hx('#2a1d1a') : hx('#15240e');
     // Takrorlanuvchi qiymat shovqini (256x256), bir necha masshtabda
     const N = 256, R = TB.U.rng(S.seed + 7);
@@ -406,7 +509,10 @@ TB.R = (function () {
     // Dunyo nuqtasidagi yer turi (chegara shovqin bilan siljigan)
     const typeAt = (wx, wy, px, py, amp) => {
       const k = (py & 255) * N + (px & 255);
-      const ox = (nWarp[k] - 0.5) * amp + (nWarp2[k] - 0.5) * amp * 1.4, oy = (nWarp[(k + 97) & 65535] - 0.5) * amp + (nWarp2[(k + 4111) & 65535] - 0.5) * amp * 1.4;
+      const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
+      const jarNear = TB.STYLE_I && (tAt(tx0, ty0) === 6 || tAt(tx0 + 1, ty0) === 6 || tAt(tx0 - 1, ty0) === 6 || tAt(tx0, ty0 + 1) === 6 || tAt(tx0, ty0 - 1) === 6);
+      const am = TB.STYLE_I ? amp * 0.3 : amp; // ink: ko'l va qirg'oq shovqini kamaytirildi (silliq kontur)
+      const ox = jarNear ? 0 : (nWarp[k] - 0.5) * am + (nWarp2[k] - 0.5) * am * 1.4, oy = jarNear ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * am + (nWarp2[(k + 4111) & 65535] - 0.5) * am * 1.4;
       const t = tAt(Math.floor((wx + ox) / T), Math.floor((wy + oy) / T));
       // chegara katagi (to'rtburchakdan tashqari) qirra yonida siljishsiz katakka almashtiriladi
       return t === 5 ? tAt(Math.floor(wx / T), Math.floor(wy / T)) : t;
@@ -429,7 +535,7 @@ TB.R = (function () {
     // Tabiiy egri qirg'oq (B uslubi): balandlik ham shovqin bilan siljigan nuqtada o'qiladi
     const heAt = (wx, wy, px, py) => {
       const k = (py & 255) * N + (px & 255);
-      const ox = (nWarp[k] - 0.5) * 20 + (nWarp2[k] - 0.5) * 26, oy = (nWarp[(k + 97) & 65535] - 0.5) * 20 + (nWarp2[(k + 4111) & 65535] - 0.5) * 26;
+      const ox = TB.STYLE_I ? 0 : (nWarp[k] - 0.5) * 20 + (nWarp2[k] - 0.5) * 26, oy = TB.STYLE_I ? 0 : (nWarp[(k + 97) & 65535] - 0.5) * 20 + (nWarp2[(k + 4111) & 65535] - 0.5) * 26;
       let x = Math.floor((wx + ox) / T), y = Math.floor((wy + oy) / T);
       x = x < 0 ? 0 : x >= W ? W - 1 : x; y = y < 0 ? 0 : y >= Hh ? Hh - 1 : y;
       return HE[y * W + x];
@@ -445,12 +551,28 @@ TB.R = (function () {
       FLAT[y * W + x] = ok;
     }
     const CLIFF = ['#2a221a', '#3a3024', '#4b3f30', '#5d4f3c', '#716149', '#86755a'].map(hx);
+    const CLIFF_PAPER = hx('#d3cdbf');
     const LIP = hx('#c9b98c'), RIM = hx('#1b150e'), FACE = 18; // jarlik devori balandligi (piksel, bir daraja)
     for (let py = 0; py < ch; py++) {
       const sy = py + TOY;
       for (let px = 0; px < cw; px++) {
         const sx = px + TOX;
-        const wx = sy + sx / 2, wy = sy - sx / 2;
+        let wx = sy + sx / 2, wy = sy - sx / 2;
+        // relief: ko'rinadigan yuza (tepa yoki devor) ekran nurida; rang shu nuqtadan olinadi
+        let relW = null;
+        if (RELIEF) {
+          const gx = Math.floor((sy + sx / 2) / T), gy = Math.floor((sy - sx / 2) / T);
+          if (gx >= 0 && gy >= 0 && gx < W && gy < Hh && flat0[gy * W + gx]) relW = { idx: gy * W + gx, z: 0, wall: false };
+          else {
+            // qidiruv: avval eng baland tepadan yer sathigacha; faqat xaritadan chiqqan nur uchun pastroqqa
+            const zTop = Math.max(16, mx * TB.Lift.LIFT_PX);
+            relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -16, zTop);
+            if (relW.idx < 0) relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -240, zTop);
+          }
+          if (relW.idx < 0) continue;
+          // ekran nuqtasi z balandlikda: wx + wy = 2 (sy + z), wx - wy = sx
+          wx = (sy + relW.z) + sx / 2; wy = (sy + relW.z) - sx / 2;
+        }
         if (wx < 0 || wy < 0 || wx >= W * T || wy >= Hh * T) continue;
         const k = (py & 255) * N + (px & 255);
         let t = typeAt(wx, wy, px, py, 18);
@@ -463,12 +585,14 @@ TB.R = (function () {
           let near = 0;
           for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-12, 0], [12, 0], [0, -12], [0, 12]]) if (typeAt(wx + dx, wy + dy, px, py, 18) !== 2) near++;
           const foam = near && typeAt(wx + 3, wy, px, py, 18) !== 2 || typeAt(wx - 3, wy, px, py, 18) !== 2 || typeAt(wx, wy + 3, px, py, 18) !== 2 || typeAt(wx, wy - 3, px, py, 18) !== 2;
-          if (foam && nSmall[k] > 0.35) col = FOAM;
+          if (foam && nSmall[k] > 0.35) col = TB.STYLE_I ? ((py % 4 === 0) ? [0x8f, 0x93, 0x96] : [0xf2, 0xf0, 0xeb]) : FOAM;
           else {
             const ramp = near ? RAMP.shallow : RAMP.deep;
             const v = nMid[k] * 0.6 + nBig[k] * 0.4 + bay * 0.35 - (near ? 0 : 0.1);
             col = ramp[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (nSmall[k] > 0.93 && (px + py * 3) % 11 === 0) col = RAMP.shallow[3];
+            // ink: suv qog'ozda, gorizontal grafit shtrix bilan (ko'k emas)
+            if (TB.STYLE_I) col = (py % 4 === 0) ? [0x8f, 0x93, 0x96] : (near ? [0xdc, 0xd7, 0xca] : [0xd2, 0xcc, 0xbd]);
           }
         } else {
           let ramp;
@@ -489,41 +613,99 @@ TB.R = (function () {
           // suv bo'yidagi ho'l qum
           if (typeAt(wx + 4, wy, px, py, 18) === 2 || typeAt(wx, wy + 4, px, py, 18) === 2 || typeAt(wx - 4, wy, px, py, 18) === 2 || typeAt(wx, wy - 4, px, py, 18) === 2) col = WET;
           // o't chegarasida to'q chiziq (qum/tuproq ustiga o't qirrasi)
-          else if ((t === 0 || t === 4) && typeAt(wx, wy + 3, px, py, 18) === 1) col = EDGE;
+          else if (!TB.STYLE_I && (t === 0 || t === 4) && typeAt(wx, wy + 3, px, py, 18) === 1) col = EDGE; // ink: yashil chiziq yo'q (shovqinli manba)
           // mayda detallar: o't tutamlari, toshchalar
           const h = H(px, py, 3);
           if (h < 0.006 && (t === 0 || t === 4)) col = ramp[5];
           else if (h > 0.996 && (t === 1 || t === 3)) col = RAMP.gravel[1];
+          // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
+          if (TB.STYLE_I && !TB.NODOT && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
+          // ink: rampa (qiyalik) yuzasi diagonal shtrix bilan, kirish joyi ajralib tursin
+          if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % (RELIEF ? 9 : 4)) === 0) col = [0x9a, 0x96, 0x8b];
+          // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
+          if (TB.STYLE_I && t === 6) {
+            col = TB.CLIFF === 'A2' ? (((px + py) & 1) === 0 ? INK_LINE : [0x3a, 0x3c, 0x3e]) : (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
+            const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+            // yaqin (quyi) chekka: qalin to'g'ri chiziq, katak chegarasida
+            if ((wx % T > T - 2.5 && tAt(tx + 1, ty) !== 6) || (wy % T > T - 2.5 && tAt(tx, ty + 1) !== 6)) col = INK_LINE;
+          }
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
-        if (HE && FLAT[fi]) {
+        if (RELIEF) {
+          // relief: tepa/devor yuzasi ko'rinish nuri bilan aniqlandi; eski devor chizilmaydi
+          const lv = relW.idx >= 0 ? TB.reliefH(S, relW.idx) : 0;
+          if (!isW && !relW.wall) {
+            // tepalik devori tagida yarim katakcha soya (pastki tomonda, devorga yaqin)
+            const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
+            const fxr = wx - tx0 * T, fyr = wy - ty0 * T;
+            const hAtT = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= Hh) ? -9 : TB.reliefH(S, ty * W + tx);
+            if ((fxr > T - 16 && hAtT(tx0 + 1, ty0) > lv) || (fyr > T - 16 && hAtT(tx0, ty0 + 1) > lv)) col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0];
+            // tepalikning orqa qirrasi: ingichka kontur (pastki qo'shni past bo'lsa)
+            if (lv >= 1 && ((fxr < 1.5 && hAtT(tx0 - 1, ty0) < lv) || (fyr < 1.5 && hAtT(tx0, ty0 - 1) < lv))) col = INK_LINE;
+            const f = lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1;
+            col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
+            // past yer: siyrak diagonal grafit shtrix (suv emas)
+
+          }
+        } else if (HE && FLAT[fi]) {
           const h0 = HE[fi];
-          if (!isW && h0 !== 0) { const f = h0 >= 1 ? 1 + 0.1 * h0 : 0.8; col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
+          if (!isW && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
         } else if (HE) {
           // yuqoridagi (ekranda) baland yer shu nuqtani devor bilan yopadimi?
           const h0 = heAt(wx, wy, px, py);
           let face = 0, top = 0;
+          // ink: devor notekis, tishli tosh ustunlar (har ustun uchun turli balandlik)
+          // ink: tosh ustunlar, har ustun 5px kenglikda, balandligi o'z ustuniga bog'liq
+          const colId = Math.floor(px / 5);
+          const tooth = FACE + 2; // ink: chekka to'g'ri (2:1), notekislik faqat toshlarda
           for (let s = 2; s <= FACE + 2; s += 2) {
+            if (s > tooth) break;
             const hu = heAt(wx - s, wy - s, px, py - s);
             if (hu - h0 >= 0.75) { face = s; top = hu; break; }
           }
-          if (face && !isW) {
+          if (face && !isW && !TB.STYLE_I) {
             // devor: vertikal qatlamlar, pastga qarab qorayadi, tepasida yorug' lab
             const v = nSmall[(k + px * 31) & 65535] * 0.5 + ((px * 7) % 5) / 10 + bay * 0.3 - face / (FACE * 2.2);
             col = face <= 2 ? LIP : CLIFF[Math.max(0, Math.min(5, Math.floor(v * 6)))];
             if (face > FACE - 2) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0];
+            // ink: jar devori vertikal shtrix bilan (grafit chiziq + qog'oz), chetida qalin chiziq
+            if (TB.STYLE_I) {
+              // ink: ikki devor yuzi ikki zichlikda (tayl diagonali juftligi bo'yicha): izometrik ajralish
+              const tw = ((Math.floor(wx / T) - Math.floor(wy / T)) & 1) === 0;
+              col = face <= 2 ? INK_LINE : (px % 5 === 0 ? INK_LINE : (face <= 3 ? [0xf2, 0xf0, 0xeb] : ((colId & 1) ? CLIFF_PAPER : [0xbd, 0xb6, 0xa5]))); if (face > 2 && face <= 4 && !(px % 5 === 0)) col = [0xf2, 0xf0, 0xeb];
+            }
           } else if (face && isW) {
             col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.6 | 0];
           } else if (!isW) {
             // daraja bo'yicha yorug'lik: tepalik yorug'roq, chuqurlik to'qroq
-            const f = h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1;
+            const A2 = TB.CLIFF === 'A2';
+            const f = TB.STYLE_I ? (A2 ? (h0 >= 1 ? 1 : h0 < 0 ? 0.8 : 1) : (h0 >= 1 ? 0.93 : h0 < 0 ? 0.9 : 1)) : (h0 >= 1 ? 1 + 0.1 * Math.floor(h0) : h0 < 0 ? 0.8 : h0 > 0 ? 1.05 : 1);
             if (f !== 1) col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
+            // A2: past yer siyrak gorizontal shtrix bilan ajraladi
+            if (A2) {
+              // past tub: to'qroq, siyrak diagonal shtrix (suv emas); keng soya baland yer tomondan; near qirra kontur
+              const hR = heAt(wx - 6, wy - 6, px, py - 6), hF = heAt(wx + 3, wy + 3, px, py + 3), hB = heAt(wx - 3, wy - 3, px, py - 3);
+              if (h0 <= 0 && hR > h0 + 0.5) col = [col[0] * 0.7 | 0, col[1] * 0.7 | 0, col[2] * 0.7 | 0]; // keng soya (baland yer tagidagi past yer)
+              if (h0 < 0) {
+                if ((px + py) % 9 === 0) col = [0x5e, 0x5a, 0x50];
+                if (hF >= 0 && hF > h0 + 0.5) col = INK_LINE; // past yerning yaqin qirrasi
+              } else if (h0 >= 1 && hB < h0 - 0.5) col = INK_LINE; // baland yerning orqa qirrasi
+            }
             // pastki qirra oldida soya (sharq/janubga qaragan yonbag'ir)
             const hd = heAt(wx + 4, wy + 4, px, py + 4);
-            if (h0 - hd >= 0.75) col = LIP;
+            if (TB.STYLE_I) { /* ink: LIP/RIM chizilmaydi */ }
+            else if (h0 - hd >= 0.75) col = LIP;
             // orqa qirra: tepalik ortidagi past yer bilan chegara to'q chiziq
-            else if (h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
+            else if (!TB.STYLE_I && h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
           }
+        }
+        // relief: yon devor (tepa emas) quyuq grafit, tosh devor tusi bilan
+        if (relW && relW.wall) {
+          // devor: to'ldirilgan, ikki xil tus (4 pikselli blok), zich vertikal shtrix, ustki qirrada qalin kontur
+          const topZ = TB.Lift.liftPx(TB.reliefH(S, relW.idx));
+          if (topZ - relW.z < 2) col = INK_LINE;
+          else if (px % 3 === 0) col = [0x8f, 0x8a, 0x7e];
+          else col = ((px >> 2) & 1) ? [0xd3, 0xcd, 0xbf] : [0xbd, 0xb6, 0xa5];
         }
         const o = (py * cw + px) * 4;
         d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
@@ -538,11 +720,158 @@ TB.R = (function () {
     for (const [x, y] of order) {
       for (let k = 0; k < 2; k++) {
         const wx = (x + 0.3 + H(x, y, 30 + k) * 0.5) * T, wy = (y + 0.3 + H(x, y, 40 + k) * 0.5) * T;
-        const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY);
+        const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY - (RELIEF ? TB.Lift.liftPx(TB.reliefH(S, y * W + x)) : 0));
         const v = Math.floor(H(x, y, 50 + k) * 6);
         const sc = Math.round((0.9 + H(x, y, 60 + k) * 0.5) * 4) / 4;
-        const sp = TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
+        const sp = TB.STYLE_I ? flatRockSprite(v, sc) : TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
         g.drawImage(sp.c, sx - sp.ox, sy - sp.oy);
+      }
+    }
+    // ink: plato chekkasiga tosh ustunlar (notekis, qatlamli). Sprite'lar bir marta keshlanadi.
+    if (TB.STYLE_I && !RELIEF) {
+      const stoneCache = new Map();
+      stoneGrid = new Map();
+      const stoneSprite = (seed) => {
+        if (stoneCache.has(seed)) return stoneCache.get(seed);
+        let st = (seed * 2654435761) >>> 0 || 1; const rnd = () => (st = (st * 1664525 + 1013904223) >>> 0) / 4294967296;
+        const SW = 16 + Math.round(rnd() * 10), SH = Math.round(SW * (1.4 + rnd() * 0.8)), SC = 2;
+        const cv = TB.PX.canvas((SW + 6) * SC, (SH + 14) * SC), sg = cv.getContext('2d');
+        sg.scale(SC, SC); sg.translate(3, 3); sg.lineJoin = 'round';
+        const cx = SW / 2, cy = SW * 0.22, rx = SW / 2, ry = SW * (0.2 + rnd() * 0.1);
+        const n = 5 + Math.floor(rnd() * 3), top = [];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.4, q = 0.85 + rnd() * 0.2;
+          top.push([cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q * (rnd() < 0.5 ? 0.8 : 1.1)]);
+        }
+        top.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+        const tipL = top.reduce((a, q) => (q[0] < a[0] ? q : a)), tipR = top.reduce((a, q) => (q[0] > a[0] ? q : a));
+        const bot = SH * 0.92, bl = [cx - rx * (1.1 + rnd() * 0.1), bot + rnd() * 1.5], br = [cx + rx * (1.1 + rnd() * 0.1), bot + rnd() * 1.5];
+        const mid = [cx + (rnd() - 0.5) * SW * 0.2, cy + ry * 0.25]; // umumiy pastki qirra nuqtasi
+        const brk = [mid[0] - SW * 0.04, bot + 1];
+        const path = (pts) => { sg.beginPath(); sg.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sg.lineTo(pts[i][0], pts[i][1]); sg.closePath(); };
+        const shadowPts = [tipL, mid, brk, bl, [tipL[0] - 0.5, tipL[1] + 3]];
+        path(shadowPts); sg.fillStyle = '#8c8676'; sg.fill(); sg.strokeStyle = '#1e2022'; sg.lineWidth = 0.75; sg.stroke();
+        path([tipR, mid, [brk[0] + SW * 0.1, brk[1] - SH * 0.04], br, [tipR[0] + 0.5, tipR[1] + 3]]);
+        sg.fillStyle = '#c4bda9'; sg.fill(); sg.stroke();
+        // yon yuzga faset (qiya siniq chiziq)
+        sg.beginPath(); sg.moveTo(mid[0] + SW * 0.12, mid[1] + SH * 0.1); sg.lineTo(br[0] - SW * 0.05, bot * 0.55); sg.stroke();
+        path(top); sg.fillStyle = '#f2f0eb'; sg.fill(); sg.lineWidth = 1.5; sg.stroke();
+        sg.save(); path(shadowPts); sg.clip();
+        sg.strokeStyle = 'rgba(30,32,34,0.75)'; sg.lineWidth = 0.6;
+        for (let x = -SH; x < SW * 2; x += 2.6) { sg.beginPath(); sg.moveTo(x, 0); sg.lineTo(x + SH, SH); sg.stroke(); }
+        sg.restore();
+        const out = { c: cv, w: (SW + 6), h: (SH + 14) };
+        stoneCache.set(seed, out); return out;
+      };
+      const hAt = (i) => S.height[i];
+      // ko'prik kataklari va ularga tutash chekka: u yerda tosh qo'yilmaydi
+      const brT = new Set();
+      for (const e of S.entities || []) if (e.kind === 'bridge') for (const t of e.tiles) brT.add(t);
+      for (let y = 0; y < Hh - 1; y++) for (let x = 0; x < W - 1; x++) {
+        const i = y * W + x, h = hAt(i);
+        if (S.terrain[i] === TB.T.CHASM || S.terrain[i] === 2) continue;
+        // +x qirrasi (o'ng pastga) va +y qirrasi (chap pastga) tushgan bo'lsa
+        const dx = hAt(i + 1) < h - 0.5 || S.terrain[i + 1] === TB.T.CHASM, dy = hAt(i + W) < h - 0.5 || S.terrain[i + W] === TB.T.CHASM;
+        const bx = x > 0 && hAt(i - 1) < h - 0.5, by = y > 0 && hAt(i - W) < h - 0.5;
+        if (!dx && !dy && !bx && !by) continue;
+        // TEST: uchta devor varianti (?cliff=A|B|C); tosh ustunlari o'rniga chiziladi
+        if (TB.CLIFF && TB.STYLE_I) {
+          const hh = (j) => S.height[j], cap = (v) => Math.min(3, v);
+          const walls = [];
+          const E0 = TB.CLIFF === 'A2' ? 0 : 0.08, E1 = TB.CLIFF === 'A2' ? 1 : 0.92; // A2: devorlar qo'shnisiga tutashadi
+          if (dx && !brT.has(i + 1)) walls.push({ f: 'dx', ch: S.terrain[i + 1] === TB.T.CHASM, x0: (x + 1) * T, y0: (y + E0) * T, x1: (x + 1) * T, y1: (y + E1) * T, d: S.terrain[i + 1] === TB.T.CHASM ? (TB.CLIFF === 'A2' ? 1.2 : 3) : cap(h - hh(i + 1)) });
+          if (dy && !brT.has(i + W)) walls.push({ f: 'dy', ch: S.terrain[i + W] === TB.T.CHASM, x0: (x + E0) * T, y0: (y + 1) * T, x1: (x + E1) * T, y1: (y + 1) * T, d: S.terrain[i + W] === TB.T.CHASM ? (TB.CLIFF === 'A2' ? 1.2 : 3) : cap(h - hh(i + W)) });
+          for (const wl of walls) {
+            const A2 = TB.CLIFF === 'A2';
+            const hgt = wl.d * (A2 ? (wl.ch ? 14 : 16) : 7);
+            if (hgt <= 0) continue;
+            const P2 = (wx, wy) => [wx - wy - TOX, (wx + wy) / 2 - TOY];
+            const seg = 8, top = [], jit = (k, a) => ((((x * 131 + y * 17 + k * 29 + a * 7) * 2654435761) >>> 0) / 4294967296 - 0.5);
+            for (let k = 0; k <= seg; k++) {
+              const t = k / seg, wx = wl.x0 + (wl.x1 - wl.x0) * t, wy = wl.y0 + (wl.y1 - wl.y0) * t;
+              let [sx, sy] = P2(wx, wy);
+              if (TB.CLIFF === 'C') { sx += jit(k, 1) * 4.5; sy += jit(k, 2) * 3; }
+              top.push([sx, sy]);
+            }
+            const quad = (a, b, dy0, dy1, fill) => {
+              g.beginPath(); g.moveTo(a[0], a[1] + dy0); g.lineTo(b[0], b[1] + dy0); g.lineTo(b[0], b[1] + dy1); g.lineTo(a[0], a[1] + dy1); g.closePath();
+              g.fillStyle = fill; g.fill();
+            };
+            const edgeLine = (dy0, dy1, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(top[0][0], top[0][1] + dy0); for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1] + dy0); g.stroke(); };
+            if (A2) {
+              // A2: yaxlit, to'g'ri pastki chiziq (tapering yo'q), bir xil zichlikdagi shtrix (ekran x bo'yicha), ikki yuz turli tonda
+              const bot = top.map((pt) => [pt[0], pt[1] + hgt]);
+              const base = wl.ch ? ['#e6e2d8', '#d6d1c3'] : ['#c4bda9', '#b3ad9b'];
+              const fill = wl.f === 'dy' ? base[1] : base[0];
+              g.beginPath(); g.moveTo(top[0][0], top[0][1]);
+              for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]);
+              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1]);
+              g.closePath(); g.fillStyle = fill; g.fill();
+              const xa = top[0][0], xb = top[seg][0], ya = top[0][1], yb = top[seg][1];
+              const slope = xb !== xa ? (yb - ya) / (xb - xa) : 0;
+              g.strokeStyle = 'rgba(30,32,34,0.55)'; g.lineWidth = 0.6;
+              for (let x = Math.ceil(Math.min(xa, xb) / 3) * 3; x <= Math.max(xa, xb); x += 3) {
+                const yy = ya + (x - xa) * slope;
+                g.beginPath(); g.moveTo(x, yy + 1.5); g.lineTo(x, yy + hgt - 2); g.stroke();
+              }
+              g.fillStyle = '#8c8676';
+              g.beginPath(); g.moveTo(bot[0][0], bot[0][1] - 1.5);
+              for (let k = 1; k <= seg; k++) g.lineTo(bot[k][0], bot[k][1] - 1.5);
+              for (let k = seg; k >= 0; k--) g.lineTo(bot[k][0], bot[k][1] + 1);
+              g.closePath(); g.fill();
+              g.strokeStyle = '#1e2022'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(top[0][0], top[0][1]);
+              for (let k = 1; k <= seg; k++) g.lineTo(top[k][0], top[k][1]); g.stroke();
+              continue;
+            }
+            if (TB.CLIFF === 'B') {
+              // qatlamli zinapoya: ikki pog'ona, har biri o'z soyasi bilan
+              const hb = hgt / 2;
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], 0, hb, '#d8d3c6');
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], hb, hgt, '#b9b3a1');
+              edgeLine(hb, hb, '#1e2022', 1);
+              edgeLine(0, 0, '#1e2022', 1.5);
+              edgeLine(hgt, hgt, '#1e2022', 1.5);
+              g.strokeStyle = '#1e2022'; g.lineWidth = 0.5;
+              for (let k = 0; k <= seg; k++) { g.beginPath(); g.moveTo(top[k][0], top[k][1] + hb); g.lineTo(top[k][0], top[k][1] + hgt); g.stroke(); }
+            } else {
+              // A (toza geometrik) va C (qo'lda chizilgan): devor, vertikal shtrix
+              for (let k = 0; k < seg; k++) quad(top[k], top[k + 1], 0, hgt, '#e6e2d8');
+              g.strokeStyle = '#1e2022'; g.lineWidth = 0.6;
+              for (let k = 0; k <= seg * 3; k++) {
+                const t = k / (seg * 3), j = Math.min(seg - 1, Math.floor(t * seg)), u = t * seg - j;
+                const sx = top[j][0] + (top[j + 1][0] - top[j][0]) * u, sy = top[j][1] + (top[j + 1][1] - top[j][1]) * u;
+                g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy + hgt); g.stroke();
+              }
+              edgeLine(0, 0, '#1e2022', 1.5);
+              edgeLine(hgt, hgt, '#1e2022', 1);
+            }
+          }
+          continue;
+        }
+        const cnt = 6;
+        for (let k = 0; k < cnt; k++) {
+          const f = (k + 0.5) / cnt, seed = (x * 131 + y * 17 + k * 7 + 1) | 0;
+          const sp = stoneSprite(seed % 12 + 1);
+          const pair = (k % 2) ? 0.18 : -0.12; // juft toshlar: pastroq ikkinchi qator
+          const sc = 0.8 + ((seed * 37) % 10) / 40;
+          const dest = [];
+          // rampa (chiqish yo'li) va uning qo'shnisida tosh qo'yilmaydi
+          const rmp = (j) => !!(S.ramp && S.ramp[j]);
+          if (dx && !brT.has(i + 1) && !rmp(i) && !rmp(i + 1)) dest.push([(x + 1) * T, (y + f) * T, S.terrain[i + 1] === TB.T.CHASM]);
+          if (dy && !brT.has(i + W) && !rmp(i) && !rmp(i + W)) dest.push([(x + f) * T, (y + 1) * T, S.terrain[i + W] === TB.T.CHASM]);
+          if (bx && !rmp(i) && !rmp(i - 1)) dest.push([x * T, (y + f) * T, false]);
+          if (by && !rmp(i) && !rmp(i - W)) dest.push([(x + f) * T, y * T, false]);
+          for (const [wx, wy, sink] of dest) {
+            const sx = Math.round(wx - wy - TOX + pair * T), sy = Math.round((wx + wy) / 2 - TOY + (k % 2) * 3);
+            const q = sink ? sc * 0.6 : sc, dy2 = sink ? 9 : 4;
+            const rx = sx - sp.w * q / 2, ry = sy - sp.h * q + dy2, rw = sp.w * q, rh = sp.h * q;
+            g.drawImage(sp.c, rx, ry, rw, rh);
+            const rec = { x: rx, y: ry, w: rw, h: rh, c: sp.c, d: wx + wy };
+            const gk = Math.floor(rx / 64) + ',' + Math.floor(ry / 64);
+            if (!stoneGrid.has(gk)) stoneGrid.set(gk, []);
+            stoneGrid.get(gk).push(rec);
+          }
+        }
       }
     }
     terrain = c;
@@ -552,8 +881,14 @@ TB.R = (function () {
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
       if (S.terrain[y * W + x] !== 4) continue;
       const n = 1 + Math.floor(H(x, y, 70) * 2.2);
+      // ink: suv qirg'og'idagi daraxt suvdan uzoqroq chiziladi (sprite suv ustiga chiqmasin)
+      let awX = 0, awY = 0;
+      if (TB.STYLE_I) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < W && yy < Hh && S.terrain[yy * W + xx] === TB.T.WATER) { awX -= dx; awY -= dy; }
+      }
       for (let k = 0; k < n; k++) {
-        trees.push({ x: (x + 0.2 + H(x, y, 71 + k) * 0.6) * T, y: (y + 0.2 + H(x, y, 75 + k) * 0.6) * T, v: Math.floor(H(x, y, 80 + k) * 4), s: 0.75 + H(x, y, 85 + k) * 0.45, tile: y * W + x });
+        trees.push({ x: (x + 0.2 + H(x, y, 71 + k) * 0.6 + awX * 0.3) * T, y: (y + 0.2 + H(x, y, 75 + k) * 0.6 + awY * 0.3) * T, v: Math.floor(H(x, y, 80 + k) * 4), s: 0.75 + H(x, y, 85 + k) * 0.45, tile: y * W + x });
       }
     }
 
@@ -615,10 +950,74 @@ TB.R = (function () {
   function maskPut(sp, ax, ay) { const s = silOf(sp); shCtx.drawImage(s.c, Math.round(ax) - s.ox, Math.round(ay) - s.oy); }
   // Niqobni yer qatlamiga bir marta qo'yish (SHADOW_ALPHA bilan)
   function maskFlush(g) {
+    if (TB.STYLE_I && TB.NOHATCH) return;
+    if (TB.STYLE_I) {
+      // ink-art: soya diagonal shtrix bilan (grafit chiziqlar), niqob bo'yicha kesiladi
+      if (!inkHatch) {
+        const hc = TB.PX.canvas(6, 6), hg = hc.getContext('2d');
+        hg.strokeStyle = 'rgba(30,32,34,0.9)'; hg.lineWidth = 1;
+        hg.beginPath(); hg.moveTo(-1, 6); hg.lineTo(6, -1); hg.moveTo(-1, 0); hg.lineTo(0, -1); hg.moveTo(5, 7); hg.lineTo(7, 5); hg.stroke();
+        inkHatch = g.createPattern(hc, 'repeat');
+      }
+      // ink: vaqtinchalik kanvas har kadr yaratilmaydi, bir marta ajratiladi va qayta ishlatiladi
+      if (!inkTmp || inkTmp.width !== shMask.width || inkTmp.height !== shMask.height) inkTmp = TB.PX.canvas(shMask.width, shMask.height);
+      const tmp = inkTmp, tg = tmp.getContext('2d');
+      tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tmp.width, tmp.height);
+      tg.drawImage(shMask, 0, 0);
+      tg.globalCompositeOperation = 'source-in'; tg.fillStyle = inkHatch; tg.fillRect(0, 0, tmp.width, tmp.height);
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.85; g.imageSmoothingEnabled = false;
+      g.drawImage(tmp, 0, 0); g.restore();
+      stats.layers.push('shadow');
+      return;
+    }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = SHADOW_ALPHA / 255; g.imageSmoothingEnabled = false;
     g.drawImage(shMask, 0, 0); g.restore();
     stats.layers.push('shadow');
   }
+  let inkHatch = null, inkTmp = null;
+  // ink: soya ikki qatlamda. Qo'zg'almas narsalar (daraxt, bino, ruda, quduq) soyasi shtrix bilan keshlanadi
+  // va faqat ob'ektlar o'zgarganda (yoki kamera siljiganda) qayta chiziladi. Birliklar soyasi har kadr,
+  // shtrixsiz, bir tusli (kichik) qilib chiziladi.
+  let shCache = null, shCacheKey = '';
+  function inkShadowFrame(g, S, list, groundSp, cam, pxItem, Z) {
+    const isU = (it) => !!(it.e && it.e.t === 'u');
+    // Qo'zg'almas obyektlar: butun xarita bo'yicha (ekran kesimiga bog'liq emas)
+    const statics = [];
+    for (const t of trees) statics.push({ tree: t });
+    for (const e of S.entities) if (!e.dead && e.t !== 'u' && e.kind !== 'bridge' && TB.E.visibleToPlayer(S, e)) statics.push({ e });
+    let h = statics.length;
+    for (const it of statics) {
+      const x = it.tree ? it.tree.x : it.e.x, y = it.tree ? it.tree.y : it.e.y;
+      h = (h * 31 + Math.round(x * 4) + Math.round(y * 4) * 7 + (it.tree ? it.tree.v * 3 + 1 : (it.e.owner || 0) * 5 + it.e.kind.length)) | 0;
+    }
+    dbgShadowIds = statics.filter((it) => it.e).map((it) => it.e.id);
+    const cw = terrain.width, ch = terrain.height;
+    const key = h + '|' + cw + 'x' + ch;
+    if (!shCache || shCache.width !== cw || shCache.height !== ch) { shCache = TB.PX.canvas(cw, ch); shCacheKey = ''; }
+    if (key !== shCacheKey) {
+      // kesh kamera holatiga bog'liq emas: kanvas koordinatasi = terrain koordinatasi (kamera TOX,TOY da)
+      const sCx = cam.x, sCy = cam.y, sOX = OX, sOY = OY;
+      cam.x = TOX; cam.y = TOY; OX = -TOX; OY = -TOY;
+      try {
+        const cg = shCache.getContext('2d');
+        cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, cw, ch);
+        maskBegin({ canvas: { width: cw, height: ch } });
+        for (const it of statics) pxItem(it, true);
+        maskFlush(cg);
+      } finally { cam.x = sCx; cam.y = sCy; OX = sOX; OY = sOY; }
+      shCacheKey = key;
+    }
+    // keshni xuddi zamin kabi, kamera siljishi bo'yicha joylash
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    g.drawImage(shCache, Math.round((TOX - cam.x) * Z), Math.round((TOY - cam.y) * Z));
+    g.restore();
+    // dinamik qism: birliklar va ruda/quduq soyasi — shtrixsiz, yengil bir tusda
+    maskBegin(g);
+    for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
+    for (const it of list) if (isU(it)) pxItem(it, true);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.3; g.imageSmoothingEnabled = false; g.drawImage(shMask, 0, 0); g.restore();
+  }
+
   // Voksel sprite va uning soya siluetini birga keshlaydi (mk(ex): render, ex — qo'shimcha opsiyalar)
   function vxSpr(key, mk) {
     return TB.VX.sprite(key, () => { const sp = mk({}); sp.sh = mk({ shadowOnly: true }); return sp; });
@@ -638,6 +1037,53 @@ TB.R = (function () {
     return true;
   }
 
+  // ---------- Sprite binolar (sinov): img/sprite/ dagi tayyor rasmlar, footprint bo'yicha ----------
+  const SPR = {};
+  let sprLoaded = false;
+  function loadSpr() {
+    if (sprLoaded) return; sprLoaded = true;
+    const set = TB.STYLE_S ? 'cold' : 'warm';
+    // ?proto=1: radar va refinery yangi uslubdagi prototiplar bilan almashtiriladi (faqat sinov)
+    const proto = /[?&]proto=1\b/.test(location.search);
+    for (const k of ['hq', 'power', 'barracks', 'factory', 'tech']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; }
+    // prototiplar: har fraksiya uchun alohida san'at (ko'k va qizil)
+    for (const k of ['radar', 'refinery']) {
+      for (const fac of ['blue', 'red']) { const im = new Image(); im.src = `img/sprite/proto/${k}-${fac}-${set}.png`; SPR[`${k}-${fac}`] = im; }
+    }
+    if (!proto) { for (const k of ['radar', 'refinery']) { const im = new Image(); im.src = `img/sprite/${k}-${set}.png`; SPR[k] = im; } }
+    // ?fsty=1: har fraksiya o'z uslubida (Ittifoq = Futuristik, Legion = Sanoat), hq va power uchun
+    for (const fac of ['ittifoq', 'legion']) for (const k of ['hq', 'power']) { const im = new Image(); im.src = `img/sprite/faction/${fac}-${k}-${set}.png`; SPR[`${fac}-${k}`] = im; }
+  }
+  // Qaytaradi: true, agar bino sprite bilan chizilgan bo'lsa (faqat sinov uslublarida)
+  function drawSprBuilding(g, e, L, sh) {
+    if (!(TB.STYLE_T || TB.STYLE_S)) return false;
+    loadSpr();
+    const tmF = TB.TEAMS[e.owner];
+    const protoKind = (e.kind === 'radar' || e.kind === 'refinery') && /[?&]proto=1\b/.test(location.search);
+    const fstyKind = (e.kind === 'hq' || e.kind === 'power') && /[?&]fsty=1\b/.test(location.search);
+    const im = protoKind ? SPR[`${e.kind}-${tmF && tmF.id === 1 ? 'red' : 'blue'}`]
+      : fstyKind ? SPR[`${tmF && tmF.id === 1 ? 'legion' : 'ittifoq'}-${e.kind}`]
+      : SPR[e.kind];
+    if (!im || !im.complete || !im.naturalWidth) return false;
+    const d = TB.BUILDINGS[e.kind], T = TB.TILE;
+    const left = L(e.tx * T, (e.ty + d.h) * T), right = L((e.tx + d.w) * T, e.ty * T), bot = L((e.tx + d.w) * T, (e.ty + d.h) * T);
+    const fw = right[0] - left[0];                                  // footprint'ning ekran kengligi
+    // Qo'shni binolar va birliklar orasida bo'shliq qolishi uchun sprite footprint'dan kichikroq (82%)
+    // HQ va stansiya (fsty) old qo'shnisini yopmasligi uchun kichikroq chiziladi
+    const sc = (protoKind || fstyKind) ? 0.66 : 0.82;
+    const w = Math.round(fw * sc), h = Math.round(w * im.naturalHeight / im.naturalWidth);
+    const x = Math.round((left[0] + right[0]) / 2 - w / 2), y = Math.round(bot[1] - h - fw * 0.09); // pastki markaz footprint'ning old tomonida
+    const top = L(e.tx * T, e.ty * T)[1];
+    if (sh) {                                                       // soya: faqat footprint ichida, o'yin yo'nalishida
+      const tp = L(e.tx * T, e.ty * T), rt = L((e.tx + d.w) * T, e.ty * T), bt = L((e.tx + d.w) * T, (e.ty + d.h) * T), lf = L(e.tx * T, (e.ty + d.h) * T);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.beginPath(); g.moveTo(tp[0], tp[1]); g.lineTo(rt[0], rt[1]); g.lineTo(bt[0], bt[1]); g.lineTo(lf[0], lf[1]); g.closePath(); g.fill();
+      return true;
+    }
+    g.drawImage(im, x, y, w, h);
+    // fraksiya rangi: san'at ichida (ko'k yoki qizil versiya), bayroqcha va chiziq yo'q
+    return true;
+  }
   function drawBuilding(g, kind, tm, tx, ty, w, h, time, b, sh = false) {
     const x0 = tx * T, y0 = ty * T, x1 = (tx + w) * T, y1 = (ty + h) * T;
     const k = b ? Math.max(0.05, b.built) : 1; // qurilish jarayonida balandlik o'sadi
@@ -935,7 +1381,7 @@ TB.R = (function () {
     let g = c.getContext('2d');
     const bg = g.createLinearGradient(0, 0, 0, 48);
     // Pog'onali fon (piksel-art uslubida gradient o'rniga)
-    ['#2e3d2a', '#25321f', '#1c2717', '#151d11'].forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 12, 64, 12); });
+    (TB.STYLE_I ? ['#f2f0eb', '#ebe7dc', '#e2ddd0', '#d8d3c6'] : ['#2e3d2a', '#25321f', '#1c2717', '#151d11']).forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 12, 64, 12); });
     const tm = TB.TEAMS[owner];
     const saveO = [OX, OY];
     // Piksel-art: ob'ekt yarim o'lchamda chizilib, palitraga keltiriladi va 2 marta qirrali kattalashtiriladi
@@ -1111,7 +1557,8 @@ TB.R = (function () {
     const ax = along ? x0 - m : x0 + 3, ay = along ? y0 + 3 : y0 - m, bx = along ? x1 + m : x1 - 3, by = along ? y1 - 3 : y1 + m;
     const P = [L(ax, ay), L(bx, ay), L(bx, by), L(ax, by)];
     const f = e.hp / TB.BUILDINGS.bridge.hp, dk = f < 0.5 ? 0.75 : 1;
-    const col = (r, gg, b) => `rgb(${r * dk | 0},${gg * dk | 0},${b * dk | 0})`;
+    // ink: qog'oz rangli taxta, grafit kontur va panjara
+    const col = TB.STYLE_I ? (r) => (r > 100 ? '#f2f0eb' : '#1e2022') : (r, gg, b) => `rgb(${r * dk | 0},${gg * dk | 0},${b * dk | 0})`;
     const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fill(); };
     const drop = (p, d) => [p[0], p[1] + d];
     // tayanchlar (old tomondagi qirra ostida)
@@ -1157,7 +1604,59 @@ TB.R = (function () {
       putSp(g, ps, Math.round(x + (px - py) * Z), Math.round(y + ((px + py) / 2) * Z), sh, 'vbp');
     }
   }
+  // ink: tekis tosh (qo'lda chizilgandek): notekis tana, grafit kontur, siyrak shtrix, keshlanadi
+  const flatRockCache = new Map();
+  function flatRockSprite(v, sc) {
+    const key = v + '|' + sc;
+    let sp = flatRockCache.get(key);
+    if (sp) return sp;
+    const c = document.createElement('canvas'); c.width = 44; c.height = 36;
+    const g = c.getContext('2d');
+    const INK = '#1e2022', PAPER = '#f2f0eb', SIDE = '#c9c4b5';
+    const shape = v % 4, R = TB.U.rng(300 + v);
+    const n = shape === 0 ? 7 : shape === 1 ? 5 : shape === 2 ? 9 : 6;
+    const baseR = shape === 1 ? 13 : 12, squash = shape === 3 ? 0.45 : 0.6;
+    const hgt = shape === 2 ? 11 : 8;
+    // yerdagi soya
+    g.fillStyle = 'rgba(30,32,34,0.22)'; g.beginPath(); g.ellipse(22, 31, 16, 4, 0, 0, Math.PI * 2); g.fill();
+    // ustki tekis tepa: notekis qirrali ko'pburchak
+    const top = [];
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + (R() - 0.5) * 0.4; const r = baseR * (0.75 + R() * 0.35); top.push([22 + Math.cos(a) * r, 22 - hgt + Math.sin(a) * r * squash]); }
+    // yon yuz: ustki tepa pastga hgt ga ko'chirilgan, pastki qirra bo'yicha
+    const bottom = top.map(([x, y]) => [x, y + hgt]);
+    g.beginPath(); top.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+    for (let k = bottom.length - 1; k >= 0; k--) g.lineTo(bottom[k][0], bottom[k][1]);
+    g.closePath(); g.fillStyle = SIDE; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    // yon yuzga shtrix (diagonal, siyrak)
+    g.save(); g.beginPath(); g.moveTo(top[0][0], top[0][1]); top.forEach(([x, y]) => g.lineTo(x, y)); bottom.slice().reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.clip();
+    g.strokeStyle = INK; g.lineWidth = 1;
+    for (let x = 4; x < 42; x += 4) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x - 6, 34); g.stroke(); }
+    g.restore();
+    // ochiq ustki yuza
+    g.beginPath(); top.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    sp = { c, ox: 22 * sc, oy: 30 * sc, sh: null };
+    sp.sh = sp;
+    flatRockCache.set(key, sp);
+    return sp;
+  }
+  // ink: tekis daraxt sprite'i (qo'lda chizilgandek), keshlanadi; tana tagi anchor
+  const flatTreeCache = new Map();
+  function flatTreeSprite(v, sc) {
+    const k = Math.round(sc * 8) / 8, key = v + '|' + k;
+    let sp = flatTreeCache.get(key);
+    if (!sp) {
+      const c = document.createElement('canvas'); c.width = Math.ceil(56 * k) + 2; c.height = Math.ceil(70 * k) + 2;
+      const g = c.getContext('2d'); g.scale(k, k); g.translate(2 / k, 2 / k) ;
+      drawFlatTree(g, v);
+      sp = { c, ox: (28 + 1) * k, oy: (62 + 1) * k };
+      sp.sh = sp;
+      flatTreeCache.set(key, sp);
+    }
+    return sp;
+  }
   function treeSprite(v, sc, Z) {
+    if (TB.STYLE_I) return flatTreeSprite(v, sc * 0.95);
     const sb = Math.round(sc * 8) / 8;
     return vxSpr('vtree|' + v + '|' + sb + '|' + Z, (ex) => TB.VX.render(TB.VXM.nature('tree', v), 0, 2, Z, Object.assign({ scale: sb * 0.95 }, ex)));
   }
@@ -1217,7 +1716,11 @@ TB.R = (function () {
     g.fillRect(x, y, Math.max(1, Math.round(w * f)), 2);
   }
 
+  TB.liftOf = (wx, wy) => liftOf(wx, wy); // tanlash (ui.js) uchun
+  // relief: suv katakları bitta sathda (0 dan past emas), shunda devor qirg'oqda tugaydi
+  TB.reliefH = (S, i) => (S.terrain[i] === TB.T.WATER ? 0 : S.height[i]);
   function draw(g, S, cam, ui, time, zoom, px = 1) {
+    relS = S; LIFT_NOW = 0;
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi
     const PXM = Math.abs(zoom - PSC) < 1e-6;
     stats.layers = []; stats.shDirect = 0;
@@ -1231,7 +1734,7 @@ TB.R = (function () {
     if (!terrain) return;
     g.setTransform(zoom, 0, 0, zoom, 0, 0);
     const VW = vw / zoom, VH = vh / zoom;
-    OX = -cam.x; OY = -cam.y;
+    OX = -cam.x; OY = -cam.y; dbgCam = { x: cam.x, y: cam.y };
     // Yer
     const sx0 = Math.max(0, cam.x - TOX), sy0 = Math.max(0, cam.y - TOY);
     const sx1 = Math.min(terrain.width, cam.x - TOX + VW), sy1 = Math.min(terrain.height, cam.y - TOY + VH);
@@ -1297,10 +1800,35 @@ TB.R = (function () {
       }
     }
 
+    // ink: birlik toshlar ORTIDA bo'lsa (toshning chuqurligi birlikdan katta), o'sha toshlarni birlik ustidan qayta chizamiz.
+    // Faqat birlik kesishadigan katak(lar) tekshiriladi, shuning uchun narx kichik.
+    const redrawStonesOverUnits = (g, lst) => {
+      const done = new Set();
+      for (const it of lst) {
+        const e = it.e;
+        if (!e || e.t !== 'u' || (TB.UNITS[e.kind] && TB.UNITS[e.kind].air)) continue;
+        const du = e.x + e.y;
+        const ux = (e.x - e.y - cam.x) * Z, uy = ((e.x + e.y) / 2 - cam.y) * Z;
+        const X0 = ux - 24, X1 = ux + 24, Y0 = uy - 56, Y1 = uy + 16;
+        // ekran -> terrain kanvas (birlik uchun) koordinata: ekran = (p + TOX - cam.x) * Z
+        const cx0 = X0 / Z - TOX + cam.x, cx1 = X1 / Z - TOX + cam.x, cy0 = Y0 / Z - TOY + cam.y, cy1 = Y1 / Z - TOY + cam.y;
+        for (let gx = Math.floor(cx0 / 64); gx <= Math.floor(cx1 / 64); gx++) for (let gy = Math.floor(cy0 / 64); gy <= Math.floor(cy1 / 64); gy++) {
+          const arr = stoneGrid.get(gx + ',' + gy); if (!arr) continue;
+          for (const r of arr) {
+            if (r.d <= du || done.has(r)) continue;
+            if (r.x + r.w < cx0 || r.x > cx1 || r.y + r.h < cy0 || r.y > cy1) continue;
+            done.add(r);
+            g.drawImage(r.c, Math.round((r.x + TOX - cam.x) * Z), Math.round((r.y + TOY - cam.y) * Z), Math.round(r.w * Z), Math.round(r.h * Z));
+          }
+        }
+      }
+    };
     // Piksel-art rejimda bitta obyektni chizish (sh = true: faqat soyasi niqobga qo'shiladi)
     const pxItem = (it, sh) => {
-      if (it.tree) { const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
+      if (it.tree) { if (TB.NOTREE) return; const t = it.tree; LIFT_NOW = liftOf(t.x, t.y); const [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); LIFT_NOW = 0; return; }
       const e = it.e;
+      if (TB.NOBLD && e.t === 'b') return;
+      if (e.t === 'b' && drawSprBuilding(g, e, L, sh)) return;
       if (e.kind === 'bridge') { if (!sh) drawBridge(g, e, L); return; }
       if (e.t === 'b') {
         if (TB.VXB.has(e.kind)) { const [x, y] = L(e.x, e.y); drawBuildingVx(g, vxVariant(S, e), e.owner, e, x, y, time, Z, sh); }
@@ -1357,10 +1885,13 @@ TB.R = (function () {
         groundSp.push([wellSprite(Math.floor(time * 8 + w) % 16, Z), qx, qy]);
       }
       stats.layers.push('ground');
-      maskBegin(g);
-      for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
-      for (const it of list) pxItem(it, true);
-      maskFlush(g);
+      if (TB.STYLE_I) inkShadowFrame(g, S, list, groundSp, cam, pxItem, Z);
+      else {
+        maskBegin(g);
+        for (const [sp, qx, qy] of groundSp) maskPut(sp, qx, qy);
+        for (const it of list) pxItem(it, true);
+        maskFlush(g);
+      }
       for (const [sp, qx, qy] of groundSp) blit(sp, qx, qy);
       // suv yuzasidagi harakatlanuvchi to'lqin yaltirashlari
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1386,8 +1917,8 @@ TB.R = (function () {
         }
         const e = it.e;
         if (e.kind === 'bridge') return;
-        if (e.t === 'b') drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true);
-        else drawUnit(shCtx, e, time, true);
+        if (e.t === 'b') { LIFT_NOW = liftOf((e.tx + e.w / 2) * TB.TILE, (e.ty + e.h / 2) * TB.TILE); drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true); LIFT_NOW = 0; }
+        else { LIFT_NOW = liftOf(e.x, e.y); drawUnit(shCtx, e, time, true); LIFT_NOW = 0; }
       };
       for (const it of list) vecShadow(it);
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1473,6 +2004,7 @@ TB.R = (function () {
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
       stats.layers.push('objects');
       for (const it of list) pxItem(it, false);
+      if (stoneGrid && TB.REDRAW_ON) redrawStonesOverUnits(g, list);
       g.setTransform(zoom, 0, 0, zoom, 0, 0);
     } else for (const it of list) {
       if (it.tree) {
@@ -1484,9 +2016,11 @@ TB.R = (function () {
       if (e.t === 'b') {
         g.save();
         if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
+        LIFT_NOW = liftOf((e.tx + e.w / 2) * TB.TILE, (e.ty + e.h / 2) * TB.TILE);
         drawBuilding(g, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e);
+        LIFT_NOW = 0;
         g.restore();
-      } else drawUnit(g, e, time);
+      } else { LIFT_NOW = liftOf(e.x, e.y); drawUnit(g, e, time); LIFT_NOW = 0; }
     }
 
     // Snaryadlar
@@ -1935,9 +2469,9 @@ TB.R = (function () {
   function drawMinimap(g, S, cam, VW, VH, hasRadar) {
     const W = g.canvas.width, Hh = g.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#050805'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = TB.STYLE_I ? '#f2f0eb' : '#050805'; g.fillRect(0, 0, W, Hh);
     if (!hasRadar) {
-      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 8, '#4a6e4a', 2, true);
+      TB.PX.text(g, 'RADAR KERAK', W / 2, Hh / 2 - 8, TB.STYLE_I ? '#1e2022' : '#4a6e4a', 2, true);
       TB.PX.text(g, 'VA ENERGIYA', W / 2, Hh / 2 + 8, '#33483a', 1, true);
       return;
     }
@@ -1985,5 +2519,7 @@ TB.R = (function () {
     for (let o = 3; o < d.length; o += 4) if (d[o] > mx) mx = d[o];
     return mx;
   }
-  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax };
+  // sinov uchun: tosh indeksi va terrain koordinata kesimi (o'yin mantiqiga ta'sir qilmaydi)
+  const dbg = { stones: () => stoneGrid, origin: () => [TOX, TOY], cam: () => dbgCam, shadowIds: () => dbgShadowIds };
+  return { buildTerrain, draw, drawMinimap, miniToWorld, miniRect, drawDragBox, icon, B_HEIGHT, MARGIN: M, PSC, SHADOW_ALPHA, stats, maskAlphaMax, dbg };
 })();
