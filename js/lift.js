@@ -4,6 +4,8 @@
 (function (g) {
   const LIFT_PX = 16; // bitta balandlik darajasi (ink devor balandligi bilan bir xil)
   const TB = (g.TB = g.TB || {});
+  // ?relief=1 bayrog'i: balandlik bilan chizish (standart ko'rinish o'zgarmaydi)
+  TB.RELIEF = !!(g.location && /[?&]relief=1(&|$)/.test(g.location.search || ''));
 
   // h darajali katakning ekran siljishi (piksel, yuqoriga musbat)
   function liftPx(h) { return (h || 0) * LIFT_PX; }
@@ -28,5 +30,23 @@
     return -1;
   }
 
-  TB.Lift = { LIFT_PX, liftPx, toScreenLifted, pickTileLifted };
+
+  // Yer rasmi uchun: ekran pikseli bo'yicha ko'rinadigan yuza. Qaytaradi:
+  // { idx, z, wall } -- idx: katak, z: nur nuqtasining balandligi (piksel),
+  // wall: nur yuqori katakning yon devoriga urilgan (top emas). Yo'q bo'lsa idx = -1.
+  // zMin/zMax -- xaritadagi eng past va baland darajalar (piksel), qidiruv oralig'i.
+  function surfaceAt(sx, sy, W, H, T, heightAt, zMin, zMax) {
+    const sHi = 2 * (sy + zMax), sLo = 2 * (sy + zMin);
+    for (let s = sHi; s >= sLo; s -= 0.5) {
+      const z = s / 2 - sy;
+      const wx = (s + sx) / 2, wy = (s - sx) / 2;
+      const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+      if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
+      const idx = ty * W + tx, top = heightAt(idx) * LIFT_PX;
+      if (top >= z) return { idx, z, wall: top - z > 1 };
+    }
+    return { idx: -1, z: 0, wall: false };
+  }
+
+  TB.Lift = { LIFT_PX, liftPx, toScreenLifted, pickTileLifted, surfaceAt };
 })(typeof window !== 'undefined' ? window : globalThis);

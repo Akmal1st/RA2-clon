@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 globalThis.TB = {};
 new Function(iso[0] + '\n' + readFileSync(new URL('../js/lift.js', import.meta.url), 'utf8'))();
 const { Lift } = TB;
-const { toScreenLifted, pickTileLifted, LIFT_PX } = Lift;
+const { toScreenLifted, pickTileLifted, surfaceAt, LIFT_PX } = Lift;
 const T = 32, W = 12, H = 12, cam = { x: 0, y: 0 }, zoom = 1;
 
 if (LIFT_PX !== 16 || Lift.liftPx(2) !== 32) { console.error('XATO: balandlik birligi'); process.exit(1); }
@@ -61,4 +61,12 @@ for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
   if (truth !== idx) occluded++;
 }
 if (mism) { console.log(`DIQQAT: tasodifiy xaritada ${mism} ta farq`); process.exit(1); }
+// Yer rasmi uchun yuza hisobi tanlash bilan bir xil bo'lishi kerak
+let surfMism = 0;
+for (let sy = -40; sy < 400; sy += 3) for (let sx = -200; sx < 400; sx += 3) {
+  const a = surfaceAt(sx, sy, W, H, T, (i) => rnd2[i], -240, 48).idx;
+  const b = pickTileLifted(sx, sy, 1, { x: 0, y: 0 }, W, H, T, (i) => rnd2[i]);
+  if (a !== b) surfMism++;
+}
+if (surfMism) { console.log(`DIQQAT: surfaceAt va pick farqi ${surfMism}`); process.exit(1); }
 console.log(`OK: balandlik tanlash — zinapoya ${r1.total}/${r1.total}; tasodifiy xarita: farq 0, to'silgan markazlar ${occluded}`);

@@ -369,6 +369,8 @@ TB.R = (function () {
     const isRect = S.shape === 'rect';
     // Romb xaritada tepada qoyalar uchun zaxira; to'rtburchak xaritada qirralar tekis kesiladi
     TOX = RB.x0; TOY = isRect ? RB.y0 : RB.y0 - M;
+    // ?relief=1: yer rasmi h>0 tepalarni ko'tarib chizadi, yuqoriga zaxira joy kerak
+    const RELIEF = !!(TB.RELIEF && S.height); if (RELIEF) TOY -= 48;
     const cw = RB.x1 - RB.x0, ch = RB.y1 - TOY;
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d');
@@ -511,7 +513,15 @@ TB.R = (function () {
       const sy = py + TOY;
       for (let px = 0; px < cw; px++) {
         const sx = px + TOX;
-        const wx = sy + sx / 2, wy = sy - sx / 2;
+        let wx = sy + sx / 2, wy = sy - sx / 2;
+        // relief: ko'rinadigan yuza (tepa yoki devor) ekran nurida; rang shu nuqtadan olinadi
+        let relW = null;
+        if (RELIEF) {
+          relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => S.height[i], -240, 48);
+          if (relW.idx < 0) continue;
+          // ekran nuqtasi z balandlikda: wx + wy = 2 (sy + z), wx - wy = sx
+          wx = (sy + relW.z) + sx / 2; wy = (sy + relW.z) - sx / 2;
+        }
         if (wx < 0 || wy < 0 || wx >= W * T || wy >= Hh * T) continue;
         const k = (py & 255) * N + (px & 255);
         let t = typeAt(wx, wy, px, py, 18);
@@ -622,6 +632,8 @@ TB.R = (function () {
             else if (!TB.STYLE_I && h0 - heAt(wx - 3, wy - 3, px, py - 3) >= 0.75) col = RIM;
           }
         }
+        // relief: yon devor (tepa emas) quyuq grafit, tosh devor tusi bilan
+        if (relW && relW.wall) col = INK_LINE;
         const o = (py * cw + px) * 4;
         d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
       }
