@@ -496,7 +496,7 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
 @media (max-width: 760px) and (orientation: portrait) {
   #sidebar { flex: 0 0 auto; padding-bottom: env(safe-area-inset-bottom, 0px); }
   #buildgrid { flex: 0 0 auto; height: 117px; }
-  #tabs { flex: 0 0 46px; }
+  #tabs { flex: 0 0 100%; height: 46px; }
   #touchbar button svg { display: block; }
   #touchbar button { display: inline-flex; align-items: center; justify-content: center; }
 }

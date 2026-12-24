@@ -31,9 +31,14 @@ const closed = await tabsRect();
 if (open.dock !== true) fail('boshlang\'ichda kartochkalar qatori ochiq emas');
 if (closed.dock !== false) fail('bo\'lim qayta bosilganda qatori yopilmadi');
 if (Math.abs(open.top - closed.top) > 1) fail(`bo'limlar qatori siljidi: ochiq ${open.top}, yopiq ${closed.top}`);
+const widths = await page.evaluate(() => [...document.querySelectorAll('#tabs button')].map((b) => Math.round(b.getBoundingClientRect().width)));
+if (widths.length !== 5) fail(`bo'limlar soni 5 emas: ${widths.length}`);
+if (widths.some((w) => w < 44)) fail(`bo'lim tugmasi 44 px dan tor: ${widths.join(', ')}`);
+const total = await page.evaluate(() => Math.round(document.querySelector('#tabs').getBoundingClientRect().width));
+const vw = await page.evaluate(() => innerWidth); if (total < vw - 12) fail(`bo'limlar qatori ekran kengligiga teng emas: ${total} / ${vw}`);
 for (const [name, r] of [['ochiq', open], ['yopiq', closed]]) {
   if (r.bottom > r.vh + 0.5) fail(`${name}: bo'limlar qatori ekrandan chiqdi (pastki ${r.bottom} > ${r.vh})`);
 }
-console.log(`ochiq top=${open.top.toFixed(0)} bottom=${open.bottom.toFixed(0)}; yopiq top=${closed.top.toFixed(0)} bottom=${closed.bottom.toFixed(0)}; ekran=${open.vh}`);
+console.log(`tugmalar=${widths.join(',')}; ochiq top=${open.top.toFixed(0)} bottom=${open.bottom.toFixed(0)}; yopiq top=${closed.top.toFixed(0)} bottom=${closed.bottom.toFixed(0)}; ekran=${open.vh}`);
 await browser.close();
 if (!process.exitCode) console.log('OK: telefon paneli — bo\'limlar qatori bir joyda');
