@@ -603,7 +603,7 @@ TB.R = (function () {
             const f = lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1;
             col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // past yer: siyrak diagonal grafit shtrix (suv emas)
-            if (lv < 0 && (px + py) % 7 === 0) col = [0x3a, 0x3c, 0x3e];
+
           }
         } else if (HE && FLAT[fi]) {
           const h0 = HE[fi];
@@ -1618,7 +1618,7 @@ TB.R = (function () {
 
   TB.liftOf = (wx, wy) => liftOf(wx, wy); // tanlash (ui.js) uchun
   // relief: suv katakları bitta sathda (0 dan past emas), shunda devor qirg'oqda tugaydi
-  TB.reliefH = (S, i) => (S.terrain[i] === TB.T.WATER ? Math.max(0, S.height[i]) : S.height[i]);
+  TB.reliefH = (S, i) => (S.terrain[i] === TB.T.WATER ? 0 : S.height[i]);
   function draw(g, S, cam, ui, time, zoom, px = 1) {
     relS = S; LIFT_NOW = 0;
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi
