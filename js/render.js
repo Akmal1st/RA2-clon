@@ -2496,7 +2496,7 @@ TB.R = (function () {
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
       if (S.terrain[i] === 5) continue;
-      if (!S.explored[i]) { g.fillStyle = '#000'; g.fillRect(x - 0.05, y - 0.05, 1.1, 1.1); }
+      if (!S.explored[i]) { g.fillStyle = TB.STYLE_I ? '#1e2022' : '#000'; g.fillRect(x - 0.05, y - 0.05, 1.1, 1.1); } // ink: sof qora emas, grafit
       else if (!S.visible[i]) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, y, 1, 1); }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);

@@ -524,3 +524,9 @@ body.ink #powertext.low { color: #A63A3A; font-weight: 700; }
 
 /* Telefonda FPS ko'rsatkichi tugmalar qatoridan pastda turadi (tugmalar yuqorida) */
 body.touch #fpsbox { top: 64px; left: 8px; }
+/* ink: dialog sarlavhasi qog'oz ustida o'qiladi (klassik qora sarlavha yashirmasin) */
+body.ink .panel > h2:first-child, body.ink .panel > .brief-head:first-child { background: #f2f0eb; color: #1e2022; text-shadow: none; border-bottom: 1.5px solid #1e2022; box-shadow: none; }
+body.ink .panel > h2:first-child::before { background: #2b5b84; box-shadow: none; }
+/* ink: dialog tugmalari qog'oz uslubida (to'q yashil klassik tugmalar o'rniga); asosiy va xavfli tugmalar rangi saqlanadi */
+body.ink .menu button { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; box-shadow: none; }
+body.ink .menu button:hover { background: #d8d3c6; }
