@@ -519,3 +519,6 @@ body.ink .note.good { border-left-color: #2B5B84; color: #1e2022; }
 body.ink #powertext.low { color: #A63A3A; font-weight: 700; }
 /* telefon (portret): bildirishnoma tugmalar ostida, ularni yopmasin */
 @media (max-width: 760px) and (orientation: portrait) { body.ink #notify { top: 64px; left: 8px; right: 8px; } }
+
+/* Telefonda FPS ko'rsatkichi tugmalar qatoridan pastda turadi (tugmalar yuqorida) */
+body.touch #fpsbox { top: 64px; left: 8px; }
