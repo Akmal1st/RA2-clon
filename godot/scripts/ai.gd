@@ -74,6 +74,7 @@ func _update_vision() -> void:
 		if e.owner == 0 and e.is_unit and not e.dead and S.spots(1, e): in_sight[e.id] = true
 
 func _known(e: Ent) -> bool:
+	if e.def.has("hold"): return false   # buzib bo'lmaydi
 	return in_sight.has(e.id) or (not e.is_unit and e.owner == 0 and seen.has(e.id))
 
 func _player_home() -> Vector2:
@@ -114,7 +115,7 @@ func update(dt: float) -> void:
 	var base := hq
 	if base == null:
 		for e in S.entities:
-			if e.owner == 1 and not e.is_unit and not e.dead:
+			if e.owner == 1 and not e.is_unit and not e.dead and not e.def.has("point"):
 				base = e
 				break
 	for u in S.entities:
@@ -135,6 +136,7 @@ func update(dt: float) -> void:
 	_super()
 	_engineers()
 	_garrison(bpos)
+	_towers(army)
 	_army(p, army, bpos, bpos.lerp(home, 0.22))
 	# Shtab yo'q bo'lsa — Ko'chma shtab
 	var vq: Player.Queue = p.queues.vehicle
@@ -178,6 +180,9 @@ func _build(p: Player, cat: String, hq: Ent, base: Vector2, home: Vector2) -> vo
 			elif cat == "building" and c.get("power", 0) < 10: next = "power"
 	if next != "": Economy.enqueue(S, 1, next)
 
+func _free_point() -> bool:
+	return S.entities.any(func(e: Ent) -> bool: return e.def.has("point") and not e.def.has("hold") and e.owner == 2)
+
 func _can(k: String) -> bool:
 	return Economy.blocked(S, 1, k) == ""
 
@@ -207,7 +212,7 @@ func _train(p: Player, harvesters: int) -> void:
 		if tech and not made.has(sig) and _can(sig):
 			Economy.enqueue(S, 1, sig)
 			made[sig] = true
-		elif S.time > 200 and _find("engineer") == null and p.credits > 1200 and randf() < 0.25: Economy.enqueue(S, 1, "engineer")
+		elif S.time > 120 and _find("engineer") == null and p.credits > (800 if _free_point() else 1200) and randf() < 0.25: Economy.enqueue(S, 1, "engineer")
 		else: Economy.enqueue(S, 1, inf.pick_random())
 	if c.has("factory") and vq.list.size() < 2 and p.credits > 800 + reserve:
 		var opts: Array[String] = ["ltank", "ltank", "scout"]
@@ -256,13 +261,43 @@ func _engineers() -> void:
 		var bd := 1e9
 		for e in S.entities:
 			if e.is_unit or e.dead or e.kind == "wall" or e.owner == 1: continue
-			var shop := e.kind == "workshop"
+			if e.def.has("hold"): continue
+			var shop: bool = e.kind == "workshop" or e.def.has("point")
 			if (e.owner == 2 and not shop) or (e.owner == 0 and not _known(e)): continue
 			var d := U.hyp(e.x - u.x, e.y - u.y) + (2000.0 if e.kind == "turret" or e.kind == "cannon" else 0.0) - (1500.0 if shop else 0.0)
 			if d < bd:
 				bd = d
 				best = e
 		if best: S.order_enter(u, best)
+
+## Kuzatuv minoralariga bittadan birlik yuboradi (birlik -> minora)
+var _tower_t := 40.0
+var guards := {}
+func _towers(army: Array[Ent]) -> void:
+	for id: int in guards.keys():
+		var u := S.get_ent(id)
+		var b := S.get_ent(guards[id])
+		if u == null or u.dead or u.wave or b == null or b.owner == 1:
+			guards.erase(id)
+			continue
+		if u.order == "idle" and u.target == 0:
+			if U.hyp(u.x - b.x, u.y - b.y) > T * 2.4: S.order_move(u, b.x, b.y + T, true)
+	_tower_t -= 1
+	if _tower_t > 0: return
+	_tower_t = 15
+	var best: Ent = null
+	var who: Ent = null
+	var bd := 1e9
+	for b in S.entities:
+		if not b.def.has("hold") or b.owner == 1 or guards.values().has(b.id): continue
+		for u in army:
+			if u.mode != Pathfinder.LAND or u.weapon.is_empty() or u.wave or u.retreat or u.order != "idle" or u.target or guards.has(u.id): continue
+			var d := U.hyp(u.x - b.x, u.y - b.y)
+			if d < bd:
+				bd = d
+				best = b
+				who = u
+	if best: guards[who.id] = best.id
 
 func _garrison(base: Vector2) -> void:
 	_gar_t -= 1
@@ -293,6 +328,7 @@ func _army(p: Player, army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 				S.order_move(u, (s.tx + s.w / 2.0) * T + (randf() - 0.5) * T * 3, (s.ty + s.h + 1.5) * T)
 			elif u.retreat and (u.hp >= u.max_hp * 0.9 or s == null): u.retreat = false
 			if u.retreat: continue
+		if guards.has(u.id): continue
 		if u.wave:
 			# Hujumdagi birliklarga yangi nishon
 			if u.order == "idle" and u.target == 0:

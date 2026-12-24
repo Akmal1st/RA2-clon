@@ -19,12 +19,13 @@ func _ready() -> void:
 	seed(7)
 	Store.dir = "res://tests/output/store_%d" % OS.get_process_id()   # o'yinchining haqiqiy saqlashlariga tegilmaydi
 	var parts := OS.get_cmdline_user_args()
-	if parts.is_empty(): parts = PackedStringArray(["base", "terrain", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	if parts.is_empty(): parts = PackedStringArray(["base", "points", "terrain", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
 	for p in parts:
 		if p == "base": _base()
 		elif p == "campaign": _campaign()
 		elif p == "control": _control()
 		elif p == "terrain": _terrain()
+		elif p == "points": _points()
 		elif p.begins_with("matrix="): _matrix(int(p.get_slice("=", 1)), p.get_slice(":", 1).split(",") if ":" in p else PackedStringArray())
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
@@ -289,6 +290,99 @@ func _terrain() -> void:
 		print("joy %d: tepalik %d%%, pastlik %d%%, o'rmon yoni %d%%, ko'rish hisobi %.2f ms" % [seed_, n[1] * 100 / n[0], n[2] * 100 / n[0], n[3] * 100 / n[0], (Time.get_ticks_usec() - t0) / 50000.0])
 		S.close()
 
+## Neft va Kuzatuv minoralari, boy ruda
+func _points() -> void:
+	for q in [[1, 48], [2, 48], [11, 64], [12345, 64], [777, 64], [5, 80], [99999, 80]]:
+		var S := Sim.new(q[0], q[1])
+		var n := {derrick = 0, watchtower = 0}
+		var high := 0
+		for e in S.entities:
+			if not e.def.has("point"): continue
+			n[e.kind] += 1
+			if e.kind == "watchtower" and S.level(e) > 0: high += 1
+			ok(S.entities.any(func(o: Ent) -> bool: return o.kind == e.kind and o.tx == S.W - e.w - e.tx and o.ty == S.H - e.h - e.ty), "nuqta simmetriyasi")
+			for s in S.starts:
+				var pt = S.path.find(s.x, s.y + 3, e.tx, e.ty + e.h)
+				ok(pt != null and not pt.is_empty() and Vector2(pt[-1] % S.W, pt[-1] / S.W).distance_to(Vector2(e.tx, e.ty + e.h)) < 1.5, "%s ga yo'l yo'q (%d)" % [e.kind, q[0]])
+		# baza yonidagi konlar oddiy, uzoqdagilar boy
+		var rich := 0
+		for w in S.wells:
+			var near: float = S.starts.map(func(s: Vector2i) -> float: return Vector2(s.x - w % S.W, s.y - w / S.W).length()).min()
+			ok(S.is_rich(w) == (near >= 14), "boy kon (baza %.0f)" % near)
+			rich += 1 if S.is_rich(w) else 0
+		var want := 4 if q[1] >= 64 else 2
+		ok(n.derrick == want and n.watchtower == want, "nuqtalar soni %s (%s)" % [n, q])
+		ok(rich >= 2 and rich < S.wells.size(), "boy konlar soni")
+		print("nuqta %d/%d: neft %d, minora %d (tepalikda %d), boy kon %d / %d" % [q[0], q[1], n.derrick, n.watchtower, high, rich, S.wells.size()])
+		S.close()
+	var S := Sim.new(11, 64)
+	S.ai.enabled = false
+	var d: Ent = null
+	var w: Ent = null
+	for e in S.entities:
+		if e.kind == "derrick" and d == null: d = e
+		if e.kind == "watchtower" and w == null: w = e
+	var by := func(o: int, k: String, b: Ent, far := 1.0) -> Ent:
+		var p := S.path.nearest_free(b.tx, b.ty + b.h, b.tx, b.ty + b.h, 6)
+		return S.create_unit(o, k, p.x * 32 + 16, (p.y + far - 1) * 32 + 16)
+	# neft: muhandis egallaydi, pul keladi, sotilmaydi, buzilsa neytral
+	S.order_enter(by.call(0, "engineer", d), d)
+	_run(S, 4)
+	ok(d.owner == 0, "neftni egallash")
+	var c0: float = S.players[0].credits
+	_run(S, 20)
+	ok(S.players[0].credits - c0 == 100, "neft daromadi %s" % (S.players[0].credits - c0))
+	ok(Economy.sell(S, d) == -1, "neft sotildi")
+	Combat.damage(S, d, 1e6, "super", null, 1)
+	ok(not d.dead and d.owner == 2 and d.hp > 0, "neft neytralga qaytmadi")
+	S.order_enter(by.call(1, "engineer", d), d)
+	_run(S, 4)
+	ok(d.owner == 1, "raqib neftni egallashi")
+	# minora: yonida turish, bahs, raqibga o'tish, ko'rish
+	var a: Ent = by.call(0, "rifle", w)
+	_run(S, 3)
+	ok(w.owner == 2 and w.cap_t > 2, "minora erta o'tdi")
+	_run(S, 2)
+	S.compute_visibility()
+	var seen := 0
+	for i in S.W * S.H: if S.visible[i] and Vector2(i % S.W - w.tx, i / S.W - w.ty).length() > 8: seen += 1
+	ok(w.owner == 0 and seen > 30, "minora egallash va ko'rish (%d)" % seen)
+	a.stance = Ent.CEASE
+	var foe: Ent = by.call(1, "rifle", w)
+	foe.stance = Ent.CEASE
+	_run(S, 6)
+	ok(w.owner == 0, "bahsli minora o'tib ketdi")
+	a.dead = true
+	_run(S, 5)
+	ok(w.owner == 1, "raqib minorani egallashi")
+	Combat.damage(S, w, 1e6, "super", null, 0)
+	ok(w.hp == w.max_hp, "minora shikastlandi")
+	_reload(S, "nuqtalar").close()
+	# faqat nuqtasi qolgan o'yinchi yutqazadi
+	for e in S.entities: if e.owner == 1 and not e.def.has("point"): e.dead = true
+	_run(S, 2)
+	ok(S.over == "win", "nuqta egasini tirik hisobladi")
+	S.close()
+	# boy ruda: bir xil yuk 1.5 baravar pul beradi
+	var got: Array[float] = []
+	for rich in 2:
+		S = Sim.new(11, 64)
+		S.ai.enabled = false
+		var hq: Ent = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq" and e.owner == 0)[0]
+		var spot := Vector2i(-1, -1)
+		for y in range(hq.ty - 8, hq.ty + 9): for x in range(hq.tx - 8, hq.tx + 9): if spot.x < 0 and S.can_place("refinery", x, y, 0, true): spot = Vector2i(x, y)
+		var r := S.create_building(0, "refinery", spot.x, spot.y)
+		S._rich.fill(rich)
+		for e in S.entities: if e.kind == "harvester": e.dead = true
+		var h := S.create_unit(0, "harvester", r.x, (r.ty + r.h) * 32 + 16)
+		var s0: float = S.players[0].stats.harvested
+		for i in 30 * 120:
+			S.step(U.TICK)
+			if S.players[0].stats.harvested > s0 and h.cargo <= 0: break
+		got.append(S.players[0].stats.harvested - s0)
+		S.close()
+	ok(got[0] > 0 and is_equal_approx(got[1], got[0] * 1.5), "boy ruda %s" % [got])
+
 func _base() -> void:
 	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden.json"))
 	var R := U.Rng.new(42)
@@ -496,6 +590,7 @@ func _ai(colony: String) -> void:
 	var S := Sim.new(11, 64, 1 - f, "hard", "", colony)
 	S.players[1].credits = 15000
 	var kinds := {}
+	var held := {}   # raqib hech bo'lmasa bir marta egallagan nuqtalar
 	var ids := {}
 	var tech := -1
 	var worst := 0
@@ -507,6 +602,7 @@ func _ai(colony: String) -> void:
 		S.events.clear()
 		S.sounds.clear()
 		for e in S.entities:
+			if e.owner == 1 and e.def.has("point"): held[e.id] = e.kind
 			if e.owner == 1 and not ids.has(e.id):
 				ids[e.id] = true
 				kinds[e.kind] = kinds.get(e.kind, 0) + 1
@@ -516,6 +612,7 @@ func _ai(colony: String) -> void:
 	var own: String = {arctic = "cryo", sky = "drone", port = "seafort", oasis = "medic", fort = "howitzer", caravan = "rtruck"}[colony]
 	print("AI %s: tex %d s, lab %s, %s x%d, to'lqin %d, over '%s', qadam o'rtacha %.1f ms, eng yomoni %.0f ms" % [colony, tech, lab, own, kinds.get(own, 0), S.ai.waves, S.over, (Time.get_ticks_msec() - t0) / 7200.0, worst / 1000.0])
 	S.create_unit(0, "htank", 300, 300)
+	print("AI %s nuqtalari: neft %d, minora %d" % [colony, held.values().count("derrick"), held.values().count("watchtower")])
 	var S2 := _reload(S, "ai " + colony)
 	S2.over = ""
 	_run(S2, 5)
@@ -527,7 +624,9 @@ func _ai(colony: String) -> void:
 
 func _test_map(m: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
+	DB.load_data(false)   # etalonda faqat JS obyektlari bor (Neft va Kuzatuv minoralarisiz)
 	var S := Sim.new(int(m.seed), int(m.size))
+	DB.load_data(true)
 	var t1 := Time.get_ticks_msec()
 	var name_ := "seed %d, %d: " % [m.seed, m.size]
 	ok(S.W == int(m.W), name_ + "o'lcham")

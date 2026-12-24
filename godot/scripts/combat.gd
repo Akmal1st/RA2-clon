@@ -31,7 +31,7 @@ static func find_enemy(S: Sim, src: Ent, range_tiles: float, units_first: bool, 
 	var min_r: float = w.get("minRange", 0.0) * T if not src.is_unit else 0.0
 	for e in S.entities:
 		if e.owner == src.owner or e.owner == 2 or src.owner == 2 or e.dead: continue
-		if absf(e.x - src.x) > reach or absf(e.y - src.y) > reach or e.kind == "wall": continue
+		if absf(e.x - src.x) > reach or absf(e.y - src.y) > reach or e.kind == "wall" or e.def.has("hold"): continue
 		if not w.is_empty() and not can_hit(w, e): continue
 		var d := dist_to(src, e)
 		if strict and not _in_range(S, src, e, w, d): continue
@@ -236,7 +236,7 @@ static func _place_mult(S: Sim, t: Ent, warhead: String, src: Ent, from: Vector2
 
 ## src yo'q bo'lsa (o'lgan yoki superqurol) p_owner va p_from ishlatiladi
 static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owner := -1, p_from := Vector2.INF) -> void:
-	if t.dead: return
+	if t.dead or t.def.has("hold"): return
 	var owner := src.owner if src else p_owner
 	var from := Vector2(src.x, src.y) if src and p_from == Vector2.INF else p_from
 	var amt: float = raw * DB.c.WARHEAD[warhead].get(t.armor, 1.0)
@@ -269,6 +269,15 @@ static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owne
 
 static func kill(S: Sim, e: Ent, killer: int, src: Ent) -> void:
 	if e.dead: return
+	if e.def.has("point"):
+		# Neft minorasi yo'q bo'lmaydi: yana neytral
+		e.hp = e.max_hp * 0.4
+		if e.owner == 2: return
+		if e.owner == 0: S.alert(e.def.name + " qöldan ketdi!", e.x, e.y)
+		take(e, 2)
+		S.fx("exp", e.x, e.y, 0.7, 30)
+		S.sound("boom", e.x, e.y)
+		return
 	e.dead = true
 	e.hp = 0
 	var enemy := killer >= 0 and killer != e.owner
@@ -314,11 +323,43 @@ static func evacuate(S: Sim, b: Ent) -> void:
 		b.owner = 2
 		b.target = 0
 
+## Bino yangi egaga o'tadi
+static func take(b: Ent, owner: int) -> void:
+	b.owner = owner
+	b.repairing = false
+	b.target = 0
+	b.cap_t = 0
+	b.inc_t = 0
+	b.vis_key = -1   # ko'rish ro'yxati yangi ega uchun qayta hisoblanadi
+
+## Kuzatuv minorasi: yonida faqat bir tomonning jangovar birliklari tursa, unga o'tadi
+static func _hold(S: Sim, b: Ent, dt: float) -> void:
+	b.scan_t -= dt
+	if b.scan_t > 0: return
+	b.scan_t = 0.25
+	var near: Array[bool] = [false, false]
+	for u in S.entities:
+		if u.is_unit and not u.dead and u.owner < 2 and u.mode == Pathfinder.LAND and not u.weapon.is_empty() and dist_to(u, b) < T * 2.5: near[u.owner] = true
+	if near[0] and near[1]: return   # bahsli: vaqt to'xtaydi
+	var by := 0 if near[0] else 1 if near[1] else -1
+	if by < 0 or by == b.owner or by != b.cap_by:
+		b.cap_t = 0
+		b.cap_by = by
+		return
+	b.cap_t += 0.25
+	if b.cap_t < b.def.hold: return
+	var old := b.owner
+	take(b, by)
+	if by == 0:
+		b.seen = true
+		S.notify("unit", b.def.name + " egallandi")
+	elif old == 0: S.alert(b.def.name + " qöldan ketdi!", b.x, b.y)
+
 static func _enter_ok(u: Ent, b: Ent) -> bool:
 	if b == null or b.dead or b.is_unit: return false
 	if u.order == "enter":
 		return b.def.has("garrison") and not u.flag("big") and not u.is_air() and b.garrison.size() < b.gar_cap() and (b.owner == 2 or b.owner == u.owner)
-	return not (b.kind in ["house", "bridge", "wall"] or (b.owner == u.owner and b.hp >= b.max_hp) or (b.owner == 2 and b.kind != "workshop"))
+	return not (b.kind in ["house", "bridge", "wall"] or (b.owner == u.owner and b.hp >= b.max_hp) or (b.owner == 2 and b.kind != "workshop" and not b.def.has("point")) or b.def.has("hold"))
 
 static func _enter_or_capture(S: Sim, u: Ent, dt: float) -> void:
 	var b := S.get_ent(u.otarget)
@@ -343,9 +384,7 @@ static func _enter_or_capture(S: Sim, u: Ent, dt: float) -> void:
 		if u.owner == 0: S.notify("unit", b.def.name + " ta'mirlandi")
 	else:
 		var old := b.owner
-		b.owner = u.owner
-		b.target = 0
-		b.repairing = false
+		take(b, u.owner)
 		b.rally = Vector2.INF
 		b.seen = true
 		b.charge = 0
@@ -630,6 +669,8 @@ static func update_building(S: Sim, b: Ent, dt: float) -> void:
 		return
 	var d := b.def
 	var p := S.players[b.owner]
+	if d.has("hold"): _hold(S, b, dt)
+	elif d.has("point") and b.owner == 2: b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.01 * dt)
 	if b.repairing: Economy.repair(p, b, dt)
 	if b.owner < 2:
 		if d.has("income"): Economy.income(S, p, b, dt)

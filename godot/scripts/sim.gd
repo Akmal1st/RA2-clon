@@ -73,11 +73,13 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	visible.resize(W * H)
 	visible_ai.resize(W * H)
 	_make_cover()
+	_make_rich()
 	path = Pathfinder.new(self)
 	if not place: return
 	_place_start()
 	_place_neutral()
 	for t in bridge_spots: create_bridge(t)
+	_place_points()
 	compute_visibility()
 
 ## Kampaniya missiyasi (tekis xaritada, koloniyalar bobga bog'langan)
@@ -180,8 +182,62 @@ func _place_neutral() -> void:
 		create_building(2, "workshop", W - 2 - p.x, H - 2 - p.y)
 		break
 
+## Xarita nuqtalari (faqat Godot): Neft va Kuzatuv minoralari, simmetrik juftlar. Kampaniyada yo'q.
+func _place_points() -> void:
+	if not DB.buildings.has("derrick"): return   # sinovdagi JS balansi
+	var R := U.Rng.new(seed_ + 177)
+	var pairs := 2 if size >= 64 else 1
+	for kind: String in ["derrick", "watchtower"]:
+		var w := int(DB.buildings[kind].w)
+		for n in pairs:
+			var best := Vector2i(-1, -1)
+			var bs := -1e9
+			for tries in 150:
+				var fx := 0.15 + R.next() * 0.7
+				var p := Vector2i(floori(fx * W), floori((0.15 + R.next() * 0.7) * H))
+				var sc := R.next() * 3
+				if not _pair_ok(kind, p, 15) or not _point_open(p, w): continue
+				# kuzatuv minorasi tepalikda va markazga yaqin bo'lgani ma'qul
+				if kind == "watchtower": sc += height[p.y * W + p.x] * 4 - U.hyp(p.x - W / 2.0, p.y - H / 2.0) * 0.15
+				if sc > bs:
+					bs = sc
+					best = p
+			if best.x < 0: continue
+			create_building(2, kind, best.x, best.y)
+			create_building(2, kind, W - w - best.x, H - w - best.y)
+
+## Atrofi ochiq, bazadan borib bo'ladi va boshqa nuqtaga yaqin emas
+func _point_open(p: Vector2i, w: int) -> bool:
+	var lab := path.regions(Pathfinder.LAND)
+	var home := path.nearest_free(starts[0].x, starts[0].y + 3, starts[0].x, starts[0].y + 3, 6)
+	for y in range(p.y - 1, p.y + w + 1):
+		for x in range(p.x - 1, p.x + w + 1):
+			if x < 0 or y < 0 or x >= W or y >= H: return false
+			var i := y * W + x
+			if ramp[i] or lab[i] != lab[home.y * W + home.x]: return false
+	for e in entities:
+		if not e.is_unit and e.def.get("point", false) and U.hyp(e.tx - p.x, e.ty - p.y) < 8: return false
+	return true
+
+## Boy ruda: ikkala bazadan ham uzoq konlar. Yig'uvchi undan 1.5 baravar pul oladi
+const RICH_BONUS := 0.5
+var _rich := PackedByteArray()
+
+func _make_rich() -> void:
+	_rich.resize(W * H)
+	for w in wells:
+		var x := w % W
+		var y := w / W
+		if starts.any(func(s: Vector2i) -> bool: return U.hyp(s.x - x, s.y - y) < 14): continue
+		for yy in range(maxi(0, y - 5), mini(H, y + 6)):
+			for xx in range(maxi(0, x - 5), mini(W, x + 6)): _rich[yy * W + xx] = 1
+
+func is_rich(i: int) -> bool:
+	return _rich[i] == 1 and mission.is_empty()
+
 func _pair_ok(kind: String, p: Vector2i, far: float) -> bool:
-	var m := Vector2i(W - 2 - p.x, H - 2 - p.y)
+	var bw := int(DB.buildings[kind].w)
+	var m := Vector2i(W - bw - p.x, H - bw - p.y)
 	if absi(p.x - m.x) < 4 and absi(p.y - m.y) < 4: return false
 	for s in starts:
 		if U.hyp(s.x - p.x, s.y - p.y) < far or U.hyp(s.x - m.x, s.y - m.y) < far: return false
@@ -212,7 +268,7 @@ func can_place(kind: String, tx: int, ty: int, owner := 2, near_base := false, i
 
 func _near_own_base(owner: int, tx: int, ty: int, bw: int, bh: int, r: int) -> bool:
 	for e in entities:
-		if e.is_unit or e.dead or e.owner != owner or e.kind == "house" or e.kind == "wall" or e.kind == "workshop": continue
+		if e.is_unit or e.dead or e.owner != owner or e.kind == "house" or e.kind == "wall" or e.kind == "workshop" or e.def.has("point"): continue
 		if maxi(maxi(e.tx - tx - bw, tx - e.tx - e.w), maxi(e.ty - ty - bh, ty - e.ty - e.h)) <= r: return true
 	return false
 
@@ -766,7 +822,7 @@ func _any_visible(e: Ent, vis: PackedByteArray) -> bool:
 func _alive(owner: int) -> bool:
 	for e in entities:
 		if e.dead or e.owner != owner: continue
-		if e.kind == "mcv" or (not e.is_unit and e.kind != "house" and e.kind != "wall"): return true
+		if e.kind == "mcv" or (not e.is_unit and e.kind != "house" and e.kind != "wall" and not e.def.has("point")): return true
 	return false
 
 # ---------- Simulyatsiya qadami ----------

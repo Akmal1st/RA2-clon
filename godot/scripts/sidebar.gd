@@ -226,7 +226,7 @@ func _draw_bar() -> void:
 func _pic(k: String, owner_id: int, r: Rect2) -> void:
 	_info.draw_rect(r, Color("0e130d"))
 	if k in Sprites.ui.icons: _info.draw_texture_rect_region(Sprites.icons, r, Sprites.icon_rect(k, DB.team_id(owner_id) if owner_id < 2 else 0))
-	else: Icons.put(_info, "building", r.get_center() - Vector2(12, 12), 24, DIM)
+	else: Icons.put(_info, {derrick = "coin", watchtower = "radar"}.get(k, "building"), r.get_center() - Vector2(12, 12), 24, DIM)
 
 ## Ikonka va son; keyingi bo'sh joyni qaytaradi
 func _chip(at: Vector2, id: String, t: String, c: Color) -> Vector2:
@@ -352,6 +352,8 @@ func _refresh_actions(sel: Array[Ent]) -> void:
 			if not b.garrison.is_empty(): a = [["evac", "evac", "Robotlarni çiqariş", "", GOLD]]
 		else:
 			a = [["repair", "repair", "Ta'mirni töxtatiş" if b.repairing else "Ta'mirlaş", "", GREEN, b.repairing], ["sell", "sell", "Sotiş", "", GOLD]]
+			if b.def.has("point"): a.pop_back()
+			if b.def.has("hold"): a.clear()
 			if b.def.has("produces"): a.append(["primary", "primary", "Asosiy bino: yangi birliklar şu yerdan çiqadi", "", BLUE])
 	var key := str(a)
 	if key == _act_key: return

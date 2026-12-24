@@ -211,7 +211,7 @@ static func place_walls(S: Sim, owner: int, a: Vector2i, b: Vector2i) -> int:
 
 ## Sotilgan summa yoki -1 (sotib bo'lmaydi)
 static func sell(S: Sim, b: Ent) -> int:
-	if b.dead or b.is_unit or b.kind == "house" or b.kind == "bridge": return -1
+	if b.dead or b.is_unit or b.kind == "house" or b.kind == "bridge" or b.def.has("point"): return -1
 	var refund := int(b.def.get("sellValue", b.def.cost) * 0.5 * (b.hp / b.max_hp))
 	var crew := b.built >= 1 and refund >= 200
 	if crew: refund -= cost_of("rifle")
@@ -252,7 +252,7 @@ static func income(S: Sim, p: Player, b: Ent, dt: float) -> void:
 	b.inc_t = 0
 	p.credits += b.def.income.amount
 	p.stats.harvested += b.def.income.amount
-	if b.owner == 0: S.sound("cash")
+	if b.owner == 0 and not b.def.has("point"): S.sound("cash")
 
 ## Ustaxona: Temir qo'l yaqindagi o'z texnikasini bepul ta'mirlaydi
 static func repair_arm(S: Sim, b: Ent, dt: float) -> void:
@@ -401,6 +401,7 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 				var take := minf(minf(45, S.ore[i]), cap - u.cargo)
 				S.ore[i] -= int(take)
 				u.cargo += take
+				if S.is_rich(i): u.bonus += take * Sim.RICH_BONUS
 				u.tries = 0
 				if randf() < 0.5: S.fx("dust", u.x + (randf() - 0.5) * 20, u.y + (randf() - 0.5) * 20, 0.5)
 			if u.cargo >= cap:
@@ -442,9 +443,11 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 			if u.htimer <= 0:
 				u.htimer = 0.15
 				var amt := minf(40, u.cargo)
+				var extra := u.bonus * amt / u.cargo if u.cargo > 0 else 0.0
+				u.bonus -= extra
 				u.cargo -= amt
 				var p := S.players[u.owner]
-				var gain: float = amt * p.income_mult * r.def.get("dock", 1.0)
+				var gain: float = (amt + extra) * p.income_mult * r.def.get("dock", 1.0)
 				p.credits += gain
 				p.stats.harvested += gain
 				if u.owner == 0: S.sound("cash")

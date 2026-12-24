@@ -1,4 +1,8 @@
 {
+ "BUILDINGS": {
+  "derrick": {"name": "Neft minorasi", "desc": "Şar-muhandis egallasa, egasiga har 10 soniyada $50 beradi. Buzib bölmaydi: HP tugasa, yana neytral böladi.", "w": 2, "h": 2, "hp": 900, "cost": 1000, "power": 0, "armor": "building", "sight": 4, "req": [], "buildable": false, "point": true, "income": {"amount": 50, "every": 10}},
+  "watchtower": {"name": "Kuzatuv minorasi", "desc": "Yonida jangovar birligingiz 4 soniya tursa (duşman bölmasa), sizga ötadi va uzoqni körsatadi. Buzib bölmaydi.", "w": 1, "h": 1, "hp": 800, "cost": 500, "power": 0, "armor": "building", "sight": 11, "req": [], "buildable": false, "point": true, "hold": 4}
+ },
  "UNITS": {
   "grenad": {"cost": 300, "weapon": {"dmg": 34, "splash": 0.7, "minRange": 1.5}, "strong": ["guard", "rocket", "rifle"], "weak": ["laser", "flame", "arty"]},
   "ltank": {"speed": 74, "sight": 7, "weapon": {"dmg": 39, "rate": 1.25}, "strong": ["sniper", "scout", "arty"], "weak": ["rifle", "rocket", "grenad"]},

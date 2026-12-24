@@ -18,6 +18,9 @@ var dead := false
 var spot: Array[float] = [0.0, 0.0]   # tepadan o'q uzgani uchun shu vaqtgacha fosh (egalar bo'yicha)
 var vis_key := -1         # ko'rish keshi: katak kaliti va ko'rinadigan kataklar (saqlanmaydi)
 var vis_list := PackedInt32Array()
+var cap_t := 0.0          # Kuzatuv minorasi: egallash vaqti va kim egallayapti
+var cap_by := -1
+var bonus := 0.0          # yig'uvchi: boy ruda uchun qo'shimcha pul
 var tag := ""             # kampaniya vazifasi belgisi
 var tdir: float
 var cool := 0.0

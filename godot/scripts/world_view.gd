@@ -29,7 +29,7 @@ var ghost_tile := Vector2i.ZERO
 var wall_from := Vector2i(-1, -1)
 var fog_tex: ImageTexture
 var _fog_ver := -1
-var _ore: Array[Array] = []   # ko'rinadigan ruda: [sprite juftligi, joy]
+var _ore: Array[Array] = []   # ko'rinadigan ruda: [sprite juftligi, joy, boymi]
 var alpha := 1.0            # qadamlar orasidagi silliqlash
 var _statics: Array[Item] = []
 var _water := PackedInt32Array()
@@ -140,7 +140,7 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	for i in S.ore.size():
 		if S.ore[i] <= 0 or not S.explored[i]: continue
 		var p := _visible_tile_pos(i)
-		if ov.has_point(p): _ore.append([Sprites.pair(_ore_key(i)), p])
+		if ov.has_point(p): _ore.append([Sprites.pair(_ore_key(i)), p, S.is_rich(i)])
 	_update_fog()
 	for n: Node2D in [_bridges, _shadows, _decals, _objects, _fx, _over]: n.queue_redraw()
 
@@ -254,7 +254,7 @@ func _draw_decals() -> void:
 		elif f.type == "corpse":
 			var q := Sprites.qdir(f.dir, 16)
 			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [f.kind, DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1))
-	for o in _ore: _blit(n, o[0][0], o[1])
+	for o in _ore: n.draw_texture_rect_region(o[0][0].t, Rect2(o[1] + o[0][0].off, o[0][0].src.size), o[0][0].src, Color(1.35, 1.05, 0.45) if o[2] else Color.WHITE)
 	# suv yuzasidagi yaltirashlar
 	for i in _water:
 		var x := i % S.W
@@ -410,6 +410,7 @@ func _draw_over() -> void:
 				if e.repairing and fmod(S.time * 3, 1) < 0.6: _text(icon, "TA'MIR", Color("f4f2ea"), 8)
 				elif e.owner == 0 and e.def.power < 0 and S.players[0].low_power and e.built >= 1 and fmod(S.time * 2.5, 1) < 0.6: _text(icon, "ENERGIYA!", Color("f0cd45"), 8)
 				if not e.garrison.is_empty(): _text(icon, "%d/%d" % [e.garrison.size(), e.gar_cap()], Color(DB.teams[e.owner].light))
+				if e.cap_t > 0: _bar(top + Vector2(-9, 5), 18, e.cap_t / e.def.hold, Color(DB.teams[e.cap_by].light))
 				if e.def.has("income") and e.owner < 2 and e.built >= 1: _bar(top + Vector2(-9, 5), 18, e.inc_t / e.def.income.every, Color("f0cd45"))
 				if marked or e.hp < e.max_hp: _bar(top - Vector2((e.w + e.h) * 7.2, 0), (e.w + e.h) * 14.4, e.hp / e.max_hp)
 				continue

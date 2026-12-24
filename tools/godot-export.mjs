@@ -140,6 +140,7 @@ writeFileSync(out + 'data/icons.png', Buffer.from(ui.ic, 'base64'));
 writeFileSync(out + 'data/ui.json', JSON.stringify(ui.meta));
 }
 if (want('sprites')) {
+await p.addScriptTag({ path: root + 'tools/godot-models.js' });
 const res = await p.evaluate(() => {
   const SZ = 2048, PAD = 2, VX = TB.VX, TAU = Math.PI * 2;
   const uniq = new Map(), imgs = [], sprites = {}, models = {};
@@ -175,11 +176,11 @@ const res = await p.evaluate(() => {
     }
   }
   for (let f = 0; f < 4; f++) put('rotor|' + f, VX.render(TB.VXM.rotor(f), 0, 2, 1, { lift: 50.5 }));
-  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i));
+  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(GODOT_KINDS, ['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i));
   for (const kind of kinds) {
     if (!TB.VXB.has(kind)) throw new Error('model yo\'q: ' + kind);
-    const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')];
-    const neutral = /^(house|workshop)/.test(kind);
+    const d = TB.BUILDINGS[kind] || TB.BUILDINGS[kind.replace(/\d+$/, '')] || {};
+    const neutral = /^(house|workshop|derrick|watchtower)/.test(kind);
     for (let t = 0; t < (neutral ? 3 : 2); t++) {
       for (let on = 0; on < 2; on++) {
         for (let st = 0; st < 5; st++) put(['b', kind, t, st, 0, on, 0].join('|'), VX.render(TB.VXB.get(kind, st, 0, on, 0).body, 0, t, 1, {}));
@@ -212,7 +213,7 @@ const res = await p.evaluate(() => {
   }
   return { rects: imgs.map((i) => i.r), sprites, models, pages: pages.map((c) => c.toDataURL('image/png').slice(22)) };
 });
-for (const f of readdirSync(out + 'data')) if (/^atlas\d+\.png/.test(f)) unlinkSync(out + 'data/' + f);
+for (const f of readdirSync(out + 'data')) if (/^atlas\d+\.png$/.test(f)) unlinkSync(out + 'data/' + f);
 res.pages.forEach((d, i) => writeFileSync(`${out}data/atlas${i}.png`, Buffer.from(d, 'base64')));
 writeFileSync(out + 'data/sprites.json', JSON.stringify({ pages: res.pages.length, rects: res.rects, sprites: res.sprites, models: res.models }));
 console.log(`${Object.keys(res.sprites).length} sprite, ${res.rects.length} noyob rasm, ${res.pages.length} atlas`);

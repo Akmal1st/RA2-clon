@@ -56,9 +56,11 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D(Vector2(k.x, k.y / 2) * T, Vector2(-k.x, k.y / 2) * T, -S.rect.position * k))
 	draw_texture(_base, Vector2.ZERO)
 	for i in S.ore.size():
-		if S.ore[i] > 0 and S.explored[i]: draw_rect(Rect2(i % S.W, i / S.W, 1, 1), Color("9aa6b2"))
+		if S.ore[i] > 0 and S.explored[i]: draw_rect(Rect2(i % S.W, i / S.W, 1, 1), Color("e0b83c") if S.is_rich(i) else Color("9aa6b2"))
 	for e in S.entities:
-		if not e.is_unit and e.kind != "bridge" and e.seen: draw_rect(Rect2(e.tx, e.ty, e.w, e.h), Color(DB.teams[e.owner].mini))
+		if not e.is_unit and e.kind != "bridge" and e.seen:
+			if e.def.has("point"): draw_rect(Rect2(e.tx - 1.0, e.ty - 1.0, e.w + 2.0, e.h + 2.0), Color.BLACK)
+			draw_rect(Rect2(e.tx, e.ty, e.w, e.h), Color(DB.teams[e.owner].mini))
 	if fog: draw_texture(fog, Vector2(-2, -2))
 	draw_set_transform_matrix(Transform2D())
 	for e in S.entities:

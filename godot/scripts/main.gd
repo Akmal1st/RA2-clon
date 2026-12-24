@@ -407,6 +407,7 @@ func command(m: Vector2, attack := false, more := false) -> void:
 			_mark(Vector2(t.x, t.y), Color("ff5050"))
 			return
 		t = null
+	if t and t.def.has("hold"): t = null   # Kuzatuv minorasi: yoniga boriladi
 	if t and not t.is_unit:
 		var enemy := Sim.is_enemy(t.owner, 0)
 		if t.kind == "house" and t.owner != 1:
@@ -417,7 +418,7 @@ func command(m: Vector2, attack := false, more := false) -> void:
 				_mark(Vector2(t.x, t.y), Color("7dd0ff"))
 				return
 		var engs := units.filter(func(u: Ent) -> bool: return u.flag("engineer"))
-		if not engs.is_empty() and t.kind != "house" and (enemy or (t.kind == "workshop" and t.owner != 0) or (t.owner == 0 and t.hp < t.max_hp)):
+		if not engs.is_empty() and t.kind != "house" and (enemy or ((t.kind == "workshop" or t.def.has("point")) and t.owner != 0) or (t.owner == 0 and t.hp < t.max_hp)):
 			for u in units:
 				if engs.has(u): _give(u, "enter", t.id, more)
 				elif enemy: _give(u, "attack", t.id, more)

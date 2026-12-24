@@ -204,6 +204,19 @@ func _battle() -> void:
 	await _wait(0.2)
 	_shot("patrul")
 
+	# xarita nuqtalari: neft va kuzatuv minorasi
+	var cam0: Vector2 = m.cam
+	S.explored.fill(1)
+	for k in ["derrick", "watchtower"]:
+		var pts := S.entities.filter(func(e: Ent) -> bool: return e.kind == k)
+		pts[0].owner = 0
+		S.create_unit(0, "rifle", pts[0].x + 40, pts[0].y + 40)
+		S.compute_visibility()
+		m.cam = U.to_screen(pts[0].x, pts[0].y) - m._view_size() / 2
+		await _wait(0.35)
+		_shot("nuqta_" + k)
+	m.cam = cam0
+
 	# ikonkalar: bitta birlik, qurilish izohi, bo'sh tanlov
 	var keep: Dictionary = m.world.selected.duplicate()
 	m.world.selected.clear()

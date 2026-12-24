@@ -331,6 +331,7 @@ const HELP: Array[Array] = [
 	["Quriş", "Ikonkani bosing (Shift: 5 ta), öng tugma: bekor qiliş. Bino tayyor bölgaç, uni yana bosib xaritaga joylang. Devor sudrab çizib quriladi."],
 	["Telefonda", "Bosiş: tanlaş yoki buyruq. Bir barmoq bilan suriş: kamera, uzoq bosib suriş: ramka. Ikonkani uzoq bosiş: bekor qiliş. Mini-xaritani bosiş: katta radar."],
 	["Joy taktikasi", "Tepalikdan pastdagi nişonga 1 katak uzoqroq otiladi va zarar 15% köp. Pastdan tepalik usti körinmaydi: razvedka yoki havo birligi kerak. Lekin tepadan otgan birlik 2 soniya özini foş qiladi. Örmon yonidagi piyoda 25% kam zarar oladi (olovdan himoya yöq). Texnika yondan +15%, orqadan +30% zarar oladi. Tanlangan birlik yonidagi sariq uçburçak: tepalikda, yaşil nuqta: örmon himoyasida."],
+	["Xarita uçun kuraş", "Neft minorasini Şar-muhandis egallaydi: har 10 soniyada $50. Buzilmaydi, HP tugasa yana neytral böladi. Kuzatuv minorasi yonida jangovar birlik 4 soniya tursa, sizga ötadi va uzoqni körsatadi. Bazadan uzoqdagi oltinrang ruda boy: undan 1,5 baravar köp pul tuşadi."],
 	["Garnizon va muhandis", "Piyodani fuqaro binosiga kiritiş mumkin. Şar-muhandis duşman binosini egallaydi, öz binosini ta'mirlaydi, buzilgan köprik yonida 20 soniya tursa uni tiklaydi."],
 	["Havo", "Samolyotlar faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytadi (har birida 4 ta joy). Ularga faqat havoga otadigan qurollar ura oladi."],
 	["Ta'mir", "Ta'mirlaş ustaxonasi yonidagi birliklar tez, Texnika zavodi yonidagi texnika sekinroq tiklanadi (biroz pul sarflanadi)."],
