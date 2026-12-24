@@ -380,6 +380,12 @@ TB.R = (function () {
     TOX = RB.x0; TOY = isRect ? RB.y0 : RB.y0 - M;
     // ?relief=1: yer rasmi h>0 tepalarni ko'tarib chizadi, yuqoriga zaxira joy kerak
     const RELIEF = !!(TB.RELIEF && S.height); if (RELIEF) TOY -= 48;
+    // tez yo'l: tekis-0 zona katakları uchun ko'rish nuri qidirilmaydi
+    let flat0 = null, mx = 0;
+    if (RELIEF) {
+      mx = 0; for (let i = 0; i < S.height.length; i++) { const v = TB.reliefH(S, i); if (v > mx) mx = v; }
+      flat0 = TB.Lift.flatZero(W, Hh, (i) => TB.reliefH(S, i), mx);
+    }
     const cw = RB.x1 - RB.x0, ch = RB.y1 - TOY;
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d');
@@ -526,7 +532,14 @@ TB.R = (function () {
         // relief: ko'rinadigan yuza (tepa yoki devor) ekran nurida; rang shu nuqtadan olinadi
         let relW = null;
         if (RELIEF) {
-          relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -240, 48);
+          const gx = Math.floor((sy + sx / 2) / T), gy = Math.floor((sy - sx / 2) / T);
+          if (gx >= 0 && gy >= 0 && gx < W && gy < Hh && flat0[gy * W + gx]) relW = { idx: gy * W + gx, z: 0, wall: false };
+          else {
+            // qidiruv: avval eng baland tepadan yer sathigacha; faqat xaritadan chiqqan nur uchun pastroqqa
+            const zTop = Math.max(16, mx * TB.Lift.LIFT_PX);
+            relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -16, zTop);
+            if (relW.idx < 0) relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -240, zTop);
+          }
           if (relW.idx < 0) continue;
           // ekran nuqtasi z balandlikda: wx + wy = 2 (sy + z), wx - wy = sx
           wx = (sy + relW.z) + sx / 2; wy = (sy + relW.z) - sx / 2;

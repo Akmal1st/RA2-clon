@@ -48,5 +48,23 @@
     return { idx: -1, z: 0, wall: false };
   }
 
-  TB.Lift = { LIFT_PX, liftPx, toScreenLifted, pickTileLifted, surfaceAt };
+
+  // Tekis-0 zona: katak va uning R radiusidagi barcha qo'shnilari 0 sathda bo'lsa 1.
+  // Shunday pikselda ko'rish nuri birinchi marta yer sathida uriladi, qidiruv kerak emas.
+  // R = eng baland daraja + 1 (nur har katakda 16 px ko'tariladi, shuning uchun bundan uzoq baland yer yetmaydi).
+  function flatZero(W, H, heightAt, maxLevel) {
+    const R = Math.max(0, maxLevel) + 1;
+    const out = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let ok = 1;
+      for (let dy = -R; dy <= R && ok; dy++) for (let dx = -R; dx <= R; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H || heightAt(yy * W + xx) !== 0) { ok = 0; break; }
+      }
+      out[y * W + x] = ok;
+    }
+    return out;
+  }
+
+  TB.Lift = { LIFT_PX, liftPx, toScreenLifted, pickTileLifted, surfaceAt, flatZero };
 })(typeof window !== 'undefined' ? window : globalThis);
