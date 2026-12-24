@@ -20,7 +20,16 @@ TB.R = (function () {
   let terrain = null, miniBase = null, fogCanvas = null, fogCtx = null, fogImg = null;
   let trees = [], treeSprites = [], boulderSprites = [], vignette = null;
 
-  const P = (wx, wy, z = 0) => [wx - wy + OX, (wx + wy) / 2 - z + OY];
+  // relief: birlik/bino/soya uchun balandlik (LIFT_NOW, faqat obyekt chizilayotganda o'rnatiladi)
+  let LIFT_NOW = 0, relS = null;
+  const P = (wx, wy, z = 0) => [wx - wy + OX, (wx + wy) / 2 - z - LIFT_NOW + OY];
+  // Dunyo nuqtasidagi katak balandligi (piksel); ?relief=1 bo'lmasa 0
+  function liftOf(wx, wy) {
+    if (!TB.RELIEF || !relS || !relS.height) return 0;
+    const tx = Math.floor(wx / TB.TILE), ty = Math.floor(wy / TB.TILE);
+    if (tx < 0 || ty < 0 || tx >= relS.W || ty >= relS.H) return 0;
+    return TB.Lift.liftPx(relS.height[ty * relS.W + tx]);
+  }
 
   // ---------- Ranglar ----------
   const rgbCache = {};
@@ -1594,6 +1603,7 @@ TB.R = (function () {
   }
 
   function draw(g, S, cam, ui, time, zoom, px = 1) {
+    relS = S; LIFT_NOW = 0;
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi
     const PXM = Math.abs(zoom - PSC) < 1e-6;
     stats.layers = []; stats.shDirect = 0;
@@ -1790,8 +1800,8 @@ TB.R = (function () {
         }
         const e = it.e;
         if (e.kind === 'bridge') return;
-        if (e.t === 'b') drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true);
-        else drawUnit(shCtx, e, time, true);
+        if (e.t === 'b') { LIFT_NOW = liftOf((e.tx + e.w / 2) * TB.TILE, (e.ty + e.h / 2) * TB.TILE); drawBuilding(shCtx, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e, true); LIFT_NOW = 0; }
+        else { LIFT_NOW = liftOf(e.x, e.y); drawUnit(shCtx, e, time, true); LIFT_NOW = 0; }
       };
       for (const it of list) vecShadow(it);
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -1889,9 +1899,11 @@ TB.R = (function () {
       if (e.t === 'b') {
         g.save();
         if (e.built < 1) g.globalAlpha = 0.55 + e.built * 0.45;
+        LIFT_NOW = liftOf((e.tx + e.w / 2) * TB.TILE, (e.ty + e.h / 2) * TB.TILE);
         drawBuilding(g, e.kind, TB.TEAMS[e.owner], e.tx, e.ty, e.w, e.h, time + e.id, e);
+        LIFT_NOW = 0;
         g.restore();
-      } else drawUnit(g, e, time);
+      } else { LIFT_NOW = liftOf(e.x, e.y); drawUnit(g, e, time); LIFT_NOW = 0; }
     }
 
     // Snaryadlar
