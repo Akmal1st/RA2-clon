@@ -580,7 +580,11 @@ TB.R = (function () {
           }
         }
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
-        if (HE && FLAT[fi]) {
+        if (RELIEF) {
+          // relief: tepa/devor yuzasi ko'rinish nuri bilan aniqlandi; eski devor chizilmaydi
+          const h0 = relW.wall ? 0 : HE[relW.idx];
+          if (!isW && !relW.wall && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
+        } else if (HE && FLAT[fi]) {
           const h0 = HE[fi];
           if (!isW && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
         } else if (HE) {
