@@ -511,3 +511,11 @@ body.ink #tabs button.active svg { color: #f2f0eb; }
   #buildgrid { padding: 6px 4px; }
 }
 @media (max-width: 760px) and (orientation: portrait) { body.ink #sidebar { border-left: 0; border-right: 0; } }
+/* ink: bildirishnoma qog'oz uslubida; yetmaydi ogohlantirishi qizil */
+body.ink .note { background: #f2f0eb; color: #1e2022; border: 1px solid #1e2022; border-left: 4px solid #1e2022; box-shadow: none; }
+body.ink .note.alert { border-left-color: #A63A3A; color: #A63A3A; }
+body.ink .note.warn { border-left-color: #C88A2E; color: #1e2022; }
+body.ink .note.good { border-left-color: #2B5B84; color: #1e2022; }
+body.ink #powertext.low { color: #A63A3A; font-weight: 700; }
+/* telefon (portret): bildirishnoma tugmalar ostida, ularni yopmasin */
+@media (max-width: 760px) and (orientation: portrait) { body.ink #notify { top: 64px; left: 8px; right: 8px; } }

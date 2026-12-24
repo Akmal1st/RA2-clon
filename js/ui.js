@@ -741,6 +741,7 @@ TB.UI = (function () {
     const max = Math.max(p.power, p.powerUsed, 1);
     $('#powerfill').style.width = Math.min(100, (p.power / max) * 100) + '%';
     $('#powerused').style.left = Math.min(100, (p.powerUsed / max) * 100) + '%';
+    $('#powertext').classList.toggle('low', !!p.lowPower);
     $('#powertext').textContent = p.lowPower ? `⚡ Yetmaydi: ${p.power} / ${p.powerUsed}` : `⚡ Energiya: ${p.power} / ${p.powerUsed}`;
     $('#powertext').classList.toggle('low', p.lowPower);
     $('#gametime').textContent = TB.U.fmtTime(S.time);

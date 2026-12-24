@@ -8,6 +8,8 @@ const URL = process.env.GAME_URL || pathToFileURL(resolve(ROOT, 'index.html')).h
 const b = await chromium.launch(); const p = await b.newPage();
 p.setDefaultTimeout(120000);
 const errs = []; p.on('pageerror', (e) => errs.push(String(e.stack || e)));
+// Tasodifiy sonlar belgilangan: simulyatsiya (effekt, zarar) har ishga tushirishda bir xil bo'lsin
+await p.addInitScript(() => { let st = 12345; Math.random = () => (st = (st * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; });
 await p.goto(URL);
 await p.waitForFunction(() => window.TB && TB.UI && TB.UI.cam, null, { timeout: 60000 });
 const r = await p.evaluate(() => {
