@@ -1074,8 +1074,15 @@ TB.UI = (function () {
         <label>Kamera tezligi</label><input type="range" id="set-scroll" min="0.4" max="2.5" step="0.1" value="${settings.scroll}">
         <label class="chk"><input type="checkbox" id="set-music" ${settings.music ? 'checked' : ''}> Fon musiqasi</label>
         <label class="chk"><input type="checkbox" id="set-fps" ${settings.fps ? 'checked' : ''}> FPS körsatkiçi</label>
+        <label>Grafika uslubi</label><select id="set-style"><option value="" ${settings.style !== 'ink' ? 'selected' : ''}>Klassik</option><option value="ink" ${settings.style === 'ink' ? 'selected' : ''}>Ink (qog'oz chizma)</option></select>
       </div>
       <div class="menu row"><button data-go="back">Orqaga</button></div>`);
+    o.querySelector('#set-style').onchange = (e) => {
+      // O'yin davom etayotgan bo'lsa sahifa qayta yuklanmaydi (o'yin yo'qolmasin): uslub keyingi o'yinda qo'llanadi
+      settings.style = e.target.value; TB.Storage.saveSettings(settings);
+      if (S) notify("Uslub keyingi o'yinda qo'llanadi", 'good');
+      else location.reload();
+    };
     o.querySelector('#set-fps').onchange = (e) => { settings.fps = e.target.checked; TB.Storage.saveSettings(settings); fpsReset(); };
     o.querySelector('#set-vol').oninput = (e) => { settings.volume = +e.target.value; TB.Audio.setVolume(settings.volume); TB.Storage.saveSettings(settings); };
     o.querySelector('#set-scroll').oninput = (e) => { settings.scroll = +e.target.value; TB.Storage.saveSettings(settings); };
