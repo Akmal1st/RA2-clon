@@ -60,6 +60,8 @@ func _init() -> void:
 func start(sim: Sim) -> void:
 	S = sim
 	selected.clear()
+	visible = true
+	selected.clear()
 	terrain.build(S)
 	_fog_ver = -1
 	fog_tex = null
@@ -94,6 +96,10 @@ func ent_pos(e: Ent) -> Vector2:
 	return U.to_screen(lerpf(e.lx, e.x, alpha), lerpf(e.ly, e.y, alpha))
 
 ## Har kadrda: ko'rinadigan obyektlar ro'yxati va qatlamlarni qayta chizish
+func stop() -> void:
+	S = null
+	visible = false
+
 func refresh(p_view: Rect2, p_alpha: float) -> void:
 	if S == null: return
 	view = p_view

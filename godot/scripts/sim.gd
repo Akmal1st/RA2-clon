@@ -9,6 +9,8 @@ var seed_: int
 var size: int
 var faction: int
 var difficulty: String
+var relief := true
+var mission := {}                       # {id, done, failed}: kampaniya; bo'sh — tezkor jang
 var players: Array[Player] = []
 var ai: AI
 var projectiles: Array[Dictionary] = []
@@ -46,7 +48,7 @@ var next_id := 1
 var time := 0.0
 var path: Pathfinder
 
-func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", colony := "", ai_colony := "") -> void:
+func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", colony := "", ai_colony := "", place := true, p_relief := true) -> void:
 	seed_ = p_seed
 	size = p_size
 	faction = p_faction
@@ -58,7 +60,8 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	if not theirs.has(ai_colony): ai_colony = theirs[absi(seed_ * 7 + 3) % theirs.size()]
 	players = [Player.new(0, difficulty, faction, colony), Player.new(1, difficulty, 1 - faction, ai_colony), Player.new(2, difficulty, 2, "")]
 	ai = AI.new(self)
-	var m := MapGen.new(seed_, size)
+	relief = p_relief
+	var m := MapGen.new(seed_, size, relief)
 	W = m.W; H = m.H
 	terrain = m.terrain; ore = m.ore; height = m.height; ramp = m.ramp
 	wells = m.wells; starts = m.starts; rect = m.rect; bridge_spots = m.bridges
@@ -67,10 +70,76 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	explored.resize(W * H)
 	visible.resize(W * H)
 	path = Pathfinder.new(self)
+	if not place: return
 	_place_start()
 	_place_neutral()
 	for t in bridge_spots: create_bridge(t)
 	compute_visibility()
+
+## Kampaniya missiyasi (tekis xaritada, koloniyalar bobga bog'langan)
+static func for_mission(m: Dictionary, p_difficulty: String) -> Sim:
+	var f := Campaign.faction_of(m)
+	var S := Sim.new(int(m.seed), int(m.size), f, p_difficulty, DB.colonies_of(f)[0], DB.colonies_of(1 - f)[0], false, false)
+	Campaign.setup(S, m)
+	S._place_neutral()
+	S.compute_visibility()
+	return S
+
+# ---------- Saqlash ----------
+const SAVE_V := 1
+const SAVED: Array[String] = ["time", "next_id", "ore", "explored", "mission", "ruins", "strikes", "projectiles", "last_alert", "_rep_t", "_vis_t", "_well_t", "_win_t"]
+static var _props := {}
+
+static func _prop_names(o: Object, skip: Array) -> Array:
+	var key: Variant = o.get_script()
+	if not _props.has(key):
+		_props[key] = o.get_property_list().filter(func(p: Dictionary) -> bool: return p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(p: Dictionary) -> String: return p.name)
+	return _props[key].filter(func(n: String) -> bool: return not n in skip)
+
+static func _pack(o: Object, skip: Array = []) -> Dictionary:
+	var d := {}
+	for n: String in _prop_names(o, skip): d[n] = o.get(n)
+	return d
+
+## Saqlashda yo'q maydonlar standart qiymatida qoladi (eski saqlashlar buzilmaydi)
+static func _unpack(o: Object, d: Dictionary, skip: Array = []) -> void:
+	for n: String in _prop_names(o, skip): if d.has(n): _put(o, n, d[n])
+
+static func _put(o: Object, n: String, v: Variant) -> void:
+	if v is Array: o.get(n).assign(v)
+	else: o.set(n, v)
+
+## Obyektsiz lug'at. Ichida jonli massivlar bor: darhol faylga yozish kerak.
+func serialize() -> Dictionary:
+	var d := {v = SAVE_V, seed = seed_, size = size, faction = faction, difficulty = difficulty, relief = relief, ai = _pack(ai, ["S"])}
+	for n in SAVED: d[n] = get(n)
+	d.entities = entities.filter(func(e: Ent) -> bool: return not e.dead).map(func(e: Ent) -> Dictionary: return _pack(e, ["def", "weapon"]))
+	d.players = players.map(func(p: Player) -> Dictionary:
+		var q := _pack(p, ["queues"])
+		q.queues = {}
+		for c: String in p.queues: q.queues[c] = _pack(p.queues[c])
+		return q)
+	return d
+
+static func restore(d: Dictionary) -> Sim:
+	var S := Sim.new(int(d.seed), int(d.size), int(d.faction), d.difficulty, d.players[0].colony, d.players[1].colony, false, d.relief)
+	for n in SAVED: if d.has(n): _put(S, n, d[n])
+	_unpack(S.ai, d.ai, ["S"])
+	for i in S.players.size():
+		var p: Dictionary = d.players[i]
+		_unpack(S.players[i], p, ["queues"])
+		for c: String in p.queues: if S.players[i].queues.has(c): _unpack(S.players[i].queues[c], p.queues[c])
+	for q: Dictionary in d.entities:
+		if not DB.buildings.has(q.kind) and not DB.units.has(q.kind): continue
+		var e := Ent.new()
+		_unpack(e, q)
+		e.def = DB.def_of(e.kind)
+		e.weapon = e.def.get("weapon", {})
+		S.entities.append(e)
+		S.by_id[e.id] = e
+		if not e.is_unit: S.mark_bld(e, e.id)
+	S.compute_visibility()
+	return S
 
 func _place_start() -> void:
 	for owner in 2:
@@ -574,7 +643,8 @@ func step(dt: float) -> void:
 	_win_t -= dt
 	if _win_t <= 0 and over == "":
 		_win_t = 1
-		if not _alive(1): over = "win"
+		if not mission.is_empty(): over = Campaign.check(self)
+		elif not _alive(1): over = "win"
 		elif not _alive(0): over = "loss"
 
 func _building_fx(dt: float) -> void:

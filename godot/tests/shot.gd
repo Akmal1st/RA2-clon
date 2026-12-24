@@ -1,6 +1,6 @@
 extends Node
 ## Oynali sinov: haqiqiy sichqoncha hodisalari bilan tanlash, yurgizish, qurish va jang; skrinshotlar va FPS.
-##   godot --path godot res://tests/shot.tscn        (rasmlar tests/output/ ga)
+##   npm run godot:shot        (rasmlar tests/output/ ga; "-- jang" yoki "-- menyu": bitta qism)
 
 var m: Node
 var fails := 0
@@ -12,11 +12,160 @@ func ok(c: bool, msg: String) -> void:
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://tests/output")
 	seed(5)
+	Store.dir = "res://tests/output/store_shot"   # haqiqiy saqlashlarga tegilmaydi
+	_clean()
 	m = load("res://main.tscn").instantiate()
 	add_child(m)
 	m.edge_scroll = false
 	await _wait(0.3)
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or "menyu" in args: await _menus()
+	if args.is_empty() or "jang" in args: await _battle()
+	_clean()
+	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
+	get_tree().quit(1 if fails else 0)
+
+func _clean() -> void:
+	if not DirAccess.dir_exists_absolute(Store.dir): return
+	for f in DirAccess.get_files_at(Store.dir): DirAccess.remove_absolute(Store.dir.path_join(f))
+
+func _press(text: String) -> void:
+	for b: Button in m.menu.find_children("*", "Button", true, false):
+		if b.text.begins_with(text) and b.is_visible_in_tree() and not b.disabled:
+			await _click(MOUSE_BUTTON_LEFT, b.get_global_rect().get_center())
+			await _wait(0.1)
+			return
+	ok(false, "tugma topilmadi: " + text)
+
+func _touch(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i; e.position = p * get_window().content_scale_factor; e.pressed = down
+	Input.parse_input_event(e)
+	await _wait(0.05)
+
+func _move(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i; e.position = p * get_window().content_scale_factor
+	Input.parse_input_event(e)
+	await _wait(0.03)
+
+func _tap(p: Vector2) -> void:
+	await _touch(0, p, true)
+	await _touch(0, p, false)
+
+func _at(e: Ent) -> Vector2:
+	return (U.to_screen(e.x, e.y, 7) - m.cam) * m.zoom
+
+func _menus() -> void:
 	_shot("menu")
+	for q in [["Statistika", "stats"], ["Sozlamalar", "settings"], ["Qöllanma", "help"], ["Yuklaş", "load"], ["Tezkor jang", "new"]]:
+		await _press(q[0])
+		ok(m.menu.page == q[1], "sahifa: " + q[0])
+		_shot("menu_" + q[1])
+		await _press("Orqaga")
+	await _press("Kampaniya")
+	_shot("menu_campaign")
+	await _press("1. Birinçi uçqun")
+	_shot("menu_briefing")
+	await _press("Boşlaş")
+	await _wait(0.4)
+	var S: Sim = m.S
+	ok(S != null and S.mission.id == "it1" and not m.menu.visible, "missiya boshlandi")
+	_shot("missiya")
+	# saqlash va yuklash
+	m.show_menu()
+	await _wait(0.15)
+	await _press("Saqlaş")
+	await _press("Saqlaş")
+	_shot("menu_save")
+	await _press("Orqaga")
+	var n := S.entities.size()
+	await _press("Yuklaş")
+	for b: Button in m.menu.find_children("*", "Button", true, false):
+		if b.text == "Yuklaş" and not b.disabled:
+			await _click(MOUSE_BUTTON_LEFT, b.get_global_rect().get_center())
+			break
+	await _wait(0.2)
+	S = m.S
+	ok(not m.menu.visible and S.entities.size() == n and S.mission.id == "it1", "saqlash va yuklash")
+	# missiya g'alabasi
+	for e in S.entities: if e.owner == 1: e.dead = true
+	S.mission.done[0] = true
+	await _wait(1.6)
+	ok(m.menu.page == "end" and Campaign.progress().stars.has("it1"), "missiya g'alabasi va yulduzlar")
+	_shot("menu_end")
+	await _press("Keyingi missiya")
+	ok(m.menu.page == "briefing", "keyingi missiya")
+	# telefon o'lchamida sensor
+	get_window().content_scale_factor = get_window().size.y / 540.0   # telefon: mantiqiy balandlik 540
+	await _wait(0.3)
+	m.new_game(4242, 48, 0, "normal", "arctic")
+	S = m.S
+	await _wait(0.3)
+	var u: Ent = null
+	for e in S.entities: if e.kind == "ltank" and e.owner == 0: u = e
+	await _tap(_at(u))
+	ok(m.touch and m.world.selected.keys() == [u.id], "sensor: tanlash")
+	await _tap(Vector2(450, 180))
+	ok(u.order == "move", "sensor: yurish")
+	var c0: Vector2 = m.cam
+	await _touch(0, Vector2(500, 250), true)
+	for i in 5: await _move(0, Vector2(500 - i * 20, 250 - i * 8))
+	await _touch(0, Vector2(420, 218), false)
+	ok(m.cam.distance_to(c0) > 40, "sensor: kamera surildi (%.0f)" % m.cam.distance_to(c0))
+	m.home()
+	await _touch(0, Vector2(400, 250), true)
+	await _touch(1, Vector2(500, 250), true)
+	for i in 6: await _move(1, Vector2(500 + i * 30, 250))
+	await _touch(1, Vector2(650, 250), false)
+	await _touch(0, Vector2(400, 250), false)
+	ok(m.zoom == 2.0, "sensor: ikki barmoq bilan yaqinlashtirish")
+	m.set_zoom(-1, Vector2(480, 270))
+	m.home()
+	await _wait(0.1)
+	await _tap(m._touch_btn.clear.get_global_rect().get_center())
+	ok(m.world.selected.is_empty(), "sensor: Bekor tugmasi")
+	await _tap(m._touch_btn.all.get_global_rect().get_center())
+	ok(m._own_units().size() == 5, "sensor: Hammasi tugmasi (%d)" % m._own_units().size())
+	await _tap(m._touch_btn.clear.get_global_rect().get_center())
+	# uzoq bosib surish: ramka
+	await _touch(0, Vector2(180, 40), true)
+	await _wait(0.5)
+	for i in 6: await _move(0, Vector2(180 + i * 95, 40 + i * 70))
+	await _touch(0, Vector2(655, 390), false)
+	ok(m._own_units().size() >= 3, "sensor: ramka (%d)" % m._own_units().size())
+	var pb: Vector2 = m.side._btn.power.get_global_rect().get_center()
+	await _tap(pb)
+	ok(S.players[0].queues.building.list == ["power"], "sensor: qurish")
+	_shot("telefon")
+	await _touch(0, pb, true)
+	await _wait(0.55)
+	await _touch(0, pb, false)
+	ok(S.players[0].queues.building.list.is_empty(), "sensor: uzoq bosib bekor qilish")
+	S.create_building(0, "power", S.starts[0].x - 5, S.starts[0].y)
+	S.create_building(0, "radar", S.starts[0].x - 5, S.starts[0].y + 4)
+	await _wait(0.3)
+	await _tap(m.side.mini.get_global_rect().get_center())
+	await _wait(0.2)
+	ok(m._radar.visible, "sensor: katta radar")
+	_shot("telefon_radar")
+	m.toggle_radar()
+	m.quit_to_menu()
+	ok(m.S == null and not Store.meta("auto").is_empty(), "asosiy menyu va avtosaqlash")
+	await _wait(0.2)
+	_shot("telefon_menu")
+	await _press("Oxirgi öyinni")
+	ok(m.S != null, "oxirgi o'yinni davom ettirish")
+	for q in ["campaign", "stats", "help", "new", "pause", "settings", "load"]:
+		m.menu.open(q)
+		await _wait(0.1)
+		var h: float = m.menu._box.get_parent().size.y
+		ok(h <= 540, "telefon: %s sahifasi sig'adi (%.0f)" % [q, h])
+		if q == "campaign" or q == "stats": _shot("telefon_" + q)
+	get_window().content_scale_factor = 1
+	await _wait(0.3)
+
+func _battle() -> void:
 	m.new_game(12345, 64, 0, "normal", "sky")
 	await _wait(0.4)
 	m.world.terrain.image().save_png("res://tests/output/terrain.png")
@@ -93,11 +242,8 @@ func _ready() -> void:
 	for e in S.entities: if e.owner == 1: Combat.kill(S, e, 0, null)
 	_fast(2)
 	await _wait(0.4)
-	ok(S.over == "win" and m._menu.visible, "g'alaba ekrani")
+	ok(S.over == "win" and m.menu.visible, "g'alaba ekrani")
 	_shot("galaba")
-	S.close()
-	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
-	get_tree().quit(1 if fails else 0)
 
 func _fast(sec: float) -> void:
 	for i in int(sec * 30): m.S.step(U.TICK)
@@ -107,6 +253,7 @@ func _wait(s: float) -> void:
 
 func _btn(b: MouseButton, p: Vector2, down: bool) -> void:
 	var e := InputEventMouseButton.new()
+	p *= get_window().content_scale_factor
 	e.button_index = b; e.pressed = down; e.position = p; e.global_position = p
 	Input.parse_input_event(e)
 

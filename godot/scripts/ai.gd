@@ -12,6 +12,8 @@ const PLAN: Array[Array] = [
 
 var S: Sim
 var enabled := true
+var mode := ""            # "off": qurmaydi va hujum qilmaydi, faqat himoyalanadi; "defend": hujum qilmaydi
+var wave_every := 60.0
 var attacked := Vector2.INF
 var attacked_t := -99.0
 var wave_size: int
@@ -111,6 +113,9 @@ func update(dt: float) -> void:
 	if _t > 0: return
 	_t = 1
 	var p := S.players[1]
+	if mode == "off":
+		_repair(p)
+		return
 	_update_vision()
 	var hq := _find("hq")
 	var base := hq
@@ -144,6 +149,9 @@ func update(dt: float) -> void:
 		p.credits += vq.progress
 		vq.list.push_front("mcv")
 		vq.progress = 0
+	_repair(p)
+
+func _repair(p: Player) -> void:
 	for e in S.entities:
 		if e.owner == 1 and not e.is_unit and not e.dead and e.hp < e.max_hp * 0.6 and p.credits > 500: e.repairing = true
 
@@ -310,12 +318,12 @@ func _army(p: Player, army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 	if not ships.is_empty() and S.time >= next_wave - 1:
 		var t := _target(Vector2(ships[0].x, ships[0].y), true)
 		if t != Vector2.INF: _send(ships, t)
-	if S.time >= next_wave and idle.size() >= wave_size:
+	if mode != "defend" and S.time >= next_wave and idle.size() >= wave_size:
 		var d: Dictionary = DB.c.DIFFICULTY[S.difficulty]
 		_send(idle, _target(base))
 		waves += 1
 		wave_size = mini(int(d.waveMax), wave_size + int(d.waveGrow))
-		next_wave = S.time + 60
+		next_wave = S.time + wave_every
 		S.alert("Duşman hujumga ötdi!")
 
 func _send(list: Array[Ent], t: Vector2) -> void:

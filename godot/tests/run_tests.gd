@@ -17,14 +17,103 @@ func h(a: Variant) -> int:
 
 func _ready() -> void:
 	seed(7)
+	Store.dir = "res://tests/output/store_%d" % OS.get_process_id()   # o'yinchining haqiqiy saqlashlariga tegilmaydi
 	var parts := OS.get_cmdline_user_args()
-	if parts.is_empty(): parts = PackedStringArray(["base", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	if parts.is_empty(): parts = PackedStringArray(["base", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
 	for p in parts:
 		if p == "base": _base()
+		elif p == "campaign": _campaign()
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
+	_clean_store()
 	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
 	get_tree().quit(1 if fails else 0)
+
+func _clean_store() -> void:
+	if not DirAccess.dir_exists_absolute(Store.dir): return
+	for f in DirAccess.get_files_at(Store.dir): DirAccess.remove_absolute(Store.dir.path_join(f))
+	DirAccess.remove_absolute(Store.dir)
+
+## Diskka saqlab qayta yuklash: holat aynan bir xil bo'lishi va o'yin davom etishi kerak
+func _reload(S: Sim, label: String) -> Sim:
+	S.compute_visibility()   # yuklashda tuman darhol yangilanadi
+	var t0 := Time.get_ticks_msec()
+	ok(Store.save_game("1", S, Vector2(5, 6)), label + ": yozilmadi")
+	var t1 := Time.get_ticks_msec()
+	var d := Store.load_game("1")
+	ok(not d.is_empty() and d.cam == Vector2(5, 6), label + ": o'qilmadi")
+	var S2 := Sim.restore(d.sim)
+	print("saqlash %s: %d obyekt, yozish %d ms, yuklash %d ms, %d KB" % [label, S.entities.size(), t1 - t0, Time.get_ticks_msec() - t1, FileAccess.get_file_as_bytes(Store._path("save_1")).size() / 1024])
+	var a := S.serialize()
+	var b := S2.serialize()
+	for k: String in a: ok(var_to_str(a[k]) == var_to_str(b[k]), label + ": yuklangandan keyin farq: " + k)
+	ok(S.bld == S2.bld and S.brg == S2.brg, label + ": band kataklar farq qiladi")
+	return S2
+
+func _campaign() -> void:
+	for g: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://tests/missions.json")):
+		var S := Sim.for_mission(Campaign.get_mission(g.id), "normal")
+		ok(S.entities.size() == g.ents.size(), "%s: obyektlar %d / %d" % [g.id, S.entities.size(), g.ents.size()])
+		for i in mini(S.entities.size(), g.ents.size()):
+			var e := S.entities[i]
+			var q: Array = g.ents[i]
+			ok(e.kind == q[0] and e.owner == int(q[1]) and is_equal_approx(e.x, q[2]) and is_equal_approx(e.y, q[3]) and e.floors == int(q[4]) and e.tag == q[5], "%s: %s %s,%s o'rniga %s" % [g.id, e.kind, e.x, e.y, q])
+		_run(S, 90)
+		ok(S.over != "loss", g.id + ": 90 soniyada mag'lubiyat")
+		var S2 := _reload(S, g.id)
+		S.close()
+		_run(S2, 10)
+		S2.close()
+	# Vazifa mantig'i
+	var t := func(id: String, f: Callable) -> String:
+		var S := Sim.for_mission(Campaign.get_mission(id), "normal")
+		f.call(S)
+		_run(S, 1.1)
+		var r := S.over + ":" + ",".join(S.mission.done.map(func(b: bool) -> String: return "1" if b else "0"))
+		S.close()
+		return r
+	var kill := func(S: Sim, f: Callable) -> void: for e in S.entities: if f.call(e): e.dead = true
+	var r: String = t.call("lg1", func(S: Sim) -> void: kill.call(S, func(e: Ent) -> bool: return e.owner == 1 and e.kind == "power"))
+	ok(r == "win:1,1", "destroyKind " + r)
+	r = t.call("lg1", func(S: Sim) -> void: S.time = 901)
+	ok(r.begins_with("loss"), "deadline " + r)
+	r = t.call("lg1", func(S: Sim) -> void: kill.call(S, func(e: Ent) -> bool: return e.owner == 0))
+	ok(r.begins_with("loss"), "lose units " + r)
+	r = t.call("it2", func(S: Sim) -> void: kill.call(S, func(e: Ent) -> bool: return e.tag == "protect"))
+	ok(r.begins_with("loss"), "protect " + r)
+	r = t.call("it2", func(S: Sim) -> void: S.time = 421)
+	ok(r == "win:1,1", "survive " + r)
+	r = t.call("it3", func(S: Sim) -> void: S._alive(0); for e in S.entities: if e.tag == "capture": e.owner = 0)
+	ok(r == ":1,0", "capture " + r)
+	r = t.call("lg2", func(S: Sim) -> void: S.players[0].stats.harvested = 7001.0)
+	ok(r == "win:1", "harvest " + r)
+	r = t.call("lg3", func(S: Sim) -> void: kill.call(S, func(e: Ent) -> bool: return e.tag == "target"))
+	ok(r == ":1,0", "destroyTag " + r)
+	# O'quv missiyasi: vazifalar ketma-ket
+	var S := Sim.for_mission(Campaign.get_mission("tut"), "normal")
+	S.create_building(0, "power", S.starts[0].x + 4, S.starts[0].y + 4)
+	_run(S, 1.5)
+	ok(not S.mission.done[1] and Campaign.hud(S).size() == 1, "o'quv: vazifa navbatsiz")
+	for e in S.entities.duplicate(): if e.kind == "mcv": ok(Economy.deploy(S, e), "ko'chma shtab joylashmadi")
+	_run(S, 5)
+	var hud := Campaign.hud(S)
+	ok(S.mission.done[0] and S.mission.done[1] and not S.mission.done[2] and hud.size() == 3 and hud[2].hint != "", "o'quv: ketma-ketlik")
+	S.close()
+	# Progress va statistika
+	S = Sim.for_mission(Campaign.get_mission("it1"), "hard")
+	ok(not Campaign.unlocked("it2"), "it2 boshida ochiq")
+	S.over = "win"
+	Campaign.record(S)
+	Store.record_result(S)
+	ok(Campaign.unlocked("it2") and Campaign.progress().stars.it1 == 3 and Campaign.next("it1").id == "it2" and Campaign.next("tut").id == "it1", "progress")
+	var p := Store.profile()
+	ok(p.wins == 1 and p.history.size() == 1, "statistika")
+	S.close()
+	# Buzilgan fayl o'yinni yiqitmaydi
+	var f := FileAccess.open(Store._path("save_2"), FileAccess.WRITE)
+	f.store_string("buzilgan")
+	f.close()
+	ok(Store.load_game("2").is_empty() and Store.load_game("3").is_empty(), "buzilgan saqlash")
 
 func _base() -> void:
 	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden.json"))
@@ -218,6 +307,11 @@ func _ai(colony: String) -> void:
 	var lab := labs.filter(func(k: String) -> bool: return kinds.has(k))
 	var own: String = {arctic = "cryo", sky = "drone", port = "seafort", oasis = "medic", fort = "howitzer", caravan = "rtruck"}[colony]
 	print("AI %s: tex %d s, lab %s, %s x%d, to'lqin %d, over '%s', qadam o'rtacha %.1f ms, eng yomoni %.0f ms" % [colony, tech, lab, own, kinds.get(own, 0), S.ai.waves, S.over, (Time.get_ticks_msec() - t0) / 7200.0, worst / 1000.0])
+	S.create_unit(0, "htank", 300, 300)
+	var S2 := _reload(S, "ai " + colony)
+	S2.over = ""
+	_run(S2, 5)
+	S2.close()
 	ok(tech > 0, colony + ": Tadqiqot markazi qurilmadi")
 	ok(lab.size() >= 2, colony + ": laboratoriya obyektlari kam")
 	ok(own == "seafort" or kinds.has(own), colony + ": koloniya obyekti yo'q")

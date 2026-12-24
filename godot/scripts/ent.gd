@@ -15,6 +15,7 @@ var armor: String
 var sight: float          # katak
 var weapon: Dictionary    # bo'sh bo'lsa qurolsiz
 var dead := false
+var tag := ""             # kampaniya vazifasi belgisi
 var tdir: float
 var cool := 0.0
 var target := 0

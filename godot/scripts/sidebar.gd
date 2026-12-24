@@ -8,7 +8,7 @@ signal super_clicked
 signal menu_clicked
 
 const TABS := {
-	building = ["Bino", "Q"], defense = ["Himoya", "T"], infantry = ["Robot", "W"], vehicle = ["Texnika", "E"], airsea = ["Havo", "R"]}
+	building = ["Binolar", "Q"], defense = ["Mudofaa", "T"], infantry = ["Piyoda", "W"], vehicle = ["Texnika", "E"], airsea = ["Havo", "R"]}
 const UNIT_TABS := {
 	infantry = ["rifle", "engineer", "rocket", "grenad", "sniper", "shadow", "guard", "medic"],
 	vehicle = ["harvester", "scout", "ltank", "mcv", "arty", "htank", "laser", "flame", "cryo", "rtruck"],
@@ -17,6 +17,7 @@ const UNIT_TABS := {
 var S: Sim
 var mini := Minimap.new()
 var tab := "building"
+var touch := false
 var _credits := Label.new()
 var _clock := Label.new()
 var _power := Label.new()
@@ -72,7 +73,7 @@ func _init() -> void:
 			sb.content_margin_bottom = 5
 			b.add_theme_stylebox_override(st, sb)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_font_size_override("font_size", 9)
 		b.pressed.connect(set_tab.bind(k))
 		tabs.add_child(b)
 		_tab_btn[k] = b
@@ -163,6 +164,11 @@ func refresh(selected: Array[Ent]) -> void:
 		b.note = "PUL YÖQ" if head and p.credits < 1 else ""
 		b.tooltip_text = "%s — $%d\n%s%s%s" % [b.title, b.cost, DB.def_of(k).desc, _unlocks(k), "\n" + why if why != "" else ""]
 		b.queue_redraw()
+	var compact := size.y < 620   # telefon ekrani
+	mini.custom_minimum_size.y = 84 if compact else 110
+	_info.custom_minimum_size.y = 50 if compact else 96
+	_info.max_lines_visible = 3 if compact else 8
+	_info.add_theme_font_size_override("font_size", 11 if compact else 12)
 	_info.text = _info_text(selected)
 	_refresh_actions(selected)
 
@@ -175,6 +181,7 @@ func _draw_bar() -> void:
 	_bar.draw_rect(Rect2(_bar.size.x * p.power_used / m - 2, 0, 2, _bar.size.y), Color("ff8a6a"))
 
 func _info_text(sel: Array[Ent]) -> String:
+	if sel.is_empty() and touch: return "Birlikni bosing yoki «Hammasi» bilan tanlang. Yerni bosiş: yuriş, duşmanni bosiş: hujum. Ikonkani uzoq bosiş: bekor qiliş"
 	if sel.is_empty(): return "Çap tugma: tanlaş, ramka\nÖng tugma: buyruq, sudrab kamera\nA yoki Ctrl+öng: hujumkor yuriş\nS: töxta, D: ştab joylaştiriş, H: baza\nCtrl+1..9: guruh saqlaş"
 	if sel.size() > 1:
 		var cnt := {}
@@ -199,7 +206,7 @@ func _refresh_actions(sel: Array[Ent]) -> void:
 		else: b = e
 	if units:
 		a = [["stop", "Töxta"], ["amove", "Hujum"]]
-		if sel.any(func(e: Ent) -> bool: return e.kind == "mcv"): a.append(["deploy", "Joylaştir"])
+		if sel.any(func(e: Ent) -> bool: return e.kind == "mcv"): a.append(["deploy", "Joylaştiriş"])
 	elif b:
 		if b.kind == "house":
 			if not b.garrison.is_empty(): a = [["evac", "Çiqariş"]]

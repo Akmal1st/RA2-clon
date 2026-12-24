@@ -7,7 +7,7 @@ import { writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = root + 'godot/';
-// Qismlar: node tools/godot-export.mjs [config] [golden] [duels] [ui] [sprites] (standart: hammasi). Bir-biriga bog'liq emas, parallel ishlatsa bo'ladi.
+// Qismlar: node tools/godot-export.mjs [config] [golden] [duels] [campaign] [sounds] [ui] [sprites] (standart: hammasi). Bir-biriga bog'liq emas, parallel ishlatsa bo'ladi.
 const parts = process.argv.slice(2), want = (k) => !parts.length || parts.includes(k);
 const b = await chromium.launch();
 const p = await b.newPage();
@@ -48,6 +48,49 @@ const golden = await p.evaluate(() => {
 writeFileSync(out + 'tests/golden.json', JSON.stringify(golden));
 }
 
+if (want('campaign')) {
+const c = await p.evaluate(() => ({
+  data: { CHAPTERS: TB.Campaign.CHAPTERS, MISSIONS: TB.Campaign.MISSIONS },
+  golden: TB.Campaign.MISSIONS.map((m) => ({ id: m.id, ents: TB.Game.newMission(m, 'normal').entities.map((e) => [e.kind, e.owner, e.x, e.y, e.floors || 1, e.tag || '']) })),
+}));
+writeFileSync(out + 'data/campaign.json', JSON.stringify(c.data, null, 1));
+writeFileSync(out + 'tests/missions.json', JSON.stringify(c.golden));
+}
+if (want('sounds')) {
+// js/audio.js dagi sintez kodi OfflineAudioContext ichida ishlatiladi: ovozlar JS bilan bir xil. Balandlik 0.6 (JS standarti).
+const { readFileSync, mkdirSync } = await import('node:fs');
+const src = readFileSync(new URL('../js/audio.js', import.meta.url), 'utf8');
+const DUR = { mg: 0.12, shell: 0.3, rocket: 0.45, arty: 0.5, boom: 0.75, bigboom: 1.45, laser: 0.3, flame: 0.3, click: 0.1, select: 0.16, move: 0.19,
+  attack: 0.22, ready: 0.5, place: 0.35, alert: 0.68, error: 0.2, cash: 0.09, win: 1.0, lose: 1.3 };
+const wavs = await p.evaluate(async ([src, DUR]) => {
+  const SR = 22050, STEP = 0.26, LOOP = 32, res = {};
+  const render = async (dur, use) => {
+    const ctx = new OfflineAudioContext(1, Math.ceil(dur * SR), SR);
+    let now = 0, tick = null;
+    Object.defineProperty(ctx, 'currentTime', { get: () => now });
+    const tb = {};
+    new Function('window', 'TB', 'setInterval', src)({ AudioContext: function () { return ctx; } }, tb, (f) => { tick = f; return 1; });
+    tb.Audio.init();
+    use(tb.Audio, (t) => { now = t; tick(); });
+    return (await ctx.startRendering()).getChannelData(0);
+  };
+  const pcm = (a) => Array.from(a, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+  for (const k in DUR) res[k] = pcm(await render(DUR[k], (A) => A.play(k)));
+  // Musiqa: ikki aylanma yozilib, ikkinchisi olinadi (halqa ulanishi sezilmasin)
+  const L = Math.round(STEP * LOOP * SR);
+  const m = await render(STEP * LOOP * 2, (A, at) => { A.startMusic(); for (let i = 0; i < LOOP * 2; i++) at(i * STEP); });
+  res.music = pcm(m.slice(L, L * 2));
+  return res;
+}, [src, DUR]);
+mkdirSync(out + 'data/sounds', { recursive: true });
+for (const k in wavs) {
+  const d = Int16Array.from(wavs[k]), h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + d.byteLength, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(22050, 24); h.writeUInt32LE(44100, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.byteLength, 40);
+  writeFileSync(out + `data/sounds/${k}.wav`, Buffer.concat([h, Buffer.from(d.buffer)]));
+  console.log(k, 'cho\'qqi', (d.reduce((a, v) => Math.max(a, Math.abs(v)), 0) / 32767).toFixed(2));
+}
+}
 if (want('duels')) {
 // Teng narxli duellar ($6000): 3 xarita x 4 takror, o'rtacha (A qoldig'i - B qoldig'i) / 6000. tests/balance.mjs dagi usul.
 const DUELS = [['htank', 'htank'], ['laser', 'htank'], ['flame', 'htank'], ['laser', 'flame'], ['cryo', 'htank'], ['rtruck', 'arty'], ['heli', 'ltank'],

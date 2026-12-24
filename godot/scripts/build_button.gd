@@ -12,6 +12,8 @@ var progress := -1.0     # 0..1 yoki -1 (navbat boshida emas)
 var ready_ := false
 var count := 0
 var note := ""
+var _down := Vector2.INF  # sensor: barmoq bosilgan joy va vaqt
+var _down_t := 0
 
 func _init(k: String, f: int) -> void:
 	kind = k
@@ -19,12 +21,20 @@ func _init(k: String, f: int) -> void:
 	cost = Economy.cost_of(k)
 	title = DB.def_of(k).name
 	custom_minimum_size = Vector2(68, 72)
+	mouse_filter = MOUSE_FILTER_PASS   # ro'yxatni barmoq bilan surish uchun
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _gui_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index <= 2:
-		pressed.emit(kind, ev.button_index, ev.shift_pressed)
-		accept_event()
+	if not (ev is InputEventMouseButton) or ev.button_index > 2: return
+	if ev.device == InputEvent.DEVICE_ID_EMULATION:
+		# Sensor: qo'yib yuborilganda ishlaydi, uzoq bosish — bekor qilish, surish — ro'yxatni aylantirish
+		if ev.pressed:
+			_down = ev.global_position
+			_down_t = Time.get_ticks_msec()
+		elif _down != Vector2.INF:
+			if ev.global_position.distance_to(_down) < 12: pressed.emit(kind, 2 if Time.get_ticks_msec() - _down_t > 450 else 1, false)
+			_down = Vector2.INF
+	elif ev.pressed: pressed.emit(kind, ev.button_index, ev.shift_pressed)
 
 func _draw() -> void:
 	var font := get_theme_default_font()

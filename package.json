@@ -12,7 +12,7 @@
     "godot": "godot --path godot",
     "godot:export": "node tools/godot-export.mjs && godot --headless --path godot --import",
     "godot:test": "sh tools/godot-test.sh",
-    "godot:shot": "godot --path godot res://tests/shot.tscn",
+    "godot:shot": "godot --audio-driver Dummy --path godot res://tests/shot.tscn",
     "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {
