@@ -1,0 +1,23 @@
+{
+ "UNITS": {
+  "grenad": {"cost": 300, "weapon": {"dmg": 34, "splash": 0.7, "minRange": 1.5}, "strong": ["guard", "rocket", "rifle"], "weak": ["laser", "flame", "arty"]},
+  "ltank": {"speed": 74, "sight": 7, "weapon": {"dmg": 39, "rate": 1.25}, "strong": ["sniper", "scout", "arty"], "weak": ["rifle", "rocket", "grenad"]},
+  "scout": {"sight": 9, "weapon": {"dmg": 20}, "strong": ["heli", "rocket", "rifle"], "weak": ["htank", "ltank", "guard"]},
+  "arty": {"hp": 170, "weapon": {"minRange": 4}, "strong": ["rifle", "grenad", "guard"], "weak": ["ltank", "htank", "laser"]},
+  "rocket": {"weapon": {"dmg": 52}, "strong": ["heli", "htank", "laser"], "weak": ["rifle", "guard", "grenad"]},
+  "sniper": {"weapon": {"rate": 2.4}, "strong": ["guard", "rocket", "rifle"], "weak": ["scout", "ltank", "htank"]},
+  "rtruck": {"weapon": {"reload": 6}, "strong": ["heli", "sniper", "arty"], "weak": ["rifle", "guard", "rocket"]},
+  "rifle": {"strong": ["rocket", "ltank"], "weak": ["grenad", "guard", "flame"]},
+  "guard": {"strong": ["rifle", "rocket", "scout"], "weak": ["sniper", "grenad", "laser"]},
+  "htank": {"strong": ["scout", "arty", "sniper"], "weak": ["rocket", "heli"]},
+  "laser": {"strong": ["arty", "guard", "grenad"], "weak": ["rocket", "heli", "ltank"]},
+  "flame": {"strong": ["rifle", "guard", "arty"], "weak": ["laser", "heli"]},
+  "cryo": {"strong": ["rifle", "guard", "arty"], "weak": ["rocket", "heli"]},
+  "heli": {"strong": ["htank", "laser", "arty"], "weak": ["rocket", "scout", "rtruck"]}
+ },
+ "WARHEAD": {
+  "laser": {"robot": 0.65, "none": 0.65},
+  "bullet": {"light": 0.5},
+  "artillery": {"light": 0.6}
+ }
+}

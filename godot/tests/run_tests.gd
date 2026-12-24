@@ -25,6 +25,7 @@ func _ready() -> void:
 		elif p == "campaign": _campaign()
 		elif p == "control": _control()
 		elif p == "terrain": _terrain()
+		elif p.begins_with("matrix="): _matrix(int(p.get_slice("=", 1)), p.get_slice(":", 1).split(",") if ":" in p else PackedStringArray())
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
 	_clean_store()
@@ -413,51 +414,80 @@ func _open_field(S: Sim) -> Vector2i:
 
 ## Teng narxli duellar natijasi JS bilan yaqin bo'lishi kerak
 func _duels(shard: int) -> void:
+	DB.load_data(false)   # JS balansi: bu yerda jang kodi solishtiriladi
+	var sims := _duel_sims()
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/duels.json"))
+	for ri in range(shard, rows.size(), 3):
+		var r: Array = rows[ri]
+		var v := _duel(sims, r[0], r[1], 12)
+		ok(absf(v - r[2]) < 0.3, "duel %s/%s JS dan uzoq" % [r[0], r[1]])
+		print("duel %-7s %-7s Godot %+.2f  JS %+.2f" % [r[0], r[1], v, r[2]])
+	for S in sims: S.close()
+	DB.load_data(true)
+
+func _duel_sims() -> Array[Sim]:
 	var sims: Array[Sim] = []
 	for i in 3:
 		sims.append(Sim.new(i + 1, 64))   # xarita JS etalonidagidek, faqat joy ustunligi o'chiriladi
 		sims[i].relief = false
 		sims[i].cover.fill(0)
-	for S in sims:
+		var S := sims[i]
 		for e in S.entities:
 			if not e.is_unit and e.kind != "hq": S.mark_bld(e, 0)
 		S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
 		for e in S.entities: e.hp = 1e9
-	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/duels.json"))
-	for ri in range(shard, rows.size(), 3):
-		var r: Array = rows[ri]
-		var sum := 0.0
-		for n in 12:
-			var S := sims[n % 3]
-			S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
-			S.projectiles.clear()
-			S.effects.clear()
-			var c := _open_field(S)
-			var side: Array[Array] = [[], []]
-			for o in 2:
-				var cost: float = DB.units[r[o]].cost
-				for i in maxi(1, U.jround(6000 / cost)): side[o].append(S.create_unit(o, r[o], (c.x + o * 11 + i % 3 * 0.8) * 32, (c.y - 2 + i / 3 * 0.8) * 32))
-			S.explored.fill(1)
-			S.visible.fill(1)
-			S.visible_ai.fill(1)
-			var all: Array = side[0] + side[1]
-			for t in 3600:
-				var alive: Array[int] = [0, 0]
-				for u: Ent in all:
-					if u.dead: continue
-					alive[u.owner] += 1
-					if u.order == "idle": S.order_move(u, (c.x + (0 if u.owner else 12)) * 32, c.y * 32, true)
-				if alive[0] == 0 or alive[1] == 0: break
-				for e in S.entities:
-					if e.is_unit and not e.dead: Combat.update_unit(S, e, 0.05)
-				S.separate()
-				Combat.update_projectiles(S, 0.05)
-				S.time += 0.05
+	return sims
+
+## Teng pulga duel: +1 — a yo'qotishsiz yutdi, -1 — b. swap: tomonlar har safar almashadi
+func _duel(sims: Array[Sim], a: String, b: String, times: int, swap := false) -> float:
+	var sum := 0.0
+	for n in times:
+		var S := sims[n % 3]
+		var flip := swap and n % 2 == 1
+		var r: Array[String] = [a, b]
+		if flip: r.reverse()
+		S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
+		S.projectiles.clear()
+		S.effects.clear()
+		var c := _open_field(S)
+		var side: Array[Array] = [[], []]
+		for o in 2:
+			var cost: float = DB.units[r[o]].cost
+			for i in maxi(1, U.jround(6000 / cost)): side[o].append(S.create_unit(o, r[o], (c.x + o * 11 + i % 3 * 0.8) * 32, (c.y - 2 + i / 3 * 0.8) * 32))
+		S.explored.fill(1)
+		S.visible.fill(1)
+		S.visible_ai.fill(1)
+		var all: Array = side[0] + side[1]
+		for t in 3600:
+			var alive: Array[int] = [0, 0]
 			for u: Ent in all:
-				if not u.dead: sum += (-1.0 if u.owner else 1.0) * u.def.cost * u.hp / u.max_hp / 6000
-		var v := sum / 12
-		ok(absf(v - r[2]) < 0.3, "duel %s/%s JS dan uzoq" % [r[0], r[1]])
-		print("duel %-7s %-7s Godot %+.2f  JS %+.2f" % [r[0], r[1], v, r[2]])
+				if u.dead: continue
+				alive[u.owner] += 1
+				if u.order == "idle": S.order_move(u, (c.x + (0 if u.owner else 12)) * 32, c.y * 32, true)
+			if alive[0] == 0 or alive[1] == 0: break
+			for e in S.entities:
+				if e.is_unit and not e.dead: Combat.update_unit(S, e, 0.05)
+			S.separate()
+			Combat.update_projectiles(S, 0.05)
+			S.time += 0.05
+		var res := 0.0
+		for u: Ent in all:
+			if not u.dead: res += (-1.0 if u.owner else 1.0) * u.def.cost * u.hp / u.max_hp / 6000
+		sum += -res if flip else res
+	return sum / times
+
+## Quruqlikdagi jangovar birliklarning teng puldagi to'liq jadvali (o'z balansi bilan)
+const FIGHTERS: Array[String] = ["rifle", "rocket", "grenad", "sniper", "shadow", "guard", "scout", "ltank", "htank", "arty", "laser", "flame", "cryo", "rtruck", "heli"]
+## only: faqat shu birliklar qatnashgan juftlar (sozlash paytida tezroq)
+func _matrix(shard: int, only := PackedStringArray()) -> void:
+	var sims := _duel_sims()
+	var k := 0
+	for i in FIGHTERS.size():
+		for j in range(i + 1, FIGHTERS.size()):
+			if not only.is_empty() and not only.has(FIGHTERS[i]) and not only.has(FIGHTERS[j]): continue
+			k += 1
+			if k % 9 != shard: continue
+			print("juft %s %s %.2f" % [FIGHTERS[i], FIGHTERS[j], _duel(sims, FIGHTERS[i], FIGHTERS[j], 6, true)])
 	for S in sims: S.close()
 
 ## AI 12 daqiqa o'ynaydi: Tadqiqot markazi va laboratoriya obyektlarigacha yetishi kerak (tests/balance.mjs dagi kabi)

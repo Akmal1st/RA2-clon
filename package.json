@@ -12,6 +12,7 @@
     "godot": "godot --path godot",
     "godot:export": "node tools/godot-export.mjs && godot --headless --path godot --import",
     "godot:test": "sh tools/godot-test.sh",
+    "godot:balance": "rm -f godot/tests/output/matrix=*.log; sh tools/godot-test.sh matrix=0 matrix=1 matrix=2 matrix=3 matrix=4 matrix=5 matrix=6 matrix=7 matrix=8 && python3 tools/godot-balance.py",
     "godot:shot": "godot --audio-driver Dummy --path godot res://tests/shot.tscn",
     "test:smoke": "node tests/smoke.mjs"
   },
