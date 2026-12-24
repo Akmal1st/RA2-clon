@@ -37,7 +37,7 @@
   // zMin/zMax -- xaritadagi eng past va baland darajalar (piksel), qidiruv oralig'i.
   function surfaceAt(sx, sy, W, H, T, heightAt, zMin, zMax) {
     const sHi = 2 * (sy + zMax), sLo = 2 * (sy + zMin);
-    for (let s = sHi; s >= sLo; s -= 0.5) {
+    for (let s = sHi; s >= sLo; s -= 1) {
       const z = s / 2 - sy;
       const wx = (s + sx) / 2, wy = (s - sx) / 2;
       const tx = Math.floor(wx / T), ty = Math.floor(wy / T);

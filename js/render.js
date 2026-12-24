@@ -593,6 +593,13 @@ TB.R = (function () {
           // relief: tepa/devor yuzasi ko'rinish nuri bilan aniqlandi; eski devor chizilmaydi
           const lv = relW.idx >= 0 ? TB.reliefH(S, relW.idx) : 0;
           if (!isW && !relW.wall) {
+            // tepalik devori tagida yarim katakcha soya (pastki tomonda, devorga yaqin)
+            const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
+            const fxr = wx - tx0 * T, fyr = wy - ty0 * T;
+            const hAtT = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= Hh) ? -9 : TB.reliefH(S, ty * W + tx);
+            if ((fxr > T - 16 && hAtT(tx0 + 1, ty0) > lv) || (fyr > T - 16 && hAtT(tx0, ty0 + 1) > lv)) col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0];
+            // tepalikning orqa qirrasi: ingichka kontur (pastki qo'shni past bo'lsa)
+            if (lv >= 1 && ((fxr < 1.5 && hAtT(tx0 - 1, ty0) < lv) || (fyr < 1.5 && hAtT(tx0, ty0 - 1) < lv))) col = INK_LINE;
             const f = lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1;
             col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // past yer: siyrak diagonal grafit shtrix (suv emas)
