@@ -720,7 +720,7 @@ TB.R = (function () {
     for (const [x, y] of order) {
       for (let k = 0; k < 2; k++) {
         const wx = (x + 0.3 + H(x, y, 30 + k) * 0.5) * T, wy = (y + 0.3 + H(x, y, 40 + k) * 0.5) * T;
-        const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY);
+        const sx = Math.round(wx - wy - TOX), sy = Math.round((wx + wy) / 2 - TOY - (RELIEF ? TB.Lift.liftPx(TB.reliefH(S, y * W + x)) : 0));
         const v = Math.floor(H(x, y, 50 + k) * 6);
         const sc = Math.round((0.9 + H(x, y, 60 + k) * 0.5) * 4) / 4;
         const sp = TB.STYLE_I ? flatRockSprite(v, sc) : TB.VX.sprite('vrock|' + v + '|' + sc, () => TB.VX.render(TB.VXM.nature('rock', v), H(v, 1, 9) * 6, 2, 1, { scale: sc }));
@@ -881,8 +881,14 @@ TB.R = (function () {
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
       if (S.terrain[y * W + x] !== 4) continue;
       const n = 1 + Math.floor(H(x, y, 70) * 2.2);
+      // ink: suv qirg'og'idagi daraxt suvdan uzoqroq chiziladi (sprite suv ustiga chiqmasin)
+      let awX = 0, awY = 0;
+      if (TB.STYLE_I) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < W && yy < Hh && S.terrain[yy * W + xx] === TB.T.WATER) { awX -= dx; awY -= dy; }
+      }
       for (let k = 0; k < n; k++) {
-        trees.push({ x: (x + 0.2 + H(x, y, 71 + k) * 0.6) * T, y: (y + 0.2 + H(x, y, 75 + k) * 0.6) * T, v: Math.floor(H(x, y, 80 + k) * 4), s: 0.75 + H(x, y, 85 + k) * 0.45, tile: y * W + x });
+        trees.push({ x: (x + 0.2 + H(x, y, 71 + k) * 0.6 + awX * 0.3) * T, y: (y + 0.2 + H(x, y, 75 + k) * 0.6 + awY * 0.3) * T, v: Math.floor(H(x, y, 80 + k) * 4), s: 0.75 + H(x, y, 85 + k) * 0.45, tile: y * W + x });
       }
     }
 
@@ -1604,17 +1610,32 @@ TB.R = (function () {
     const key = v + '|' + sc;
     let sp = flatRockCache.get(key);
     if (sp) return sp;
-    const c = document.createElement('canvas'); c.width = 40; c.height = 30;
-    const g = c.getContext('2d'); const R = TB.U.rng(300 + v);
-    const INK = '#1e2022', PAPER = '#f2f0eb';
-    g.fillStyle = 'rgba(30,32,34,0.2)'; g.beginPath(); g.ellipse(21, 25, 15, 4, 0, 0, Math.PI * 2); g.fill();
-    const pts = []; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; const r = 12 + R() * 4; pts.push([20 + Math.cos(a) * r, 18 + Math.sin(a) * r * 0.6]); }
-    g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-    g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
-    g.save(); g.clip(); g.strokeStyle = INK; g.lineWidth = 1;
-    for (let x = 18; x < 36; x += 4) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x - 8, 26); g.stroke(); }
+    const c = document.createElement('canvas'); c.width = 44; c.height = 36;
+    const g = c.getContext('2d');
+    const INK = '#1e2022', PAPER = '#f2f0eb', SIDE = '#c9c4b5';
+    const shape = v % 4, R = TB.U.rng(300 + v);
+    const n = shape === 0 ? 7 : shape === 1 ? 5 : shape === 2 ? 9 : 6;
+    const baseR = shape === 1 ? 13 : 12, squash = shape === 3 ? 0.45 : 0.6;
+    const hgt = shape === 2 ? 11 : 8;
+    // yerdagi soya
+    g.fillStyle = 'rgba(30,32,34,0.22)'; g.beginPath(); g.ellipse(22, 31, 16, 4, 0, 0, Math.PI * 2); g.fill();
+    // ustki tekis tepa: notekis qirrali ko'pburchak
+    const top = [];
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + (R() - 0.5) * 0.4; const r = baseR * (0.75 + R() * 0.35); top.push([22 + Math.cos(a) * r, 22 - hgt + Math.sin(a) * r * squash]); }
+    // yon yuz: ustki tepa pastga hgt ga ko'chirilgan, pastki qirra bo'yicha
+    const bottom = top.map(([x, y]) => [x, y + hgt]);
+    g.beginPath(); top.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+    for (let k = bottom.length - 1; k >= 0; k--) g.lineTo(bottom[k][0], bottom[k][1]);
+    g.closePath(); g.fillStyle = SIDE; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    // yon yuzga shtrix (diagonal, siyrak)
+    g.save(); g.beginPath(); g.moveTo(top[0][0], top[0][1]); top.forEach(([x, y]) => g.lineTo(x, y)); bottom.slice().reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.clip();
+    g.strokeStyle = INK; g.lineWidth = 1;
+    for (let x = 4; x < 42; x += 4) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x - 6, 34); g.stroke(); }
     g.restore();
-    sp = { c, ox: 20 * sc, oy: 22 * sc, sh: null };
+    // ochiq ustki yuza
+    g.beginPath(); top.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+    sp = { c, ox: 22 * sc, oy: 30 * sc, sh: null };
     sp.sh = sp;
     flatRockCache.set(key, sp);
     return sp;
@@ -1804,7 +1825,7 @@ TB.R = (function () {
     };
     // Piksel-art rejimda bitta obyektni chizish (sh = true: faqat soyasi niqobga qo'shiladi)
     const pxItem = (it, sh) => {
-      if (it.tree) { if (TB.NOTREE) return; const t = it.tree, [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); return; }
+      if (it.tree) { if (TB.NOTREE) return; const t = it.tree; LIFT_NOW = liftOf(t.x, t.y); const [x, y] = L(t.x, t.y); putSp(g, treeSprite(t.v, t.s, Z), x, y, sh); LIFT_NOW = 0; return; }
       const e = it.e;
       if (TB.NOBLD && e.t === 'b') return;
       if (e.t === 'b' && drawSprBuilding(g, e, L, sh)) return;
