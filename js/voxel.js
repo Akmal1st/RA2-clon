@@ -118,7 +118,11 @@ TB.VX = (function () {
     2: { r: ['#2c271e', '#4a4232', '#6a5f4a', '#8c7f66', '#ad9f84'], b: ['#3a3226', '#5e5342', '#837560', '#a8987d', '#cbbb9e'] },
   };
   // "Quyoshli tosh" sinov uslubi (docs/yangi-uslub.md): ?uslub=quyosh bilan yoqiladi
-  const STYLE = ((location.search.match(/[?&]uslub=(\w+)/) || [])[1]) || '';
+  // Uslub: avval ?uslub= (sinov), keyin sozlamalardagi tanlov (style: 'ink' yoki bo'sh = klassik)
+  const URL_STYLE = ((location.search.match(/[?&]uslub=(\w+)/) || [])[1]) || '';
+  let SAVED_STYLE = '';
+  try { SAVED_STYLE = (TB.Storage && TB.Storage.settings().style) || ''; } catch (e) { SAVED_STYLE = ''; }
+  const STYLE = URL_STYLE || (SAVED_STYLE === 'ink' ? 'ink' : '');
   const STYLE_Q = STYLE === 'quyosh', STYLE_T = STYLE === 'terrakota', STYLE_I = STYLE === 'ink';
   TB.STYLE = STYLE; TB.STYLE_Q = STYLE_Q; TB.STYLE_T = STYLE_T; TB.STYLE_I = STYLE_I;
   // Ramp rangini iliq zaytun tonga o'tkazadi va biroz yoritadi
