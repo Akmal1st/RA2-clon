@@ -509,6 +509,8 @@ body.ink #tabs button.active svg { color: #f2f0eb; }
   #tabs { padding: 0; gap: 0; }
   #tabs button { border-radius: 0; }
   #buildgrid { padding: 6px 4px; }
+  /* #sidebar > #buildgrid (ikki id) umumiy qoidadan kuchliroq: gorizontal surish shu yerda ochiladi */
+  #sidebar > #buildgrid { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
 }
 @media (max-width: 760px) and (orientation: portrait) { body.ink #sidebar { border-left: 0; border-right: 0; } }
 /* ink: bildirishnoma qog'oz uslubida; yetmaydi ogohlantirishi qizil */

@@ -64,6 +64,14 @@ for (const [name, orient] of [['Pixel 7', 'portrait'], ['Pixel 7 landscape', 'la
   await page.tap('#touchbar [data-tact=all]');
   const n = await page.evaluate(() => TB.UI.ui.selected.size);
   if (n < 3) fail(orient + ': "Hammasi" tanlamadi: ' + n);
+  // 4b. Telefon (portret): obyektlar qatorini gorizontal surish (kartochkalar yonga suriladi)
+  if (orient === 'portrait') {
+    const row = await page.evaluate(() => { const b = document.querySelector('#buildgrid .bbtn').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const sl0 = await page.evaluate(() => document.querySelector('#buildgrid').scrollLeft);
+    await drag(row.x, row.y, row.x - 200, row.y);
+    const sl1 = await page.evaluate(() => document.querySelector('#buildgrid').scrollLeft);
+    if (sl1 - sl0 < 40) fail(orient + ': obyektlar qatori surilmadi (scrollLeft ' + sl0 + ' → ' + sl1 + ')');
+  }
   // 5. Bino qurish: elektr stansiyasi tugmasini bosish
   await page.tap('.bbtn[data-kind=power]');
   const q = await page.evaluate(() => TB.UI.state.players[0].queues.building.list.slice());
