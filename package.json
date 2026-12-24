@@ -9,6 +9,10 @@
     "test": "node tests/smoke.mjs && node tests/campaign.mjs && node tests/touch.mjs && node tests/pathfinding.mjs && node tests/techtree.mjs && node tests/layout.mjs && node tests/balance.mjs",
     "fetch-assets": "sh tools/fetch-kenney.sh",
     "build-fx": "python3 tools/build-fx.py",
+    "godot": "godot --path godot",
+    "godot:export": "node tools/godot-export.mjs && godot --headless --path godot --import",
+    "godot:test": "godot --headless --path godot --import && godot --headless --path godot res://tests/tests.tscn",
+    "godot:shot": "godot --path godot res://tests/shot.tscn",
     "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {

@@ -87,6 +87,16 @@ npm run fetch-assets   # Kenney kutubxonasini .kenney/ ga yuklaydi (git sparse c
 npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 ```
 
+## Godot versiyasi (`godot/`, ishlab chiqilmoqda)
+
+Godot 4.7, GDScript, `gl_compatibility`. JS versiyasi asosiy bo'lib qoladi; Godot uning ma'lumotlaridan foydalanadi.
+
+- **Holati:** 1-bosqich tayyor (xarita, yer, sprite'lar, kamera, mini-xarita, tanlash, harakat). Keyin: 2) iqtisod, qurilish, jang, tuman, AI; 3) koloniyalar, superqurollar, kampaniya, saqlash, ovoz, sensorli boshqaruv.
+- **Buyruqlar:** `npm run godot` (o'yin), `npm run godot:test` (oynasiz sinov), `npm run godot:shot` (oynali sinov, rasmlar `godot/tests/output/`), `npm run godot:export` (JS dan qayta eksport).
+- `godot/data/*` va `godot/tests/golden.json` ni `tools/godot-export.mjs` yaratadi, qo'lda o'zgartirmang. `config.js`, voksel modellar, `map.js` yoki `path.js` o'zgarsa, eksportni qayta ishga tushiring.
+- Xarita va yo'l topish JS bilan aynan bir xil natija berishi shart (`tests/run_tests.gd` etalon bilan solishtiradi). Buning uchun tasodifiy sonlar tartibi va kasr hisoblari saqlangan.
+- Fayllar: `sim.gd` (holat va harakat, renderdan mustaqil), `map_gen.gd`, `pathfinder.gd`, `ent.gd`, `db.gd` (balans), `sprites.gd` (atlas), `terrain_view.gd` + `shaders/terrain.gdshader` (yer, bir marta chiziladi), `world_view.gd` (qatlamlar), `minimap.gd`, `main.gd` (kamera, boshqaruv, panel).
+
 ## Git
 
 - `main` asosiy branch. O'zgarishlarni alohida branchda qilib, PR oching.
