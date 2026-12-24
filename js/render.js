@@ -1770,12 +1770,12 @@ TB.R = (function () {
             const dx = (xx - w / 2) / r, dy = (yy - h / 2) / (r / 2), dd = dx * dx + dy * dy;
             const th = BAY[(yy & 3) * 4 + (xx & 3)] / 16;
             if (dd > 1 || dd > 0.45 + th * 0.55) continue;
-            cg.fillStyle = dd < 0.18 ? '#0f0c09' : dd < 0.45 ? '#1f1a14' : '#2e271d';
+            cg.fillStyle = TB.STYLE_I ? (dd < 0.18 ? '#1e2022' : dd < 0.45 ? '#3a3d40' : '#5a5e62') : (dd < 0.18 ? '#0f0c09' : dd < 0.45 ? '#1f1a14' : '#2e271d');
             cg.fillRect(xx, yy, 1, 1);
           }
           if (r >= 12) for (let k = 0; k < r; k++) {
             const a = TB.U.hash(r, k, 1) * 6.28, dd = 0.3 + TB.U.hash(r, k, 2) * 0.8;
-            cg.fillStyle = k % 3 ? '#5a554b' : '#80796b';
+            cg.fillStyle = TB.STYLE_I ? (k % 3 ? '#1e2022' : '#6b6e70') : (k % 3 ? '#5a554b' : '#80796b');
             cg.fillRect(Math.round(w / 2 + Math.cos(a) * r * dd), Math.round(h / 2 + Math.sin(a) * r * dd / 2), 2, 1);
           }
           return { c, ox: w >> 1, oy: h >> 1 };
@@ -1787,7 +1787,8 @@ TB.R = (function () {
         const [x, y] = P(f.x, f.y);
         const a = 0.5 * (1 - f.t / f.dur);
         const gr = g.createRadialGradient(x, y, 1, x, y, f.r * 1.4);
-        gr.addColorStop(0, `rgba(15,12,8,${a})`); gr.addColorStop(1, 'rgba(15,12,8,0)');
+        const sc = TB.STYLE_I ? '30,32,34' : '15,12,8';
+        gr.addColorStop(0, `rgba(${sc},${a})`); gr.addColorStop(1, `rgba(${sc},0)`);
         g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, f.r * 1.4, f.r * 0.7, 0, 0, 7); g.fill();
       } else if (f.type === 'corpse' && PXM && f.kind && TB.UNITS[f.kind]) {
         const s2 = infSprite(f.kind, f.team, f.dir || 0, 5, Z);
@@ -2071,12 +2072,12 @@ TB.R = (function () {
           const [x, y] = P(f.x, f.y, (f.z || 0) + 4 + k * 10);
           const r = f.r * (0.4 + k * 0.9);
           const gr = g.createRadialGradient(x, y, 0, x, y, r);
-          gr.addColorStop(0, `rgba(255,250,210,${Math.max(0, 1 - k * 2)})`);
-          gr.addColorStop(0.35, `rgba(255,${170 - k * 100 | 0},40,${1 - k})`);
-          gr.addColorStop(1, `rgba(90,60,40,0)`);
+          gr.addColorStop(0, TB.STYLE_I ? `rgba(255,236,190,${Math.max(0, 1 - k * 2)})` : `rgba(255,250,210,${Math.max(0, 1 - k * 2)})`);
+          gr.addColorStop(0.35, TB.STYLE_I ? `rgba(200,96,52,${1 - k})` : `rgba(255,${170 - k * 100 | 0},40,${1 - k})`);
+          gr.addColorStop(1, TB.STYLE_I ? `rgba(120,44,34,0)` : `rgba(90,60,40,0)`);
           g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
           if (k > 0.3) {
-            g.fillStyle = `rgba(50,45,40,${(1 - k) * 0.5})`;
+            g.fillStyle = TB.STYLE_I ? `rgba(30,32,34,${(1 - k) * 0.5})` : `rgba(50,45,40,${(1 - k) * 0.5})`;
             g.beginPath(); g.arc(x, y - k * 14, r * 0.8, 0, 7); g.fill();
           }
           break;
@@ -2084,13 +2085,13 @@ TB.R = (function () {
         case 'flash': {
           const [x, y] = P(f.x, f.y, f.z || 10);
           const gr = g.createRadialGradient(x, y, 0, x, y, f.r * 1.6);
-          gr.addColorStop(0, `rgba(255,250,200,${1 - k})`); gr.addColorStop(1, 'rgba(255,180,60,0)');
+          gr.addColorStop(0, TB.STYLE_I ? `rgba(255,240,200,${1 - k})` : `rgba(255,250,200,${1 - k})`); gr.addColorStop(1, TB.STYLE_I ? 'rgba(214,128,52,0)' : 'rgba(255,180,60,0)');
           g.fillStyle = gr; g.beginPath(); g.arc(x, y, f.r * 1.6, 0, 7); g.fill();
           break;
         }
         case 'tracer': {
           const [x, y] = P(f.x, f.y, f.z || 10), [x2, y2] = P(f.x2, f.y2, f.z2 || 6);
-          g.strokeStyle = `rgba(255,240,160,${1 - k})`; g.lineWidth = 1.2;
+          g.strokeStyle = TB.STYLE_I ? `rgba(160,70,40,${1 - k})` : `rgba(255,240,160,${1 - k})`; g.lineWidth = 1.2;
           g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
           break;
         }
@@ -2110,7 +2111,8 @@ TB.R = (function () {
             const [x, y] = P(f.x + (f.x2 - f.x) * q, f.y + (f.y2 - f.y) * q, 8 - q * 3);
             const r = 3 + q * 7;
             const gr = g.createRadialGradient(x, y, 0, x, y, r);
-            gr.addColorStop(0, `rgba(255,240,150,${(1 - k) * 0.9})`); gr.addColorStop(0.5, `rgba(255,120,20,${(1 - k) * 0.7})`); gr.addColorStop(1, 'rgba(180,40,0,0)');
+            if (TB.STYLE_I) { gr.addColorStop(0, `rgba(255,236,190,${(1 - k) * 0.9})`); gr.addColorStop(0.5, `rgba(200,96,52,${(1 - k) * 0.7})`); gr.addColorStop(1, 'rgba(120,44,34,0)'); }
+            else { gr.addColorStop(0, `rgba(255,240,150,${(1 - k) * 0.9})`); gr.addColorStop(0.5, `rgba(255,120,20,${(1 - k) * 0.7})`); gr.addColorStop(1, 'rgba(180,40,0,0)'); }
             g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
           }
           break;
@@ -2118,7 +2120,7 @@ TB.R = (function () {
         case 'shock': {
           const [x, y] = P(f.x, f.y);
           const r = f.r * k;
-          g.strokeStyle = `rgba(255,230,180,${(1 - k) * 0.8})`; g.lineWidth = 4 * (1 - k) + 1;
+          g.strokeStyle = TB.STYLE_I ? `rgba(30,32,34,${(1 - k) * 0.6})` : `rgba(255,230,180,${(1 - k) * 0.8})`; g.lineWidth = 4 * (1 - k) + 1;
           g.beginPath(); g.ellipse(x, y, r * 1.414, r * 0.707, 0, 0, 7); g.stroke();
           break;
         }
@@ -2220,7 +2222,7 @@ TB.R = (function () {
         const inb = tx + x >= 0 && ty + y >= 0 && tx + x < S.W && ty + y < S.H;
         const tok = inb && (d.naval ? S.terrain[i] === TB.T.WATER : TB.BUILDABLE[S.terrain[i]]) && !S.bld[i] && !S.ore[i];
         const pts = [P((tx + x) * T + 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y) * T + 1), P((tx + x + 1) * T - 1, (ty + y + 1) * T - 1), P((tx + x) * T + 1, (ty + y + 1) * T - 1)];
-        poly(g, pts, ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)');
+        poly(g, pts, TB.STYLE_I ? (ok ? 'rgba(43,91,132,0.35)' : tok ? 'rgba(200,138,46,0.4)' : 'rgba(166,58,58,0.45)') : (ok ? 'rgba(80,255,80,0.3)' : tok ? 'rgba(255,200,80,0.35)' : 'rgba(255,60,60,0.4)'));
       }
       g.save(); g.globalAlpha = 0.6;
       if (PXM && TB.VXB.has(ui.placing)) { g.setTransform(1, 0, 0, 1, 0, 0); const [x, y] = L((tx + d.w / 2) * T, (ty + d.h / 2) * T); drawBuildingVx(g, ui.placing, 0, null, x, y, time, Z); }
