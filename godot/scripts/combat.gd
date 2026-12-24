@@ -22,18 +22,20 @@ static func dist_to(u: Ent, e: Ent) -> float:
 static func _blast_dist(x: float, y: float, e: Ent) -> float:
 	return U.hyp(x - e.x, y - e.y) if e.is_unit else dist_pt(x, y, e)
 
-static func find_enemy(S: Sim, src: Ent, range_tiles: float, units_first: bool, w: Dictionary) -> Ent:
+static func find_enemy(S: Sim, src: Ent, range_tiles: float, units_first: bool, w: Dictionary, strict := false) -> Ent:
 	var best: Ent = null
 	var bd := 1e9
-	var r := range_tiles * T
+	# strict: aniq otish masofasi (tepadan uzoqroq), aks holda ko'rish doirasi
+	var r := (range_tiles + (Sim.HIGH_RANGE if strict else 0.0)) * T
 	var reach := r + 100
 	var min_r: float = w.get("minRange", 0.0) * T if not src.is_unit else 0.0
 	for e in S.entities:
 		if e.owner == src.owner or e.owner == 2 or src.owner == 2 or e.dead: continue
 		if absf(e.x - src.x) > reach or absf(e.y - src.y) > reach or e.kind == "wall": continue
-		if not S.seen_by(src.owner, e): continue
 		if not w.is_empty() and not can_hit(w, e): continue
 		var d := dist_to(src, e)
+		if strict and not _in_range(S, src, e, w, d): continue
+		if not S.spots(src.owner, e): continue
 		if d > r or d < min_r: continue
 		if not e.is_unit: d += 2000.0 if units_first else 120.0
 		elif e.kind == "harvester": d += 40
@@ -42,13 +44,17 @@ static func find_enemy(S: Sim, src: Ent, range_tiles: float, units_first: bool, 
 			best = e
 	return best
 
-static func _in_range(d: float, w: Dictionary) -> bool:
-	return d <= w.range * T and d >= w.get("minRange", 0.0) * T
+static func _in_range(S: Sim, src: Ent, t: Ent, w: Dictionary, d := -1.0) -> bool:
+	if d < 0: d = dist_to(src, t)
+	return d >= w.get("minRange", 0.0) * T and (d <= w.range * T or (d <= (w.range + Sim.HIGH_RANGE) * T and S.above(src, t)))
 
 static func _aim_and_fire(S: Sim, u: Ent, t: Ent, dt: float) -> void:
 	var w := u.weapon
 	var ang := atan2(t.y - u.y, t.x - u.x)
-	if u.has_turret: u.tdir = U.turn(u.tdir, ang, (4.5 if u.is_unit else 3.5) * dt)
+	if u.has_turret:
+		u.tdir = U.turn(u.tdir, ang, (4.5 if u.is_unit else 3.5) * dt)
+		# to'xtab otayotgan tank old zirhini sekin dushmanga buradi
+		if u.is_unit and u.mode == Pathfinder.LAND and not u.moving(): u.dir = U.turn(u.dir, ang, 1.2 * dt)
 	elif u.infantry: u.dir = ang
 	else:
 		u.dir = U.turn(u.dir, ang, 4 * dt)
@@ -70,7 +76,7 @@ static func _engage(S: Sim, u: Ent, t: Ent, dt: float) -> void:
 	var w := u.weapon
 	u.pace = 0   # jangda har kim o'z tezligida
 	var dist := dist_to(u, t)
-	var in_range := _in_range(dist, w)
+	var in_range := _in_range(S, u, t, w, dist)
 	# Qo'chqor: taran tayyor bo'lsa, texnikaga urilguncha yaqinlashadi
 	if u.def.has("ram") and _rammable(t) and S.time >= u.ram_t and dist > 4:
 		if in_range: _aim_and_fire(S, u, t, dt)
@@ -210,6 +216,24 @@ static func _field_mult(S: Sim, b: Ent) -> float:
 		if g.kind == "forcegen" and not g.dead and g.owner == b.owner and g.built >= 1 and U.hyp(g.x - b.x, g.y - b.y) <= g.def.field.radius * T: return g.def.field.mult
 	return 1
 
+## Yerdagi texnikaga yondan (60–120°) va orqadan urilganda. Tepadan tushadigan (artilleriya, havo) zarbalarga tegishli emas
+const SIDE_MULT := 1.15
+const REAR_MULT := 1.3
+
+static func facing_mult(t: Ent, from: Vector2) -> float:
+	var a := absf(U.ang_diff(t.dir, atan2(from.y - t.y, from.x - t.x)))
+	return 1.0 if a < PI / 3 else SIDE_MULT if a < PI * 2 / 3 else REAR_MULT
+
+static func _place_mult(S: Sim, t: Ent, warhead: String, src: Ent, from: Vector2) -> float:
+	var m := 1.0
+	if S.in_cover(t) and warhead != "fire" and warhead != "super": m *= Sim.COVER_MULT
+	if src == null: return m
+	if S.above(src, t):
+		m *= Sim.HIGH_DMG
+		if t.owner < 2: src.spot[t.owner] = S.time + 2   # tepadan otgan o'zini fosh qiladi
+	if _rammable(t) and from != Vector2.INF and warhead != "artillery" and not src.is_air(): m *= facing_mult(t, from)
+	return m
+
 ## src yo'q bo'lsa (o'lgan yoki superqurol) p_owner va p_from ishlatiladi
 static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owner := -1, p_from := Vector2.INF) -> void:
 	if t.dead: return
@@ -220,6 +244,7 @@ static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owne
 	if amt <= 0: return
 	if t.is_unit: amt *= 1 - 0.1 * t.rank()
 	if t.mark_t > S.time: amt *= 1.25
+	amt *= _place_mult(S, t, warhead, src, from)
 	if not t.is_unit and t.owner < 2: amt *= _field_mult(S, t)
 	if t.def.has("frontArmor") and from != Vector2.INF and absf(U.ang_diff(t.dir, atan2(from.y - t.y, from.x - t.x))) < 1.1: amt *= t.def.frontArmor
 	if t.shield > 0:
@@ -399,30 +424,30 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 	var w := u.weapon
 	if u.order == "attack":
 		var a := S.get_ent(u.otarget)
-		if a == null or a.dead or not can_hit(w, a) or not S.seen_by(u.owner, a): S.go_idle(u)
+		if a == null or a.dead or not can_hit(w, a) or not S.spots(u.owner, a): S.go_idle(u)
 		else: _engage(S, u, a, dt)
 		return
 	var t := S.get_ent(u.target)
-	if t == null or t.dead or not S.is_enemy(t.owner, u.owner) or not can_hit(w, t) or dist_to(u, t) > (u.sight + 2) * T or not S.seen_by(u.owner, t):
+	if t == null or t.dead or not S.is_enemy(t.owner, u.owner) or not can_hit(w, t) or dist_to(u, t) > (u.sight + 2) * T or not S.spots(u.owner, t):
 		t = null
 		u.target = 0
 	# "O't ochma": faqat aniq buyruq (hujum, hujumkor yurish, patrul) bilan otadi. "Joyingda tur": faqat yetgan nishonga
 	var hold := u.stance == Ent.HOLD and u.order == "idle"
-	if t and ((u.stance == Ent.CEASE and u.order != "amove") or (hold and not _in_range(dist_to(u, t), w))):
+	if t and ((u.stance == Ent.CEASE and u.order != "amove") or (hold and not _in_range(S, u, t, w))):
 		t = null
 		u.target = 0
 	u.scan_t -= dt
 	if t == null and u.scan_t <= 0 and (u.stance != Ent.CEASE or u.order == "amove"):
 		u.scan_t = 0.35 + randf() * 0.25
 		if u.order != "move" or u.has_turret:
-			t = find_enemy(S, u, w.range if u.order == "move" or hold else u.sight, false, w)
-			if hold and t and not _in_range(dist_to(u, t), w): t = null
+			var near := u.order == "move" or hold
+			t = find_enemy(S, u, w.range if near else u.sight, false, w, near)
 			if t: u.target = t.id
 	match u.order:
 		"move":
 			var arrived := S.move_along(u, dt)
 			if t and not u.has_turret: u.target = 0
-			elif t and _in_range(dist_to(u, t), w):
+			elif t and _in_range(S, u, t, w):
 				var ang := atan2(t.y - u.y, t.x - u.x)
 				u.tdir = U.turn(u.tdir, ang, 4.5 * dt)
 				if u.cool <= 0 and absf(U.ang_diff(u.tdir, ang)) < 0.15:
@@ -454,7 +479,7 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 				else:
 					u.gx = u.x; u.gy = u.y
 			elif t:
-				if away > (u.sight + 4) * T and dist_to(u, t) > w.range * T:
+				if away > (u.sight + 4) * T and not _in_range(S, u, t, w):
 					u.target = 0
 					S.set_path(u, u.gx, u.gy)
 				else: _engage(S, u, t, dt)
@@ -569,7 +594,7 @@ static func _bomber(S: Sim, u: Ent, dt: float) -> void:
 	var t: Ent
 	if u.order == "attack":
 		t = S.get_ent(u.otarget)
-		if t == null or t.dead or t.is_air() or not S.seen_by(u.owner, t):
+		if t == null or t.dead or t.is_air() or not S.spots(u.owner, t):
 			S.go_idle(u)
 			return
 	else:
@@ -621,13 +646,13 @@ static func update_building(S: Sim, b: Ent, dt: float) -> void:
 	if b.weapon.is_empty(): return
 	if b.cool > 0: b.cool -= dt * (0.35 if p.low_power else 1.0)
 	var t := S.get_ent(b.target)
-	if t == null or t.dead or not S.is_enemy(t.owner, b.owner) or not _in_range(dist_to(b, t), b.weapon) or not S.seen_by(b.owner, t):
+	if t == null or t.dead or not S.is_enemy(t.owner, b.owner) or not _in_range(S, b, t, b.weapon) or not S.spots(b.owner, t):
 		t = null
 		b.target = 0
 	b.scan_t -= dt
 	if t == null and b.scan_t <= 0:
 		b.scan_t = 0.4
-		t = find_enemy(S, b, b.weapon.range, true, b.weapon)
+		t = find_enemy(S, b, b.weapon.range, true, b.weapon, true)
 		if t: b.target = t.id
 	if t: _aim_and_fire(S, b, t, dt)
 

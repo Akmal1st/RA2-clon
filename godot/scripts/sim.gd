@@ -20,7 +20,9 @@ var ruins: Array[Dictionary] = []       # buzilgan ko'priklar
 var events: Array[Dictionary] = []      # {type, text, x, y}: interfeys o'qib tozalaydi
 var sounds: Array[Array] = []           # [nom, x, y]: ovoz qismi uchun
 var explored := PackedByteArray()
-var visible := PackedByteArray()
+var visible := PackedByteArray()         # o'yinchi ko'rayotgan kataklar
+var visible_ai := PackedByteArray()      # raqib ko'rayotgan kataklar
+var cover := PackedByteArray()           # o'rmon yonidagi kataklar: piyodaga himoya
 var vis_ver := 0
 var over := ""                          # "win" / "loss"
 var shake := 0.0
@@ -69,6 +71,8 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	brg.resize(W * H)
 	explored.resize(W * H)
 	visible.resize(W * H)
+	visible_ai.resize(W * H)
+	_make_cover()
 	path = Pathfinder.new(self)
 	if not place: return
 	_place_start()
@@ -113,7 +117,7 @@ static func _put(o: Object, n: String, v: Variant) -> void:
 func serialize() -> Dictionary:
 	var d := {v = SAVE_V, seed = seed_, size = size, faction = faction, difficulty = difficulty, relief = relief, ai = _pack(ai, ["S"])}
 	for n in SAVED: d[n] = get(n)
-	d.entities = entities.filter(func(e: Ent) -> bool: return not e.dead).map(func(e: Ent) -> Dictionary: return _pack(e, ["def", "weapon"]))
+	d.entities = entities.filter(func(e: Ent) -> bool: return not e.dead).map(func(e: Ent) -> Dictionary: return _pack(e, ["def", "weapon", "vis_key", "vis_list"]))
 	d.players = players.map(func(p: Player) -> Dictionary:
 		var q := _pack(p, ["queues"])
 		q.queues = {}
@@ -661,47 +665,103 @@ func alert(text: String, x := INF, y := INF) -> void:
 func notify(type: String, text: String) -> void:
 	events.append({type = type, text = text})
 
+# ---------- Joy: balandlik va o'rmon ----------
+const HIGH_RANGE := 1.0     # tepadan pastga: +katak masofa
+const HIGH_DMG := 1.15
+const HIGH_SIGHT := 1       # tepalikda ko'rish +katak
+const NEAR_SIGHT := 2.5     # shu masofada balandlik ko'rishga xalaqit bermaydi
+const COVER_MULT := 0.75
+
+func _make_cover() -> void:
+	cover.resize(W * H)
+	for i in W * H:
+		if terrain[i] != U.Ter.TREE: continue
+		var x := i % W
+		var y := i / W
+		for yy in range(maxi(0, y - 1), mini(H, y + 2)):
+			for xx in range(maxi(0, x - 1), mini(W, x + 2)):
+				if terrain[yy * W + xx] < 2: cover[yy * W + xx] = 1
+
+## Obyekt turgan balandlik. Kemalar suvda past tursa ham qirg'oqni ko'radi
+func level(e: Ent) -> int:
+	var i := tile_of(e.x, e.y)
+	return maxi(0, height[i]) if e.naval or e.flag("naval") else height[i]
+
+## a tepada, b pastda (havodagilarga tegishli emas)
+func above(a: Ent, b: Ent) -> bool:
+	return relief and not a.is_air() and not b.is_air() and level(a) > level(b)
+
+func in_cover(e: Ent) -> bool:
+	return e.infantry and not e.is_air() and cover[tile_of(e.x, e.y)] == 1
+
+## Nishonga olish mumkinmi: ko'rinib turgan (yoki tepadan otib o'zini fosh qilgan) dushman
+func spots(viewer: int, e: Ent) -> bool:
+	if viewer != 1 or e.owner == 1: return seen_by(viewer, e)
+	if e.cloaked and not e.rev[1]: return false
+	if not e.is_unit: return ai.seen.has(e.id) or e.owner == 2
+	return visible_ai[tile_of(e.x, e.y)] == 1 or e.spot[1] > time
+
 func visible_to_player(e: Ent) -> bool:
 	if e.owner == 0: return true
 	if not e.is_unit: return e.seen
 	if e.cloaked and not e.rev[0]: return false
-	return visible[tile_of(e.x, e.y)] == 1
+	return visible[tile_of(e.x, e.y)] == 1 or e.spot[0] > time
 
 func seen_by(viewer: int, e: Ent) -> bool:
 	if viewer == 0: return visible_to_player(e)
 	return not (e.cloaked and e.owner != viewer and not (viewer < 2 and e.rev[viewer]))
 
 # ---------- Ko'rinish (tuman) ----------
-func map_revealed() -> bool:
-	if players[0].low_power: return false
+func map_revealed(owner := 0) -> bool:
+	if players[owner].low_power: return false
 	for e in entities:
-		if not e.is_unit and e.owner == 0 and not e.dead and e.built >= 1 and e.def.get("revealMap", false): return true
+		if not e.is_unit and e.owner == owner and not e.dead and e.built >= 1 and e.def.get("revealMap", false): return true
 	return false
+
+## Obyekt ko'radigan kataklar. Pastdan tepalik ustini faqat yonida turib ko'rish mumkin; havodan hammasi ko'rinadi.
+## Ro'yxat obyekt boshqa katakka o'tgandagina qayta hisoblanadi.
+func _view_tiles(e: Ent) -> PackedInt32Array:
+	var cx := floori(e.x / T)
+	var cy := floori(e.y / T)
+	var key := (cy * W + cx) * 2 + (1 if e.landed else 0)
+	if e.vis_key == key: return e.vis_list
+	e.vis_key = key
+	var out := PackedInt32Array()
+	var flat := not relief or (e.is_unit and e.mode == Pathfinder.AIR)
+	var lv := 99 if flat else level(e) + (1 if ramp[cy * W + cx] else 0)
+	var r := int(e.sight) + (HIGH_SIGHT if not flat and lv > 0 else 0)
+	for y in range(maxi(0, cy - r), mini(H - 1, cy + r) + 1):
+		var hw := int(sqrt(r * r - (y - cy) * (y - cy)))
+		for x in range(maxi(0, cx - hw), mini(W - 1, cx + hw) + 1):
+			var i := y * W + x
+			if height[i] <= lv or U.hyp(x - cx, y - cy) <= NEAR_SIGHT + e.w / 2.0: out.append(i)
+	e.vis_list = out
+	if e.owner == 0: for i in out: explored[i] = 1
+	return out
 
 func compute_visibility() -> void:
 	vis_ver += 1
-	if map_revealed():
-		visible.fill(1)
-		explored.fill(1)
-		for e in entities:
-			if not e.is_unit: e.seen = true
+	_see(0, visible)
+	_see(1, visible_ai)
+	var all := map_revealed()
+	if all: explored.fill(1)
+	for e in entities:
+		if e.is_unit or e.dead: continue
+		if not e.seen: e.seen = all or _any_visible(e, visible)
+		if e.owner == 0 and not ai.seen.has(e.id) and _any_visible(e, visible_ai): ai.seen[e.id] = true
+
+func _see(owner: int, vis: PackedByteArray) -> void:
+	if map_revealed(owner):
+		vis.fill(1)
 		return
-	visible.fill(0)
+	vis.fill(0)
 	for e in entities:
-		if e.dead or e.owner != 0: continue
-		var r := int(e.sight)
-		var cx := floori(e.x / T)
-		var cy := floori(e.y / T)
-		for y in range(maxi(0, cy - r), mini(H - 1, cy + r) + 1):
-			var hw := int(sqrt(r * r - (y - cy) * (y - cy)))
-			for i in range(y * W + maxi(0, cx - hw), y * W + mini(W - 1, cx + hw) + 1):
-				visible[i] = 1
-				explored[i] = 1
-	for e in entities:
-		if e.is_unit or e.seen or e.dead: continue
-		for y in range(e.ty, e.ty + e.h):
-			for x in range(e.tx, e.tx + e.w):
-				if visible[y * W + x]: e.seen = true
+		if e.owner == owner and not e.dead: for i in _view_tiles(e): vis[i] = 1
+
+func _any_visible(e: Ent, vis: PackedByteArray) -> bool:
+	for y in range(e.ty, e.ty + e.h):
+		for x in range(e.tx, e.tx + e.w): if vis[y * W + x]: return true
+	return false
 
 func _alive(owner: int) -> bool:
 	for e in entities:

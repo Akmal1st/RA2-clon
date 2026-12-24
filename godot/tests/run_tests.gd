@@ -19,11 +19,12 @@ func _ready() -> void:
 	seed(7)
 	Store.dir = "res://tests/output/store_%d" % OS.get_process_id()   # o'yinchining haqiqiy saqlashlariga tegilmaydi
 	var parts := OS.get_cmdline_user_args()
-	if parts.is_empty(): parts = PackedStringArray(["base", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	if parts.is_empty(): parts = PackedStringArray(["base", "terrain", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
 	for p in parts:
 		if p == "base": _base()
 		elif p == "campaign": _campaign()
 		elif p == "control": _control()
+		elif p == "terrain": _terrain()
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
 	_clean_store()
@@ -218,6 +219,75 @@ func _control() -> void:
 	ok(spread[true] < spread[false] * 0.4, "teng tezlik ishlamadi " + str(spread))
 	S.close()
 
+## Balandlik, ko'rish, o'rmon, yo'nalishli zirh
+func _terrain() -> void:
+	var a := _arena()
+	var S: Sim = a[0]
+	var c: Vector2i = a[1]
+	S.relief = true
+	# maydonning o'ng yarmi tepalik (x >= c.x + 6)
+	for y in range(c.y - 3, c.y + 4): for x in range(c.x + 6, c.x + 15): S.height[y * S.W + x] = 1
+	S.cover.fill(0)
+	var mk := func(o: int, k: String, x: float, y := 0.0) -> Ent:
+		var e := S.create_unit(o, k, (c.x + x) * 32 + 16, (c.y + y) * 32 + 16)
+		e.hs = "idle"
+		e.stance = Ent.HOLD
+		return e
+	var clear := func() -> void:
+		for e in S.entities: if e.is_unit: e.dead = true
+		S.step(U.TICK)
+	for o in 2:
+		# tepadagi tank 5.5 + 1 masofadan otadi, pastdagi otolmaydi
+		var hi: Ent = mk.call(o, "htank", 8.0)
+		var lo: Ent = mk.call(1 - o, "htank", 1.8)
+		S.compute_visibility()
+		ok(S.spots(o, lo) and not S.spots(1 - o, hi), "ko'rish: tepa pastni ko'radi, past tepani yo'q (ega %d)" % o)
+		_run(S, 6)
+		ok(lo.hp < lo.max_hp and hi.hp == hi.max_hp, "tepalik masofasi (ega %d): past %d, tepa %d" % [o, lo.hp, hi.hp])
+		ok(S.spots(1 - o, hi), "tepadan otgan fosh bo'lmadi (ega %d)" % o)
+		clear.call()
+		# havodagi birlik tepani ochadi
+		hi = mk.call(o, "htank", 9.0)
+		mk.call(1 - o, "heli", 5.0)
+		S.compute_visibility()
+		ok(S.spots(1 - o, hi), "havodan ko'rish (ega %d)" % o)
+		clear.call()
+	# zarar koeffitsiyentlari
+	var hit := func(t: Ent, from: Ent, wh: String) -> float:
+		t.hp = t.max_hp
+		Combat.damage(S, t, 10, wh, from)
+		return (t.max_hp - t.hp) / (10 * DB.c.WARHEAD[wh][t.armor])
+	var t: Ent = mk.call(1, "ltank", 3.0)
+	var g: Ent = mk.call(0, "ltank", 5.0)
+	var r: Array[float] = []
+	for d in [0.0, PI / 2, PI]:
+		t.dir = d
+		r.append(hit.call(t, g, "shell"))
+	ok(is_equal_approx(r[0], 1) and is_equal_approx(r[1], 1.15) and is_equal_approx(r[2], 1.3), "yo'nalish %s" % [r])
+	ok(is_equal_approx(hit.call(t, g, "artillery"), 1), "artilleriya yo'nalishga bog'liq bo'lmasin")
+	var h: Ent = mk.call(0, "ltank", 8.0)
+	t.dir = 0
+	ok(is_equal_approx(hit.call(t, h, "shell"), 1.15), "tepadan zarar")
+	var man: Ent = mk.call(1, "rifle", 2.0, 2.0)
+	ok(is_equal_approx(hit.call(man, g, "bullet"), 1), "himoyasiz piyoda")
+	S.cover[S.tile_of(man.x, man.y)] = 1
+	ok(is_equal_approx(hit.call(man, g, "bullet"), 0.75) and is_equal_approx(hit.call(man, g, "fire"), 1), "o'rmon himoyasi")
+	S.close()
+	# haqiqiy xaritalarda bu joylar qancha
+	for seed_: int in [11, 12345, 777]:
+		S = Sim.new(seed_, 64)
+		var n: Array[int] = [0, 0, 0, 0]
+		for i in S.W * S.H:
+			if S.terrain[i] >= 2: continue
+			n[0] += 1
+			n[1] += 1 if S.height[i] > 0 else 0
+			n[2] += 1 if S.height[i] < 0 else 0
+			n[3] += S.cover[i]
+		var t0 := Time.get_ticks_usec()
+		for i in 50: S.compute_visibility()
+		print("joy %d: tepalik %d%%, pastlik %d%%, o'rmon yoni %d%%, ko'rish hisobi %.2f ms" % [seed_, n[1] * 100 / n[0], n[2] * 100 / n[0], n[3] * 100 / n[0], (Time.get_ticks_usec() - t0) / 50000.0])
+		S.close()
+
 func _base() -> void:
 	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden.json"))
 	var R := U.Rng.new(42)
@@ -343,7 +413,11 @@ func _open_field(S: Sim) -> Vector2i:
 
 ## Teng narxli duellar natijasi JS bilan yaqin bo'lishi kerak
 func _duels(shard: int) -> void:
-	var sims: Array[Sim] = [Sim.new(1, 64), Sim.new(2, 64), Sim.new(3, 64)]
+	var sims: Array[Sim] = []
+	for i in 3:
+		sims.append(Sim.new(i + 1, 64))   # xarita JS etalonidagidek, faqat joy ustunligi o'chiriladi
+		sims[i].relief = false
+		sims[i].cover.fill(0)
 	for S in sims:
 		for e in S.entities:
 			if not e.is_unit and e.kind != "hq": S.mark_bld(e, 0)
@@ -365,6 +439,7 @@ func _duels(shard: int) -> void:
 				for i in maxi(1, U.jround(6000 / cost)): side[o].append(S.create_unit(o, r[o], (c.x + o * 11 + i % 3 * 0.8) * 32, (c.y - 2 + i / 3 * 0.8) * 32))
 			S.explored.fill(1)
 			S.visible.fill(1)
+			S.visible_ai.fill(1)
 			var all: Array = side[0] + side[1]
 			for t in 3600:
 				var alive: Array[int] = [0, 0]

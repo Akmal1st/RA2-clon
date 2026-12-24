@@ -421,6 +421,10 @@ func _draw_over() -> void:
 			if e.def.has("ammo") and e.owner == 0 and marked:
 				for i in e.ammo: _over.draw_rect(Rect2((top + Vector2(-w / 2 + i * 4, 3)).round(), Vector2(3, 1)), Color("ffe09a"))
 			if e.stance and marked: _over.draw_rect(Rect2((top + Vector2(-w / 2 - 6, -1)).round(), Vector2(4, 4)), PATROL if e.stance == Ent.HOLD else Color("ff8a5a"))
+			if marked and S.relief and not e.is_air() and not e.naval and S.level(e) > 0:
+				var q := top + Vector2(w / 2 + 7, 1)
+				_over.draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 3), q + Vector2(4, 3), q + Vector2(0, -4)]), Color("ffe09a"))
+			if marked and S.in_cover(e): _over.draw_circle(top + Vector2(w / 2 + 15, 1), 3, Color("5fbf4a"))
 			for i in e.rank(): _over.draw_rect(Rect2((top + Vector2(-3 + i * 4, -6)).round(), Vector2(3, 3)), Color("f0cd45"))
 	_draw_orders()
 	for id: int in selected:

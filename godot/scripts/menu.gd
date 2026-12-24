@@ -330,6 +330,7 @@ const HELP: Array[Array] = [
 	["Buyruqlar navbati", "Shift+öng tugma buyruqni navbatga qöşadi: birlik ularni ketma-ket bajaradi. Patrulda Shift bilan bir neça nuqta qöyiş mumkin. Telefonda buning uçun «Navbat» tugmasini yoqing."],
 	["Quriş", "Ikonkani bosing (Shift: 5 ta), öng tugma: bekor qiliş. Bino tayyor bölgaç, uni yana bosib xaritaga joylang. Devor sudrab çizib quriladi."],
 	["Telefonda", "Bosiş: tanlaş yoki buyruq. Bir barmoq bilan suriş: kamera, uzoq bosib suriş: ramka. Ikonkani uzoq bosiş: bekor qiliş. Mini-xaritani bosiş: katta radar."],
+	["Joy taktikasi", "Tepalikdan pastdagi nişonga 1 katak uzoqroq otiladi va zarar 15% köp. Pastdan tepalik usti körinmaydi: razvedka yoki havo birligi kerak. Lekin tepadan otgan birlik 2 soniya özini foş qiladi. Örmon yonidagi piyoda 25% kam zarar oladi (olovdan himoya yöq). Texnika yondan +15%, orqadan +30% zarar oladi. Tanlangan birlik yonidagi sariq uçburçak: tepalikda, yaşil nuqta: örmon himoyasida."],
 	["Garnizon va muhandis", "Piyodani fuqaro binosiga kiritiş mumkin. Şar-muhandis duşman binosini egallaydi, öz binosini ta'mirlaydi, buzilgan köprik yonida 20 soniya tursa uni tiklaydi."],
 	["Havo", "Samolyotlar faqat buyruq bilan hujum qiladi, öq-dorisi tugasa Aerodromga qaytadi (har birida 4 ta joy). Ularga faqat havoga otadigan qurollar ura oladi."],
 	["Ta'mir", "Ta'mirlaş ustaxonasi yonidagi birliklar tez, Texnika zavodi yonidagi texnika sekinroq tiklanadi (biroz pul sarflanadi)."],

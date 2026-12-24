@@ -193,6 +193,8 @@ func _info_text(sel: Array[Ent]) -> String:
 	if e.kills: out += "\nYöq qilgan: %d%s" % [e.kills, ["", " (Veteran)", " (Elita)"][e.rank()]]
 	if e.kind == "harvester": out += "\nYuk: %d / %d" % [e.cargo, e.def.capacity]
 	if e.def.has("ammo"): out += "\nÖq-dori: %d / %d" % [e.ammo, e.def.ammo]
+	if e.is_unit and S.relief and not e.is_air() and not e.naval and S.level(e) > 0: out += "\nTepalikda: pastdagilarga +1 katak, +15% zarar"
+	if S.in_cover(e): out += "\nÖrmon yonida: 25% kam zarar oladi"
 	if e.stance: out += "\nHolat: " + ["", "joyida turadi", "öt oçmaydi"][e.stance]
 	if e.patrol: out += "\nPatrulda"
 	elif not e.queue.is_empty(): out += "\nNavbatda: %d buyruq" % e.queue.size()

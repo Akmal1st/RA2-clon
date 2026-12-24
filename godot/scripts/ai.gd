@@ -67,18 +67,11 @@ func _clear(x0: int, y0: int, x1: int, y1: int) -> bool:
 			if S.bld[y * S.W + x]: return false
 	return true
 
+## seen (binolar) Sim.compute_visibility da yangilanadi
 func _update_vision() -> void:
 	in_sight.clear()
-	var eyes: Array[Vector3] = []
 	for e in S.entities:
-		if e.owner == 1 and not e.dead: eyes.append(Vector3(e.x, e.y, (e.sight + 1) * T))
-	for e in S.entities:
-		if e.owner != 0 or e.dead: continue
-		for v in eyes:
-			if absf(e.x - v.x) < v.z and absf(e.y - v.y) < v.z and U.hyp(e.x - v.x, e.y - v.y) < v.z:
-				in_sight[e.id] = true
-				if not e.is_unit: seen[e.id] = true
-				break
+		if e.owner == 0 and e.is_unit and not e.dead and S.spots(1, e): in_sight[e.id] = true
 
 func _known(e: Ent) -> bool:
 	return in_sight.has(e.id) or (not e.is_unit and e.owner == 0 and seen.has(e.id))
