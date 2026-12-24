@@ -1602,6 +1602,7 @@ TB.R = (function () {
     g.fillRect(x, y, Math.max(1, Math.round(w * f)), 2);
   }
 
+  TB.liftOf = (wx, wy) => liftOf(wx, wy); // tanlash (ui.js) uchun
   function draw(g, S, cam, ui, time, zoom, px = 1) {
     relS = S; LIFT_NOW = 0;
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi

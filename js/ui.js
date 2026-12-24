@@ -126,7 +126,15 @@ TB.UI = (function () {
     cam.x = sx - VW() / 2; cam.y = sy - VH() / 2; clampCam();
   }
   // Kanvas pikseli -> dunyo koordinatasi
-  function toWorld(mx, my) { return TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y); }
+  function toWorld(mx, my) {
+    const sx = mx / zoom + cam.x, sy = my / zoom + cam.y;
+    // ?relief=1: bosilgan nuqta ko'rinadigan yuzaga (tepa yoki devor) tegishli
+    if (TB.RELIEF && S && S.height && TB.Lift) {
+      const sf = TB.Lift.surfaceAt(sx, sy, S.W, S.H, TB.TILE, (i) => S.height[i], -240, 48);
+      if (sf.idx >= 0) return TB.Iso.toWorld(sx, sy + sf.z);
+    }
+    return TB.Iso.toWorld(sx, sy);
+  }
   // Dunyo -> kanvas pikseli
   function toCanvas(wx, wy, z = 0) { const [sx, sy] = TB.Iso.toScreen(wx, wy, z); return [(sx - cam.x) * zoom, (sy - cam.y) * zoom]; }
 
@@ -147,7 +155,8 @@ TB.UI = (function () {
     for (const e of S.entities) {
       if (e.dead || e.t !== 'u' || !E.visibleToPlayer(S, e)) continue;
       const d = TB.UNITS[e.kind];
-      const [cx, cy] = toCanvas(e.x, e.y, d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7);
+      const lf = TB.liftOf ? TB.liftOf(e.x, e.y) : 0;
+      const [cx, cy] = toCanvas(e.x, e.y, (d.air ? TB.alt(d, e) + 4 : d.infantry ? 9 : 7) + lf);
       const r = (d.infantry ? 11 : d.radius * 1.4 + 4) * zoom;
       const dist = Math.hypot((mx - cx) * 0.8, my - cy);
       if (dist < r && dist < bd) { bd = dist; best = e; }
@@ -158,7 +167,8 @@ TB.UI = (function () {
       if (e.dead || e.t !== 'b' || !E.visibleToPlayer(S, e)) continue;
       const h = TB.R.B_HEIGHT[e.kind] * 0.75;
       for (const z of [0, h * 0.5, h]) {
-        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z);
+        const lb = TB.liftOf ? TB.liftOf((e.tx + e.w / 2) * T, (e.ty + e.h / 2) * T) : 0;
+        const [wx, wy] = TB.Iso.toWorld(mx / zoom + cam.x, my / zoom + cam.y + z + lb);
         if (wx >= e.tx * T && wx < (e.tx + e.w) * T && wy >= e.ty * T && wy < (e.ty + e.h) * T) {
           if (e.x + e.y > bestD) { bestD = e.x + e.y; bestB = e; }
           break;
