@@ -82,7 +82,8 @@ TB.UI = (function () {
     evac: '................/..#########...../..#.......#...../..#.......#...../..#.......#..#../..#.......#..##./..#...########../..#...#########./..#...########../..#.......#..##./..#.......#..#../..#.......#...../..#########...../................/................/................',
   };
   // Belgini 16x16 piksel kanvasga chizadi (CSS uni qirrali kattalashtiradi)
-  function picto(name, col = '#e6e2c8', shade = '#8c9678') {
+  // ink-art: ikonkalar qog'oz ustida o'qiladigan grafit rangda (klassik ko'rinish o'zgarmaydi)
+  function picto(name, col = TB.STYLE_I ? '#1e2022' : '#e6e2c8', shade = TB.STYLE_I ? '#6b6e70' : '#8c9678') {
     const rows = PICTO[name].split('/');
     const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.className = 'picto';
     const g = c.getContext('2d');
@@ -820,7 +821,8 @@ TB.UI = (function () {
       if (PICTO[b.dataset.act]) {
         b.title = b.title || b.textContent.trim(); b.setAttribute('aria-label', b.title);
         b.textContent = ''; b.classList.add('ico');
-        b.appendChild(picto(b.dataset.act, b.dataset.act === 'sell' ? '#ffd860' : b.dataset.act === 'amove' ? '#ff8a6a' : '#e6e2c8'));
+        const pc = TB.STYLE_I ? (b.dataset.act === 'sell' ? '#a8701d' : b.dataset.act === 'amove' ? '#A63A3A' : '#1e2022') : (b.dataset.act === 'sell' ? '#ffd860' : b.dataset.act === 'amove' ? '#ff8a6a' : '#e6e2c8');
+        b.appendChild(picto(b.dataset.act, pc));
       }
       b.onclick = () => selAction(b.dataset.act);
     });
