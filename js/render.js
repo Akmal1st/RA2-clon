@@ -28,7 +28,7 @@ TB.R = (function () {
     if (!TB.RELIEF || !relS || !relS.height) return 0;
     const tx = Math.floor(wx / TB.TILE), ty = Math.floor(wy / TB.TILE);
     if (tx < 0 || ty < 0 || tx >= relS.W || ty >= relS.H) return 0;
-    return TB.Lift.liftPx(relS.height[ty * relS.W + tx]);
+    return TB.Lift.liftPx(TB.reliefH(relS, ty * relS.W + tx));
   }
 
   // ---------- Ranglar ----------
@@ -371,7 +371,7 @@ TB.R = (function () {
 
   // ---------- Yer ----------
   function buildTerrain(S) {
-    stoneGrid = null; // ink bo'lmasa tosh indeksi yo'q
+    stoneGrid = (TB.RELIEF && TB.STYLE_I) ? new Map() : null; // ink bo'lmasa tosh indeksi yo'q (relief: tosh yo'q)
     if (!treeSprites.length) makeSprites();
     const W = S.W, Hh = S.H;
     const RB = S.rect || { x0: -Hh * T, x1: W * T, y0: 0, y1: ((W + Hh) * T) / 2 };
@@ -526,7 +526,7 @@ TB.R = (function () {
         // relief: ko'rinadigan yuza (tepa yoki devor) ekran nurida; rang shu nuqtadan olinadi
         let relW = null;
         if (RELIEF) {
-          relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => S.height[i], -240, 48);
+          relW = TB.Lift.surfaceAt(sx, sy, W, Hh, T, (i) => TB.reliefH(S, i), -240, 48);
           if (relW.idx < 0) continue;
           // ekran nuqtasi z balandlikda: wx + wy = 2 (sy + z), wx - wy = sx
           wx = (sy + relW.z) + sx / 2; wy = (sy + relW.z) - sx / 2;
@@ -579,7 +579,7 @@ TB.R = (function () {
           // ink: nuqtali to'r (dot-grid) zamin, har 4 pikselda bir nuqta
           if (TB.STYLE_I && !TB.NODOT && (px & 3) === 0 && (py & 3) === 0) col = INK_DOT;
           // ink: rampa (qiyalik) yuzasi diagonal shtrix bilan, kirish joyi ajralib tursin
-          if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % 4) === 0) col = [0x9a, 0x96, 0x8b];
+          if (TB.STYLE_I && S.ramp && t !== 6 && S.ramp[(Math.min(Hh - 1, Math.floor(wy / T)) * W) + Math.min(W - 1, Math.floor(wx / T))] && ((px + py) % (RELIEF ? 9 : 4)) === 0) col = [0x9a, 0x96, 0x8b];
           // ink: jar tubi (chuqurlik) qoramtir, diagonal grafit shtrix bilan; devorlar keyin ustidan chiziladi
           if (TB.STYLE_I && t === 6) {
             col = TB.CLIFF === 'A2' ? (((px + py) & 1) === 0 ? INK_LINE : [0x3a, 0x3c, 0x3e]) : (((px + py) & 3) === 0 ? INK_LINE : [0x9a, 0x96, 0x8b]);
@@ -591,8 +591,13 @@ TB.R = (function () {
         const fi = Math.min(Hh - 1, wy / T | 0) * W + Math.min(W - 1, wx / T | 0);
         if (RELIEF) {
           // relief: tepa/devor yuzasi ko'rinish nuri bilan aniqlandi; eski devor chizilmaydi
-          const h0 = relW.wall ? 0 : HE[relW.idx];
-          if (!isW && !relW.wall && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
+          const lv = relW.idx >= 0 ? TB.reliefH(S, relW.idx) : 0;
+          if (!isW && !relW.wall) {
+            const f = lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1;
+            col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
+            // past yer: siyrak diagonal grafit shtrix (suv emas)
+            if (lv < 0 && (px + py) % 7 === 0) col = [0x3a, 0x3c, 0x3e];
+          }
         } else if (HE && FLAT[fi]) {
           const h0 = HE[fi];
           if (!isW && h0 !== 0) { const f = TB.STYLE_I ? (h0 >= 1 ? 0.97 : 0.9) : (h0 >= 1 ? 1 + 0.1 * h0 : 0.8); col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0]; }
@@ -647,9 +652,11 @@ TB.R = (function () {
         }
         // relief: yon devor (tepa emas) quyuq grafit, tosh devor tusi bilan
         if (relW && relW.wall) {
-          // devor: vertikal shtrix, ikki xil tus (chap/o'ng yuz), tepaga yaqin qalin chiziq
-          const cid = Math.floor(px / 5);
-          col = (px % 5 === 0) ? INK_LINE : ((cid & 1) ? CLIFF_PAPER : [0xbd, 0xb6, 0xa5]);
+          // devor: to'ldirilgan, ikki xil tus (4 pikselli blok), zich vertikal shtrix, ustki qirrada qalin kontur
+          const topZ = TB.Lift.liftPx(TB.reliefH(S, relW.idx));
+          if (topZ - relW.z < 2) col = INK_LINE;
+          else if (px % 3 === 0) col = [0x8f, 0x8a, 0x7e];
+          else col = ((px >> 2) & 1) ? [0xd3, 0xcd, 0xbf] : [0xbd, 0xb6, 0xa5];
         }
         const o = (py * cw + px) * 4;
         d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
@@ -672,7 +679,7 @@ TB.R = (function () {
       }
     }
     // ink: plato chekkasiga tosh ustunlar (notekis, qatlamli). Sprite'lar bir marta keshlanadi.
-    if (TB.STYLE_I) {
+    if (TB.STYLE_I && !RELIEF) {
       const stoneCache = new Map();
       stoneGrid = new Map();
       const stoneSprite = (seed) => {
@@ -1603,6 +1610,8 @@ TB.R = (function () {
   }
 
   TB.liftOf = (wx, wy) => liftOf(wx, wy); // tanlash (ui.js) uchun
+  // relief: suv katakları bitta sathda (0 dan past emas), shunda devor qirg'oqda tugaydi
+  TB.reliefH = (S, i) => (S.terrain[i] === TB.T.WATER ? Math.max(0, S.height[i]) : S.height[i]);
   function draw(g, S, cam, ui, time, zoom, px = 1) {
     relS = S; LIFT_NOW = 0;
     // Piksel-art rejimi: px > 1 bo'lsa zoom === PSC, sprite'lar keshdan butun sonli koordinatalarda chiziladi

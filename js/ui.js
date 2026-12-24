@@ -130,7 +130,7 @@ TB.UI = (function () {
     const sx = mx / zoom + cam.x, sy = my / zoom + cam.y;
     // ?relief=1: bosilgan nuqta ko'rinadigan yuzaga (tepa yoki devor) tegishli
     if (TB.RELIEF && S && S.height && TB.Lift) {
-      const sf = TB.Lift.surfaceAt(sx, sy, S.W, S.H, TB.TILE, (i) => S.height[i], -240, 48);
+      const sf = TB.Lift.surfaceAt(sx, sy, S.W, S.H, TB.TILE, (i) => TB.reliefH(S, i), -240, 48);
       if (sf.idx >= 0) return TB.Iso.toWorld(sx, sy + sf.z);
     }
     return TB.Iso.toWorld(sx, sy);
