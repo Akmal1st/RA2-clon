@@ -6,6 +6,7 @@ extends Node2D
 ## O'yin holatini o'zgartirmaydi.
 
 const T := U.TILE
+const PATROL := Color("7db8ff")
 const SEL := Color("9cff9c")
 const SEL_ENEMY := Color("ec6a50")
 
@@ -419,7 +420,9 @@ func _draw_over() -> void:
 			if e.cargo > 0 and marked: _over.draw_rect(Rect2((top + Vector2(-w / 2, 3)).round(), Vector2(roundf(w * e.cargo / e.def.capacity), 1)), Color("f0cd45"))
 			if e.def.has("ammo") and e.owner == 0 and marked:
 				for i in e.ammo: _over.draw_rect(Rect2((top + Vector2(-w / 2 + i * 4, 3)).round(), Vector2(3, 1)), Color("ffe09a"))
+			if e.stance and marked: _over.draw_rect(Rect2((top + Vector2(-w / 2 - 6, -1)).round(), Vector2(4, 4)), PATROL if e.stance == Ent.HOLD else Color("ff8a5a"))
 			for i in e.rank(): _over.draw_rect(Rect2((top + Vector2(-3 + i * 4, -6)).round(), Vector2(3, 3)), Color("f0cd45"))
+	_draw_orders()
 	for id: int in selected:
 		var b := S.get_ent(id)
 		if b and not b.is_unit and b.owner == 0 and b.rally != Vector2.INF:
@@ -430,6 +433,32 @@ func _draw_over() -> void:
 	_draw_ghost()
 	if marker_t < 0.6:
 		_ellipse(_over, U.to_screen(marker.x, marker.y), (16 * (1 - marker_t / 0.6) + 4) * 1.4, marker_col)
+
+## Tanlangan birliklarning yo'li: joriy manzil, keyin navbat
+func _draw_orders() -> void:
+	var n := 0
+	for id: int in selected:
+		var u := S.get_ent(id)
+		if u == null or not u.is_unit or u.owner != 0 or (u.queue.is_empty() and n > 12): continue
+		n += 1
+		if n > 40: return
+		var p := U.to_screen(u.x, u.y, u.alt())
+		var cur := {type = u.order, x = u.ox, y = u.oy, target = u.otarget}
+		var list: Array = [] if u.order == "idle" else [cur]
+		list.append_array(u.queue)
+		for q: Dictionary in list:
+			var at := Vector2(q.get("x", 0.0), q.get("y", 0.0))
+			if q.type in ["attack", "enter", "capture", "return"]:
+				var t := S.get_ent(q.target)
+				if t == null or t.dead or not S.visible_to_player(t): continue
+				at = Vector2(t.x, t.y)
+			elif q.type == "harvest": at = Vector2(q.target % S.W + 0.5, q.target / S.W + 0.5) * T
+			var to := U.to_screen(at.x, at.y)
+			var c := PATROL if u.patrol else Color("ff8a5a") if q.type == "attack" or q.type == "amove" else SEL
+			c.a = 0.55
+			_over.draw_dashed_line(p, to, c, 1, 5)
+			_over.draw_rect(Rect2(to.round() - Vector2.ONE, Vector2(3, 3)), c)
+			p = to
 
 func _draw_strike(st: Dictionary) -> void:
 	var p := U.to_screen(st.x, st.y)

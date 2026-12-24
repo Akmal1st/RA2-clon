@@ -356,7 +356,7 @@ func move_along(u: Ent, dt: float) -> bool:
 	var dy := wp.y - u.y
 	var dist := U.hyp(dx, dy)
 	var ang := atan2(dy, dx) if dist > 0.001 else u.dir
-	var full := u.speed * speed_mult(u)
+	var full := (minf(u.speed, u.pace) if u.pace > 0 else u.speed) * speed_mult(u)
 	var sp := full
 	if u.infantry: u.dir = ang
 	else:
@@ -419,6 +419,7 @@ func order_move(u: Ent, px: float, py: float, attack := false) -> void:
 	if u.kind == "harvester": u.hs = "idle"
 	u.order = "amove" if attack else "move"
 	u.ox = px; u.oy = py
+	u.pace = 0
 	set_path(u, px, py)
 
 func order_attack(u: Ent, t: Ent) -> void:
@@ -432,6 +433,8 @@ func order_attack(u: Ent, t: Ent) -> void:
 	u.repath_t = 0
 
 func order_stop(u: Ent) -> void:
+	u.queue.clear()
+	u.patrol = false
 	go_idle(u)
 	if u.kind == "harvester": u.hs = "idle"
 
@@ -461,16 +464,113 @@ func order_return(u: Ent, ref: Ent) -> void:
 	u.hs = "return"
 	u.clear_path()
 
-## Guruh buyrug'i: maqsad atrofida kvadrat saf
-func order_group(units: Array[Ent], wx: float, wy: float, attack := false) -> void:
+# ---------- Buyruqlar navbati ----------
+## O'yinchi buyrug'i. append: navbat oxiriga (Shift), aks holda avvalgilari bekor bo'ladi
+func give(u: Ent, q: Dictionary, append := false) -> void:
+	if append and not u.patrol and (u.order != "idle" or not u.queue.is_empty()):
+		if u.queue.size() < 20: u.queue.append(q)
+		return
+	u.queue.clear()
+	u.patrol = false
+	_execute(u, q)
+
+## Birlik bo'shaganda chaqiriladi (Combat.update_unit)
+func next_order(u: Ent) -> void:
+	while not u.queue.is_empty():
+		var q: Dictionary = u.queue.pop_front()
+		if u.patrol: u.queue.append(q)
+		if _execute(u, q): return
+
+## false: nishon yo'qolgan, navbatdagi buyruqqa o'tiladi
+func _execute(u: Ent, q: Dictionary) -> bool:
+	if q.type == "move" or q.type == "amove":
+		order_move(u, q.x, q.y, q.type == "amove")
+		u.pace = q.get("pace", 0.0)
+		return true
+	if q.type == "harvest":
+		u.queue.clear()   # yig'uvchi bundan keyin o'zi ishlayveradi
+		order_harvest(u, q.target)
+		return true
+	var t := get_ent(q.target)
+	if t == null or t.dead: return false
+	match q.type:
+		"attack": order_attack(u, t)
+		"enter": order_enter(u, t)
+		"return":
+			u.queue.clear()
+			order_return(u, t)
+	return true
+
+## Birlik navbatdagi buyruqlardan keyin turadigan joy
+func _last_pos(u: Ent) -> Vector2:
+	for i in range(u.queue.size() - 1, -1, -1): if u.queue[i].has("x"): return Vector2(u.queue[i].x, u.queue[i].y)
+	return Vector2(u.ox, u.oy) if u.order == "move" or u.order == "amove" else Vector2(u.x, u.y)
+
+## Guruh buyrug'i: yurish yo'nalishiga qaragan saf (texnika oldinda, piyoda ortida, uzoqqa otadigan va qurolsizlar orqada).
+## march: hamma bir vaqtda yetib boradigan tezlikda yuradi. patrol: hozirgi joy bilan nuqta orasida aylanma qo'riqlash.
+func order_group(units: Array[Ent], wx: float, wy: float, attack := false, append := false, patrol := false, march := true) -> void:
+	for mode: int in [Pathfinder.LAND, Pathfinder.WATER, Pathfinder.AIR]:
+		var list := units.filter(func(u: Ent) -> bool: return u.mode == mode)
+		if not list.is_empty(): _order_formation(list, Vector2(wx, wy), attack, append, patrol, march)
+
+static func _role(u: Ent) -> int:
+	if u.weapon.is_empty(): return 3
+	return 2 if u.weapon.range >= 7 else 1 if u.infantry else 0
+
+func _order_formation(units: Array[Ent], goal: Vector2, attack: bool, append: bool, patrol: bool, march: bool) -> void:
 	var n := units.size()
-	if n == 0: return
+	var from := {}
+	var center := Vector2.ZERO
+	for u in units:
+		from[u] = _last_pos(u) if append else Vector2(u.x, u.y)
+		center += from[u] / n
+	var fwd := (goal - center).normalized()
+	if fwd == Vector2.ZERO: fwd = Vector2.RIGHT
+	var lat := fwd.orthogonal()
+	var sorted := units.duplicate()
+	sorted.sort_custom(func(a: Ent, b: Ent) -> bool:
+		var ra := _role(a)
+		var rb := _role(b)
+		return a.id < b.id if ra == rb else ra < rb)
 	var cols := ceili(sqrt(n))
 	var rows := ceili(float(n) / cols)
-	var sorted := units.duplicate()
-	sorted.sort_custom(func(a: Ent, b: Ent) -> bool: return U.hyp(a.x - wx, a.y - wy) < U.hyp(b.x - wx, b.y - wy))
-	for i in n:
-		order_move(sorted[i], wx + (i % cols - (cols - 1) / 2.0) * T * 0.9, wy + (i / cols - (rows - 1) / 2.0) * T * 0.9, attack)
+	var slot := {}
+	for r in rows:
+		var row := sorted.slice(r * cols, (r + 1) * cols)
+		# qatorda yonma-yon tartib saqlanadi: yo'llar kesishmaydi
+		row.sort_custom(func(a: Ent, b: Ent) -> bool: return from[a].dot(lat) < from[b].dot(lat))
+		for i in row.size():
+			slot[row[i]] = goal + (fwd * ((rows - 1) / 2.0 - r) + lat * (i - (row.size() - 1) / 2.0)) * T * 0.9
+	var orders := {}
+	for u in units:
+		var q := {type = "amove" if attack or patrol else "move", x = slot[u].x, y = slot[u].y, pace = 0.0}
+		orders[u] = q
+		if not patrol: give(u, q, append)
+		elif append and u.patrol: u.queue.append(q)
+		else:
+			u.queue.assign([q, {type = "amove", x = u.x, y = u.y, pace = 0.0}])
+			u.patrol = true
+			next_order(u)
+	if not march or n < 2: return
+	# Eng kech yetadigan jangovar birlikning vaqti hammaga umumiy; qurolsizlar safni sekinlashtirmaydi
+	var dist := {}
+	var time_ := 0.0
+	for u in units:
+		var d: float = from[u].distance_to(slot[u])
+		if is_same(orders[u], u.queue.back()) or not u.moving(): pass
+		else:
+			d = 0
+			var p := Vector2(u.x, u.y)
+			for w in u.path:
+				d += p.distance_to(w)
+				p = w
+		dist[u] = d
+		if not u.weapon.is_empty(): time_ = maxf(time_, d / u.speed)
+	if time_ <= 0: return
+	for u in units:
+		var pc := clampf(dist[u] / time_, u.speed * 0.3, u.speed)
+		orders[u].pace = pc
+		if u.queue.is_empty() or patrol: u.pace = pc if not append else u.pace
 
 func _try_shift(u: Ent, dx: float, dy: float) -> void:
 	var nx := u.x + dx

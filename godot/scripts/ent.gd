@@ -43,6 +43,10 @@ var order := "idle"       # idle, move, amove, attack, enter, capture
 var ox := 0.0
 var oy := 0.0
 var otarget := 0
+var queue: Array[Dictionary] = []   # keyingi buyruqlar: {type, x, y, target, pace}
+var patrol := false       # navbat aylanma: bajarilgan nuqta oxiriga qaytadi
+var stance := 0           # HUNT, HOLD (joyidan siljimaydi), CEASE (o'zi o't ochmaydi)
+var pace := 0.0           # saf tezligi (0: o'z tezligi)
 var gx := 0.0             # qo'riqlash nuqtasi
 var gy := 0.0
 var repath_t := 0.0
@@ -98,6 +102,8 @@ var garrison: Array[Dictionary] = []   # {kind, owner, hp, kills, cool}
 var inc_t := 0.0
 var arm_t := 0.0
 var tiles := PackedInt32Array()        # ko'prik kataklari
+
+enum {HUNT, HOLD, CEASE}
 
 func moving() -> bool:
 	return not path.is_empty()

@@ -68,6 +68,7 @@ static func _rammable(e: Ent) -> bool:
 
 static func _engage(S: Sim, u: Ent, t: Ent, dt: float) -> void:
 	var w := u.weapon
+	u.pace = 0   # jangda har kim o'z tezligida
 	var dist := dist_to(u, t)
 	var in_range := _in_range(dist, w)
 	# Qo'chqor: taran tayyor bo'lsa, texnikaga urilguncha yaqinlashadi
@@ -238,7 +239,7 @@ static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owne
 			S.ai.attacked = from
 			S.ai.attacked_t = S.time
 		# Qarshi hujum
-		if t.is_unit and src and not t.weapon.is_empty() and t.target == 0 and t.order == "idle" and can_hit(t.weapon, src): t.target = src.id
+		if t.is_unit and src and not t.weapon.is_empty() and t.target == 0 and t.order == "idle" and t.stance != Ent.CEASE and can_hit(t.weapon, src): t.target = src.id
 	if t.hp <= 0: kill(S, t, owner, src)
 
 static func kill(S: Sim, e: Ent, killer: int, src: Ent) -> void:
@@ -384,7 +385,9 @@ static func update_unit(S: Sim, u: Ent, dt: float) -> void:
 	if u.kills >= 7 and u.hp < u.max_hp: u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.02 * dt)
 	if d.has("shield") and S.time - u.hit_t >= d.shield.delay: u.shield = minf(d.shield.max, u.shield + d.shield.regen * dt)
 	if d.has("cloak") or d.has("sub"): _cloak(S, u)
-	if d.has("ram") and S.time >= u.ram_t: _try_ram(S, u)
+	if d.has("ram") and S.time >= u.ram_t and (u.stance != Ent.CEASE or u.order == "attack"): _try_ram(S, u)
+	# Bo'sh birlik navbatdagi buyruqqa o'tadi; o'q-dorisiz samolyot avval qayta qurollanadi
+	if u.order == "idle" and not u.queue.is_empty() and not (u.plane and u.ammo <= 0): S.next_order(u)
 	if u.order == "enter" or u.order == "capture": _enter_or_capture(S, u, dt)
 	elif u.plane: _plane(S, u, dt)
 	elif u.kind == "harvester": Economy.harvester(S, u, dt)
@@ -403,11 +406,17 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 	if t == null or t.dead or not S.is_enemy(t.owner, u.owner) or not can_hit(w, t) or dist_to(u, t) > (u.sight + 2) * T or not S.seen_by(u.owner, t):
 		t = null
 		u.target = 0
+	# "O't ochma": faqat aniq buyruq (hujum, hujumkor yurish, patrul) bilan otadi. "Joyingda tur": faqat yetgan nishonga
+	var hold := u.stance == Ent.HOLD and u.order == "idle"
+	if t and ((u.stance == Ent.CEASE and u.order != "amove") or (hold and not _in_range(dist_to(u, t), w))):
+		t = null
+		u.target = 0
 	u.scan_t -= dt
-	if t == null and u.scan_t <= 0:
+	if t == null and u.scan_t <= 0 and (u.stance != Ent.CEASE or u.order == "amove"):
 		u.scan_t = 0.35 + randf() * 0.25
 		if u.order != "move" or u.has_turret:
-			t = find_enemy(S, u, w.range if u.order == "move" else u.sight, false, w)
+			t = find_enemy(S, u, w.range if u.order == "move" or hold else u.sight, false, w)
+			if hold and t and not _in_range(dist_to(u, t), w): t = null
 			if t: u.target = t.id
 	match u.order:
 		"move":
@@ -439,7 +448,12 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 		_:
 			# qo'riqlash: nishonni quvadi, lekin joyidan juda uzoqlashmaydi
 			var away := U.hyp(u.x - u.gx, u.y - u.gy)
-			if t:
+			if hold:
+				if t: _aim_and_fire(S, u, t, dt)
+				elif u.moving(): S.move_along(u, dt)
+				else:
+					u.gx = u.x; u.gy = u.y
+			elif t:
 				if away > (u.sight + 4) * T and dist_to(u, t) > w.range * T:
 					u.target = 0
 					S.set_path(u, u.gx, u.gy)

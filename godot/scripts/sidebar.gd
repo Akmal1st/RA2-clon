@@ -18,6 +18,7 @@ var S: Sim
 var mini := Minimap.new()
 var tab := "building"
 var touch := false
+var march := true
 var _credits := Label.new()
 var _clock := Label.new()
 var _power := Label.new()
@@ -182,7 +183,7 @@ func _draw_bar() -> void:
 
 func _info_text(sel: Array[Ent]) -> String:
 	if sel.is_empty() and touch: return "Birlikni bosing yoki «Hammasi» bilan tanlang. Yerni bosiş: yuriş, duşmanni bosiş: hujum. Ikonkani uzoq bosiş: bekor qiliş"
-	if sel.is_empty(): return "Çap tugma: tanlaş, ramka\nÖng tugma: buyruq, sudrab kamera\nA yoki Ctrl+öng: hujumkor yuriş\nS: töxta, D: ştab joylaştiriş, H: baza\nCtrl+1..9: guruh saqlaş"
+	if sel.is_empty(): return "Çap tugma: tanlaş, ramka\nÖng tugma: buyruq, sudrab kamera\nA yoki Ctrl+öng: hujumkor yuriş\nShift+öng: buyruqni navbatga qöşiş\nS: töxta, D: ştab joylaştiriş, H: baza\nCtrl+1..9: guruh saqlaş"
 	if sel.size() > 1:
 		var cnt := {}
 		for e in sel: cnt[e.def.name] = cnt.get(e.def.name, 0) + 1
@@ -192,6 +193,9 @@ func _info_text(sel: Array[Ent]) -> String:
 	if e.kills: out += "\nYöq qilgan: %d%s" % [e.kills, ["", " (Veteran)", " (Elita)"][e.rank()]]
 	if e.kind == "harvester": out += "\nYuk: %d / %d" % [e.cargo, e.def.capacity]
 	if e.def.has("ammo"): out += "\nÖq-dori: %d / %d" % [e.ammo, e.def.ammo]
+	if e.stance: out += "\nHolat: " + ["", "joyida turadi", "öt oçmaydi"][e.stance]
+	if e.patrol: out += "\nPatrulda"
+	elif not e.queue.is_empty(): out += "\nNavbatda: %d buyruq" % e.queue.size()
 	if e.def.has("garrison"): out += "\nIçida: %d / %d robot" % [e.garrison.size(), e.gar_cap()]
 	return out + "\n" + e.def.desc
 
@@ -204,8 +208,12 @@ func _refresh_actions(sel: Array[Ent]) -> void:
 		if e.owner != 0: continue
 		if e.is_unit: units = true
 		else: b = e
+	var own := sel.filter(func(e: Ent) -> bool: return e.owner == 0 and e.is_unit)
 	if units:
-		a = [["stop", "Töxta"], ["amove", "Hujum"]]
+		a = [["stop", "Töxta", "S: töxtaş, navbatni bekor qiliş"], ["amove", "Hujum", "A: hujumkor yuriş"], ["patrol", "Patrul", "Z: hozirgi joy va nuqta orasida qöriqlaş (Shift: yana nuqta)"],
+			["hold", "Joyida tur", "X: joyidan siljimay, faqat yetgan nişonga otadi", own.all(func(e: Ent) -> bool: return e.stance == Ent.HOLD)],
+			["cease", "Öt oçma", "C: buyruqsiz otmaydi", own.all(func(e: Ent) -> bool: return e.stance == Ent.CEASE)],
+			["march", "Saf", "F: guruh teng tezlikda yuradi", march]]
 		if sel.any(func(e: Ent) -> bool: return e.kind == "mcv"): a.append(["deploy", "Joylaştiriş"])
 	elif b:
 		if b.kind == "house":
@@ -221,6 +229,9 @@ func _refresh_actions(sel: Array[Ent]) -> void:
 		var btn := Button.new()
 		btn.text = q[1]
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 12)
+		btn.add_theme_font_size_override("font_size", 11)
+		if q.size() > 2: btn.tooltip_text = q[2]
+		btn.toggle_mode = q.size() > 3
+		btn.set_pressed_no_signal(q.size() > 3 and q[3])
 		btn.pressed.connect(func() -> void: action.emit(q[0]))
 		_acts.add_child(btn)

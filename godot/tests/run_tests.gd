@@ -19,10 +19,11 @@ func _ready() -> void:
 	seed(7)
 	Store.dir = "res://tests/output/store_%d" % OS.get_process_id()   # o'yinchining haqiqiy saqlashlariga tegilmaydi
 	var parts := OS.get_cmdline_user_args()
-	if parts.is_empty(): parts = PackedStringArray(["base", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	if parts.is_empty(): parts = PackedStringArray(["base", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
 	for p in parts:
 		if p == "base": _base()
 		elif p == "campaign": _campaign()
+		elif p == "control": _control()
 		elif p.begins_with("duels="): _duels(int(p.substr(6)))
 		elif p.begins_with("ai="): _ai(p.substr(3))
 	_clean_store()
@@ -114,6 +115,108 @@ func _campaign() -> void:
 	f.store_string("buzilgan")
 	f.close()
 	ok(Store.load_game("2").is_empty() and Store.load_game("3").is_empty(), "buzilgan saqlash")
+
+## Bo'sh maydonli sim: faqat shtablar qoladi. Maydonning chap cheti c (katak)
+func _arena() -> Array:
+	var S := Sim.new(1, 64, 0, "normal", "", "", true, false)   # tekis xarita: jarliklar yo'lni buzmasin
+	S.ai.enabled = false
+	for e in S.entities: if not e.is_unit and e.kind != "hq": S.mark_bld(e, 0)
+	S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
+	S.explored.fill(1)
+	return [S, _open_field(S)]
+
+## Navbat, patrul, holatlar, saf
+func _control() -> void:
+	var a := _arena()
+	var S: Sim = a[0]
+	var c: Vector2i = a[1]
+	var at := func(x: float, y: float) -> Vector2: return Vector2(c.x + x, c.y + y) * 32
+	var near := func(u: Ent, p: Vector2) -> bool: return Vector2(u.x, u.y).distance_to(p) < 32
+	var mk := func(o: int, k: String, x: float, y: float) -> Ent: return S.create_unit(o, k, at.call(x, y).x, at.call(x, y).y)
+	# navbat: uch nuqta ketma-ket
+	var u: Ent = mk.call(0, "scout", 0, 0)
+	var pts: Array[Vector2] = [at.call(5, 0), at.call(5, 2), at.call(1, 2)]
+	for i in 3: S.give(u, {type = "move", x = pts[i].x, y = pts[i].y}, i > 0)
+	ok(u.queue.size() == 2, "navbat uzunligi")
+	var hit := 0
+	for i in 30 * 15:
+		S.step(U.TICK)
+		if hit < 3 and near.call(u, pts[hit]): hit += 1
+	ok(hit == 3 and u.queue.is_empty() and u.order == "idle", "navbat bajarilmadi (%d)" % hit)
+	# saqlash navbat, patrul va holatni saqlaydi; yangi buyruq navbatni o'chiradi
+	S.give(u, {type = "move", x = pts[0].x, y = pts[0].y})
+	S.give(u, {type = "amove", x = pts[1].x, y = pts[1].y, pace = 30.0}, true)
+	u.stance = Ent.HOLD
+	_reload(S, "navbat").close()
+	S.give(u, {type = "move", x = pts[2].x, y = pts[2].y})
+	ok(u.queue.is_empty(), "yangi buyruq navbatni o'chirmadi")
+	S.order_stop(u)
+	u.stance = Ent.HUNT
+	# hujum navbati: ikki nishon, biri oldindan o'lgan bo'lsa ham davom etadi
+	var tank: Ent = mk.call(0, "htank", 0, 0)
+	var v: Array[Ent] = [mk.call(1, "harvester", 6, -2), mk.call(1, "harvester", 6, 0), mk.call(1, "harvester", 6, 2)]
+	for e in v: e.hs = "idle"
+	for i in 3: S.give(tank, {type = "attack", target = v[i].id}, i > 0)
+	Combat.kill(S, v[1], 0, null)
+	S.compute_visibility()
+	_run(S, 60)
+	ok(v[0].dead and v[2].dead, "hujum navbati")
+	# patrul kamida ikki aylana qiladi va yangi nuqta qo'shiladi
+	S.order_group([u], at.call(5, -2).x, at.call(5, -2).y, true, false, true)
+	var home := Vector2(u.x, u.y)
+	S.order_group([u], at.call(9, 1).x, at.call(9, 1).y, true, true, true)
+	ok(u.patrol and u.queue.size() == 3, "patrul nuqtalari (%d)" % u.queue.size())
+	var legs := 0
+	var goals: Array[Vector2] = [at.call(5, -2), home, at.call(5, -2), at.call(9, 1), home]
+	for i in 30 * 40:
+		S.step(U.TICK)
+		if legs < 5 and near.call(u, goals[legs]): legs += 1
+	ok(legs == 5 and u.patrol, "patrul aylanmasi (%d)" % legs)
+	S.order_stop(u)
+	ok(not u.patrol and u.queue.is_empty(), "to'xtatish patrulni bekor qilmadi")
+	# holatlar: nishon ko'rinadi, lekin otish masofasidan tashqarida (5.5 < 5.9)
+	for e in S.entities: if e.is_unit: e.dead = true
+	S.step(U.TICK)
+	var res := {}
+	for st in [Ent.HUNT, Ent.HOLD, Ent.CEASE]:
+		for far in [true, false]:
+			var g: Ent = mk.call(0, "htank", 0, 0)
+			var f: Ent = mk.call(1, "harvester", 5.9 if far else 4.0, 0)
+			f.hs = "idle"
+			g.stance = st
+			_run(S, 5)
+			res["%d%s" % [st, "f" if far else "n"]] = [f.hp < f.max_hp, absf(g.x - at.call(0, 0).x) > 3]
+			if st == Ent.CEASE and not far:
+				S.give(g, {type = "attack", target = f.id})
+				_run(S, 5)
+				ok(f.hp < f.max_hp, "'o't ochma' aniq buyruqni bajarmadi")
+			g.dead = true
+			f.dead = true
+			S.step(U.TICK)
+	ok(res["0f"] == [true, true], "odatdagi holat quvmadi " + str(res))
+	ok(res["1f"] == [false, false] and res["1n"] == [true, false], "'joyingda tur' " + str(res))
+	ok(res["2f"] == [false, false] and res["2n"] == [false, false], "'o't ochma' " + str(res))
+	# saf: aralash guruh birga yetadi, tanklar oldinda, artilleriya orqada
+	var spread := {}
+	for march in [false, true]:
+		var g: Array[Ent] = []
+		for i in 12: g.append(mk.call(0, ["arty", "scout", "htank", "rifle"][i % 4], i % 3 * 0.8, (i / 3 - 1.5) * 0.8))
+		S.order_group(g, at.call(11, 0).x, at.call(11, 0).y, false, false, false, march)
+		var t := {}
+		var t0 := S.time
+		for i in 30 * 30:
+			S.step(U.TICK)
+			for e in g: if e.order == "idle" and not t.has(e): t[e] = S.time - t0
+		ok(t.size() == 12, "saf yetib bormadi (%d)" % t.size())
+		spread[march] = t.values().max() - t.values().min()
+		var x := {}
+		for e in g: x[e.kind] = x.get(e.kind, 0.0) + e.x / 3
+		ok(x.htank > x.rifle and x.rifle > x.arty and x.scout > x.arty, "saf tartibi " + str(x))
+		print("boshqaruv: saf %s, birinchi va oxirgi yetgan orasi %.1f s, eng uzun yo'l %.1f s" % ["teng" if march else "erkin", spread[march], t.values().max()])
+		for e in g: e.dead = true
+		S.step(U.TICK)
+	ok(spread[true] < spread[false] * 0.4, "teng tezlik ishlamadi " + str(spread))
+	S.close()
 
 func _base() -> void:
 	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden.json"))

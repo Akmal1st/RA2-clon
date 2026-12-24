@@ -91,11 +91,14 @@ npm run build-fx       # -> js/assetsfx.js (Python + Pillow)
 
 Godot 4.7, GDScript, `gl_compatibility`. JS versiyasi asosiy bo'lib qoladi; Godot uning ma'lumotlaridan foydalanadi.
 
+- **Mexanika rejasi (faqat Godot, JS ga ko'chirilmaydi):** 1) boshqaruv — tayyor; 2) joy taktikasi (balandlik, o'rmon, yon/orqa zarba); 3) balans; 4) neft va kuzatuv minoralari, boy ruda; 5) aqlliroq AI; 6) tadqiqotlar.
+- **Masshtab:** faqat 1x (`main.gd`, `ZOOMS`), foydalanuvchi qarori: qaytarmang.
+- **Buyruqlar:** o'yinchi buyrug'i `S.give(u, {type, x, y, target}, append)` yoki `S.order_group(...)` orqali beriladi (navbat, patrul, saf); `order_*` funksiyalari ichki, navbatga tegmaydi (AI ham shularni ishlatadi). Holatlar: `Ent.HUNT/HOLD/CEASE`.
 - **Holati:** uchala bosqich tayyor: xarita, harakat, iqtisod, jang, tuman, AI, koloniyalar, superqurollar, kampaniya, saqlash, statistika, ovoz, sensorli boshqaruv. Yo'q: tarmoq o'yini, tayyor dastur (export preset va shablonlar).
 - Kampaniya matni va joylashuvi JS'da (`js/campaign.js`) o'zgartiriladi, keyin `node tools/godot-export.mjs campaign`. Ovoz: `js/audio.js`, keyin `node tools/godot-export.mjs sounds` (WAV, `data/sounds/`). Yangi vazifa turini `campaign.gd` ga ham qo'shing.
 - **Saqlash** (`Sim.serialize`/`restore`, `store.gd`, `user://*.dat`): `Ent`, `Player`, `AI` dagi barcha maydonlar avtomatik saqlanadi, yo'q maydonlar standart qiymatida qoladi. `Sim` ga yangi holat maydoni qo'shsangiz `SAVED` ro'yxatiga ham yozing. Sinovlar `Store.dir` ni boshqa papkaga o'zgartiradi.
 - **Sensor** (`main.gd`, `_touch_input`): sensordan yasalgan sichqoncha hodisalari (`DEVICE_ID_EMULATION`) faqat interfeys tugmalari uchun, xaritada e'tiborsiz qoldiriladi.
-- **Buyruqlar:** `npm run godot` (o'yin), `npm run godot:test` (oynasiz sinovlar, 3 tadan parallel; bitta qism: `sh tools/godot-test.sh base`, `campaign`, `duels=0..2`, `ai=arctic`), `npm run godot:shot` (oynali sinov, rasmlar `godot/tests/output/`), `npm run godot:export` (JS dan qayta eksport).
+- **Buyruqlar:** `npm run godot` (o'yin), `npm run godot:test` (oynasiz sinovlar, 3 tadan parallel; bitta qism: `sh tools/godot-test.sh base`, `campaign`, `control`, `duels=0..2`, `ai=arctic`), `npm run godot:shot` (oynali sinov, rasmlar `godot/tests/output/`), `npm run godot:export` (JS dan qayta eksport).
 - `godot/data/*` va `godot/tests/golden.json`, `duels.json` ni `tools/godot-export.mjs` yaratadi, qo'lda o'zgartirmang. `config.js`, voksel modellar, `map.js` yoki `path.js` o'zgarsa, eksportni qayta ishga tushiring.
 - Xarita va yo'l topish JS bilan aynan bir xil natija berishi shart (`tests/run_tests.gd` etalon bilan solishtiradi). Buning uchun tasodifiy sonlar tartibi va kasr hisoblari saqlangan.
 - Duellar natijasi JS bilan 0.3 dan kam farq qilishi kerak: jang yoki balans JS da o'zgarsa, `node tools/godot-export.mjs config duels sprites ui` ni ishlating va o'zgarishni `combat.gd` ga ham ko'chiring.

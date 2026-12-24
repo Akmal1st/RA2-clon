@@ -49,7 +49,7 @@ static func remove_game(slot: String) -> void:
 
 # ---------- Sozlamalar va statistika ----------
 static func settings() -> Dictionary:
-	var s := {volume = 0.6, scroll = 1.0, music = true}
+	var s := {volume = 0.6, scroll = 1.0, music = true, march = true}
 	var d: Variant = read("settings")
 	if d is Dictionary: s.merge(d, true)
 	return s

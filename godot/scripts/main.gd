@@ -2,7 +2,7 @@ extends Node
 ## Asosiy tsikl, kamera, sichqoncha/klaviatura/sensor boshqaruvi (js/ui.js). Menyular: menu.gd
 
 const SIDE := 236.0
-const ZOOMS: Array[float] = [0.5, 1.0, 2.0]
+const ZOOMS: Array[float] = [1.0]   # faqat 1x (foydalanuvchi qarori); masshtab kodi ro'yxatga qarab ishlaydi
 const T := U.TILE
 
 var S: Sim
@@ -13,6 +13,8 @@ var groups := {}
 var placing := ""
 var super_mode := false
 var attack_mode := false
+var patrol_mode := false
+var queue_mode := false            # sensorda Shift o'rnida: buyruqlar navbatga qo'shiladi
 var edge_scroll := true         # sinovda o'chiriladi (haqiqiy sichqoncha xalaqit bermasin)
 var _acc := 0.0
 var _edge_t := 0.0
@@ -93,7 +95,7 @@ func _build_touchbar(ui: CanvasLayer) -> void:
 	_touchbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
 	_touchbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.add_child(_touchbar)
-	for q: Array in [["all", "Hammasi"], ["box", "Ramka"], ["amove", "Hujum"], ["clear", "Bekor"]]:
+	for q: Array in [["all", "Hammasi"], ["box", "Ramka"], ["amove", "Hujum"], ["queue", "Navbat"], ["clear", "Bekor"]]:
 		var b := Button.new()
 		b.text = q[1]
 		b.toggle_mode = true
@@ -276,7 +278,7 @@ func _process(dt: float) -> void:
 	var over_ui := m.x > get_viewport().get_visible_rect().size.x - SIDE or menu.visible
 	var h := null if over_ui or touch else pick(m)
 	world.hover = h.id if h else 0
-	Input.set_default_cursor_shape(Input.CURSOR_CROSS if attack_mode or super_mode or (h and Sim.is_enemy(h.owner, 0) and not _own_units().is_empty()) else Input.CURSOR_POINTING_HAND if h else Input.CURSOR_ARROW)
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS if attack_mode or patrol_mode or super_mode or (h and Sim.is_enemy(h.owner, 0) and not _own_units().is_empty()) else Input.CURSOR_POINTING_HAND if h else Input.CURSOR_ARROW)
 	_update_ghost(m, over_ui)
 	world.marker_t += dt
 	world.scale = Vector2(zoom, zoom)
@@ -296,10 +298,11 @@ func _process(dt: float) -> void:
 	_ui_t -= dt
 	if _ui_t <= 0:
 		_ui_t = 0.1
+		side.march = settings.march
 		side.refresh(selected())
 		_radar.enabled = side.mini.enabled
 		_refresh_objectives()
-		for k: String in _touch_btn: _touch_btn[k].set_pressed_no_signal((k == "box" and box_mode) or (k == "amove" and attack_mode))
+		for k: String in _touch_btn: _touch_btn[k].set_pressed_no_signal((k == "box" and box_mode) or (k == "amove" and attack_mode) or (k == "queue" and queue_mode))
 
 func _run(dt: float) -> void:
 	_acc += dt
@@ -382,7 +385,13 @@ func _mark(p: Vector2, col: Color) -> void:
 	world.marker_col = col
 	Snd.play("move" if col == WorldView.SEL or col == Color("7dd0ff") else "attack")
 
-func command(m: Vector2, attack := false) -> void:
+func _append() -> bool:
+	return queue_mode or Input.is_key_pressed(KEY_SHIFT)
+
+func _give(u: Ent, type: String, target: int, more: bool) -> void:
+	S.give(u, {type = type, target = target}, more)
+
+func command(m: Vector2, attack := false, more := false) -> void:
 	var units := _own_units()
 	var w := to_world(m)
 	var t := pick(m)
@@ -394,7 +403,7 @@ func command(m: Vector2, attack := false) -> void:
 		return
 	if t and t.kind == "bridge":
 		if attack:
-			for u in units: if not u.weapon.is_empty(): S.order_attack(u, t)
+			for u in units: if not u.weapon.is_empty(): _give(u, "attack", t.id, more)
 			_mark(Vector2(t.x, t.y), Color("ff5050"))
 			return
 		t = null
@@ -403,34 +412,51 @@ func command(m: Vector2, attack := false) -> void:
 		if t.kind == "house" and t.owner != 1:
 			var inf := units.filter(func(u: Ent) -> bool: return u.infantry and not u.weapon.is_empty() and not u.flag("big"))
 			if not inf.is_empty():
-				for u in inf: S.order_enter(u, t)
-				S.order_group(units.filter(func(u: Ent) -> bool: return not inf.has(u)), t.x, t.y + T * 2)
+				for u in inf: _give(u, "enter", t.id, more)
+				S.order_group(units.filter(func(u: Ent) -> bool: return not inf.has(u)), t.x, t.y + T * 2, false, more, false, settings.march)
 				_mark(Vector2(t.x, t.y), Color("7dd0ff"))
 				return
 		var engs := units.filter(func(u: Ent) -> bool: return u.flag("engineer"))
 		if not engs.is_empty() and t.kind != "house" and (enemy or (t.kind == "workshop" and t.owner != 0) or (t.owner == 0 and t.hp < t.max_hp)):
 			for u in units:
-				if engs.has(u): S.order_enter(u, t)
-				elif enemy: S.order_attack(u, t)
+				if engs.has(u): _give(u, "enter", t.id, more)
+				elif enemy: _give(u, "attack", t.id, more)
 			_mark(Vector2(t.x, t.y), Color("ffe050"))
 			return
 	if t and Sim.is_enemy(t.owner, 0):
-		for u in units: S.order_attack(u, t)
+		for u in units: _give(u, "attack", t.id, more)
 		_mark(Vector2(t.x, t.y), Color("ff5050"))
 		return
 	var tile := S.tile_of(w.x, w.y) if Rect2(0, 0, S.W * T, S.H * T).has_point(w) else -1
 	var rest: Array[Ent] = []
 	for u in units:
-		if u.kind == "harvester" and t and t.owner == 0 and not t.is_unit and (t.kind == "refinery" or t.def.has("dock")): S.order_return(u, t)
-		elif u.kind == "harvester" and tile >= 0 and S.ore[tile] > 0 and S.explored[tile]: S.order_harvest(u, tile)
+		if u.kind == "harvester" and t and t.owner == 0 and not t.is_unit and (t.kind == "refinery" or t.def.has("dock")): _give(u, "return", t.id, more)
+		elif u.kind == "harvester" and tile >= 0 and S.ore[tile] > 0 and S.explored[tile]: _give(u, "harvest", tile, more)
 		else: rest.append(u)
-	S.order_group(rest, w.x, w.y, attack)
+	S.order_group(rest, w.x, w.y, attack, more, false, settings.march)
 	_mark(w, Color("ffb050") if attack else WorldView.SEL)
 
 func do_action(a: String) -> void:
 	match a:
 		"stop": for u in _own_units(): S.order_stop(u)
-		"amove": if not _own_units().is_empty(): attack_mode = true
+		"amove", "patrol":
+			if _own_units().is_empty(): return
+			attack_mode = a == "amove"
+			patrol_mode = a == "patrol"
+		"hold", "cease":
+			var st := Ent.HOLD if a == "hold" else Ent.CEASE
+			var units := _own_units()
+			if units.is_empty(): return
+			# hammasi shu holatda bo'lsa, odatdagiga qaytadi
+			var on := units.any(func(u: Ent) -> bool: return u.stance != st)
+			for u in units:
+				u.stance = st if on else Ent.HUNT
+				u.gx = u.x; u.gy = u.y
+			notify(("Joyida turadi" if a == "hold" else "Buyruqsiz öt oçmaydi") if on else "Odatdagi holat")
+		"march":
+			settings.march = not settings.march
+			Store.write("settings", settings)
+			notify("Saf: teng tezlikda yuriş" if settings.march else "Saf öçirildi: har kim öz tezligida")
 		"deploy":
 			for u in _own_units():
 				if u.kind == "mcv" and not Economy.deploy(S, u): _warn("Joy yetarli emas")
@@ -472,10 +498,12 @@ func _on_build(kind: String, button: int, shift: bool) -> void:
 	else: _warn("Navbat tölgan")
 
 func _cancel_modes() -> bool:
-	var had := placing != "" or super_mode or attack_mode or box_mode
+	var had := placing != "" or super_mode or attack_mode or patrol_mode or queue_mode or box_mode
 	placing = ""
 	super_mode = false
 	attack_mode = false
+	patrol_mode = false
+	queue_mode = false
 	box_mode = false
 	world.wall_from = Vector2i(-1, -1)
 	return had
@@ -518,9 +546,15 @@ func _mode_click(p: Vector2) -> bool:
 		if b and Combat.fire_super(S, b, w.x, w.y): notify(b.def.superweapon.name + " uçirildi!", Color("ff8a6a"))
 		else: _warn("Bu yerga ura olmaysiz (tuman yoki xarita taşqarisi)")
 		return true
-	if attack_mode:
-		attack_mode = false
-		command(p, true)
+	if attack_mode or patrol_mode:
+		var more := _append()
+		if patrol_mode:
+			S.order_group(_own_units(), w.x, w.y, true, more, true, settings.march)
+			_mark(w, WorldView.PATROL)
+		else: command(p, true, more)
+		# Shift bosib turilsa, rejim saqlanadi: ketma-ket nuqtalar qo'yish mumkin
+		attack_mode = attack_mode and more
+		patrol_mode = patrol_mode and more
 		return true
 	return false
 
@@ -558,7 +592,7 @@ func _box_select(a: Vector2, b: Vector2, add: bool) -> void:
 	_select(list if combat.is_empty() else combat, add)
 
 # ---------- Sensorli ekran ----------
-## Bosish — tanlash/buyruq, surish — kamera, uzoq bosib surish — ramka, ikki barmoq — masshtab
+## Bosish — tanlash/buyruq, surish — kamera, uzoq bosib surish — ramka
 func _touch_input(ev: InputEvent) -> void:
 	if not touch: _set_touch(true)
 	_drag_to = ev.position
@@ -628,7 +662,7 @@ func _tap(p: Vector2) -> void:
 		_last_tap = [e.id, now]
 		_select(_own_in(Rect2(cam, _view_size()), e.kind) if twice and e.is_unit else [e])
 	elif units.is_empty() and e: _select([e])
-	elif not units.is_empty() or selected().any(func(b: Ent) -> bool: return not b.is_unit and b.owner == 0): command(p)
+	elif not units.is_empty() or selected().any(func(b: Ent) -> bool: return not b.is_unit and b.owner == 0): command(p, false, queue_mode)
 	else: _select([])
 
 func _touch_action(a: String) -> void:
@@ -643,6 +677,7 @@ func _touch_action(a: String) -> void:
 		"amove":
 			if _own_units().is_empty(): _warn("Avval birliklarni tanlang")
 			else: attack_mode = not attack_mode
+		"queue": queue_mode = not queue_mode
 		"clear":
 			_cancel_modes()
 			_select([])
@@ -661,7 +696,7 @@ func _mouse_button(ev: InputEventMouseButton) -> void:
 				_pan = ev.position
 				_panned = false
 			else:
-				if not _panned and ev.button_index == MOUSE_BUTTON_RIGHT and _pan != Vector2.INF: command(ev.position, ev.ctrl_pressed)
+				if not _panned and ev.button_index == MOUSE_BUTTON_RIGHT and _pan != Vector2.INF: command(ev.position, ev.ctrl_pressed, ev.shift_pressed)
 				_pan = Vector2.INF
 				_panned = false
 
@@ -672,6 +707,10 @@ func _key(ev: InputEventKey) -> void:
 			if ev.ctrl_pressed: _select(S.entities.filter(func(e: Ent) -> bool: return e.is_unit and e.owner == 0 and e.kind != "harvester"))
 			else: do_action("amove")
 		KEY_D: do_action("deploy")
+		KEY_Z: do_action("patrol")
+		KEY_X: do_action("hold")
+		KEY_C: do_action("cease")
+		KEY_F: do_action("march")
 		KEY_DELETE: do_action("sell")
 		KEY_H: home()
 		KEY_M: toggle_radar()

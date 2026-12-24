@@ -119,7 +119,7 @@ func _menus() -> void:
 	for i in 6: await _move(1, Vector2(500 + i * 30, 250))
 	await _touch(1, Vector2(650, 250), false)
 	await _touch(0, Vector2(400, 250), false)
-	ok(m.zoom == 2.0, "sensor: ikki barmoq bilan yaqinlashtirish")
+	ok(m.zoom == m.ZOOMS[-1], "sensor: ikki barmoq bilan yaqinlashtirish")
 	m.set_zoom(-1, Vector2(480, 270))
 	m.home()
 	await _wait(0.1)
@@ -180,6 +180,29 @@ func _battle() -> void:
 	await _click(MOUSE_BUTTON_RIGHT, Vector2(800, 250))
 	await _wait(1.5)
 	ok(Vector2(units[0].x, units[0].y).distance_to(from) > 15, "birlik yurdi")
+
+	# Shift bilan navbat, patrul, holat tugmalari
+	await _click(MOUSE_BUTTON_RIGHT, Vector2(700, 300))
+	for p in [Vector2(800, 420), Vector2(560, 470)]:
+		_btn(MOUSE_BUTTON_RIGHT, p, true)
+		await _wait(0.06)
+		_btn(MOUSE_BUTTON_RIGHT, p, false, true)
+		await _wait(0.06)
+	ok(units.all(func(e: Ent) -> bool: return e.queue.size() == 2), "Shift bilan navbat (%d)" % units[0].queue.size())
+	await _wait(0.2)
+	_shot("navbat")
+	for q in [["Patrul", "patrul rejimi"], ["Joyida", "joyida tur"]]:
+		for b: Button in m.side.find_children("*", "Button", true, false):
+			if b.text.begins_with(q[0]):
+				await _click(MOUSE_BUTTON_LEFT, b.get_global_rect().get_center())
+				break
+		if q[0] == "Patrul":
+			ok(m.patrol_mode, q[1])
+			await _click(MOUSE_BUTTON_LEFT, Vector2(700, 420))
+			ok(units.all(func(e: Ent) -> bool: return e.patrol), "patrul buyrug'i")
+		else: ok(units.all(func(e: Ent) -> bool: return e.stance == Ent.HOLD), q[1])
+	await _wait(0.2)
+	_shot("patrul")
 
 	# panel orqali Elektr stansiyasi buyurtma qilish va joylash
 	await _click(MOUSE_BUTTON_LEFT, m.side._btn.power.get_global_rect().get_center())
@@ -251,9 +274,10 @@ func _fast(sec: float) -> void:
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
-func _btn(b: MouseButton, p: Vector2, down: bool) -> void:
+func _btn(b: MouseButton, p: Vector2, down: bool, shift := false) -> void:
 	var e := InputEventMouseButton.new()
 	p *= get_window().content_scale_factor
+	e.shift_pressed = shift
 	e.button_index = b; e.pressed = down; e.position = p; e.global_position = p
 	Input.parse_input_event(e)
 
