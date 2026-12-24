@@ -633,7 +633,11 @@ TB.R = (function () {
           }
         }
         // relief: yon devor (tepa emas) quyuq grafit, tosh devor tusi bilan
-        if (relW && relW.wall) col = INK_LINE;
+        if (relW && relW.wall) {
+          // devor: vertikal shtrix, ikki xil tus (chap/o'ng yuz), tepaga yaqin qalin chiziq
+          const cid = Math.floor(px / 5);
+          col = (px % 5 === 0) ? INK_LINE : ((cid & 1) ? CLIFF_PAPER : [0xbd, 0xb6, 0xa5]);
+        }
         const o = (py * cw + px) * 4;
         d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
       }
