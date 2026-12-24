@@ -6,7 +6,10 @@ signal jump(screen_pos: Vector2)
 const MC: Array[Color] = [Color("557a36"), Color("b09a66"), Color("1f4e70"), Color("6a645a"), Color("2f5220"), Color("050805"), Color("120d08")]
 var S: Sim
 var cam := Rect2()
+var fog: Texture2D
+var enabled := true      # Radar va energiya bormi
 var _base: ImageTexture
+var _t := 0.0
 
 func _init() -> void:
 	clip_contents = true
@@ -27,30 +30,39 @@ func start(sim: Sim) -> void:
 					if h > 0: c = c.lerp(Color8(255, 250, 210), 0.13 * h)
 					elif h < 0: c = c.darkened(0.22)
 					if (x + 1 < S.W and S.height[i + 1] < h and not S.ramp[i + 1]) or (y + 1 < S.H and S.height[i + S.W] < h and not S.ramp[i + S.W]): c = c.lerp(Color8(20, 16, 10), 0.5)
-			if S.ore[i] > 0: c = Color("9aa6b2")
-			elif S.brg[i]: c = Color("8a6a44")
+			if S.brg[i]: c = Color("8a6a44")
 			im.set_pixel(x, y, c)
 	_base = ImageTexture.create_from_image(im)
 
-func _process(_dt: float) -> void:
-	if is_visible_in_tree(): queue_redraw()
+func _process(dt: float) -> void:
+	_t -= dt
+	if _t <= 0 and is_visible_in_tree():
+		_t = 0.08
+		queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), MC[5])
 	if S == null: return
+	if not enabled:
+		draw_string(get_theme_default_font(), Vector2(0, size.y / 2), "RADAR VA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("4a6e4a"))
+		draw_string(get_theme_default_font(), Vector2(0, size.y / 2 + 16), "ENERGIYA KERAK", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("4a6e4a"))
+		return
 	var k := size / S.rect.size
 	var T := U.TILE
 	draw_set_transform_matrix(Transform2D(Vector2(k.x, k.y / 2) * T, Vector2(-k.x, k.y / 2) * T, -S.rect.position * k))
 	draw_texture(_base, Vector2.ZERO)
+	for i in S.ore.size():
+		if S.ore[i] > 0 and S.explored[i]: draw_rect(Rect2(i % S.W, i / S.W, 1, 1), Color("9aa6b2"))
 	for e in S.entities:
-		if not e.is_unit and e.kind != "bridge": draw_rect(Rect2(e.tx, e.ty, e.w, e.h), Color(DB.teams[e.owner].mini))
+		if not e.is_unit and e.kind != "bridge" and e.seen: draw_rect(Rect2(e.tx, e.ty, e.w, e.h), Color(DB.teams[e.owner].mini))
+	if fog: draw_texture(fog, Vector2(-2, -2))
 	draw_set_transform_matrix(Transform2D())
 	for e in S.entities:
-		if e.is_unit: draw_rect(Rect2(((U.to_screen(e.x, e.y) - S.rect.position) * k).round() - Vector2.ONE, Vector2(2, 2)), Color(DB.teams[e.owner].mini))
+		if e.is_unit and S.visible_to_player(e): draw_rect(Rect2(((U.to_screen(e.x, e.y) - S.rect.position) * k).round() - Vector2.ONE, Vector2(2, 2)), Color(DB.teams[e.owner].mini))
 	draw_rect(Rect2((cam.position - S.rect.position) * k, cam.size * k), Color.WHITE, false, 1.0)
 
 func _gui_input(ev: InputEvent) -> void:
-	if S == null: return
+	if S == null or not enabled: return
 	if (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed) or (ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		jump.emit(S.rect.position + ev.position / size * S.rect.size)
 		accept_event()

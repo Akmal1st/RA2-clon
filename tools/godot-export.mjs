@@ -7,7 +7,7 @@ import { writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = root + 'godot/';
-// Qismlar: node tools/godot-export.mjs [config] [golden] [sprites] (standart: hammasi). Bir-biriga bog'liq emas, parallel ishlatsa bo'ladi.
+// Qismlar: node tools/godot-export.mjs [config] [golden] [duels] [ui] [sprites] (standart: hammasi). Bir-biriga bog'liq emas, parallel ishlatsa bo'ladi.
 const parts = process.argv.slice(2), want = (k) => !parts.length || parts.includes(k);
 const b = await chromium.launch();
 const p = await b.newPage();
@@ -48,6 +48,54 @@ const golden = await p.evaluate(() => {
 writeFileSync(out + 'tests/golden.json', JSON.stringify(golden));
 }
 
+if (want('duels')) {
+// Teng narxli duellar ($6000): 3 xarita x 4 takror, o'rtacha (A qoldig'i - B qoldig'i) / 6000. tests/balance.mjs dagi usul.
+const DUELS = [['htank', 'htank'], ['laser', 'htank'], ['flame', 'htank'], ['laser', 'flame'], ['cryo', 'htank'], ['rtruck', 'arty'], ['heli', 'ltank'],
+  ['guard', 'rifle'], ['guard', 'sniper'], ['guard', 'rocket'], ['grenad', 'rifle'], ['ltank', 'htank'], ['rocket', 'ltank'], ['scout', 'rifle']];
+const rows = await p.evaluate((DUELS) => DUELS.map(([a, b]) => {
+  let sum = 0; const N = 12;
+  for (let n = 0; n < N; n++) {
+    const S = TB.Game.newState({ seed: 1 + n % 3, size: 64, difficulty: 'normal', faction: TB.UNITS[a].faction ?? 0 });
+    S.entities.forEach((e) => { if (e.t === 'u' || e.kind !== 'hq') e.dead = true; else e.hp = 1e9; });
+    let cx = 0, cy = 0;
+    for (let y = 8; y < S.H - 8 && !cx; y++) for (let x = 8; x < S.W - 20 && !cx; x++) {
+      let ok = true; for (let yy = -3; yy <= 3 && ok; yy++) for (let xx = -2; xx <= 14 && ok; xx++) { const i = (y + yy) * S.W + x + xx; if (!TB.PASSABLE[S.terrain[i]] || S.bld[i]) ok = false; }
+      if (ok) { cx = x; cy = y; }
+    }
+    const T = TB.TILE, mk = (k, o, x0) => Array.from({ length: Math.max(1, Math.round(6000 / TB.UNITS[k].cost)) }, (_, i) => TB.E.createUnit(S, o, k, (x0 + (i % 3) * 0.8) * T, (cy - 2 + Math.floor(i / 3) * 0.8) * T));
+    const A = mk(a, 0, cx), B = mk(b, 1, cx + 11);
+    S.explored.fill(1); S.visible.fill(1);
+    const go = (u) => TB.E.orderMove(S, u, (u.owner ? cx : cx + 12) * T, cy * T, true);
+    A.forEach(go); B.forEach(go);
+    for (let t = 0; t < 180; t += 0.05) {
+      for (const e of S.entities) if (!e.dead && e.t === 'u') TB.E.updateUnit(S, e, 0.05);
+      TB.E.separate(S); TB.E.updateProjectiles(S, 0.05); S.time += 0.05;
+      for (const u of [...A, ...B]) if (!u.dead && u.order.type === 'idle') go(u);
+      if (A.every((u) => u.dead) || B.every((u) => u.dead)) break;
+    }
+    const left = (arr) => arr.filter((u) => !u.dead).reduce((s, u) => s + TB.UNITS[u.kind].cost * u.hp / TB.UNITS[u.kind].hp, 0);
+    sum += (left(A) - left(B)) / 6000;
+  }
+  return [a, b, sum / N];
+}), DUELS);
+writeFileSync(out + 'tests/duels.json', JSON.stringify(rows));
+}
+if (want('ui')) {
+const ui = await p.evaluate(async () => {
+  const im = new Image(); im.src = TB.FX_ATLAS.src; await im.decode();
+  const fx = document.createElement('canvas'); fx.width = im.naturalWidth; fx.height = im.naturalHeight;
+  fx.getContext('2d').drawImage(im, 0, 0); TB.PX.quantize(fx, { cut: 70, noShadow: true });
+  // Ikonkalar: ustun — obyekt, qator — fraksiya
+  const kinds = [...TB.BUILD_ORDER, ...TB.DEFENSE_ORDER, ...Object.keys(TB.UNITS)];
+  const ic = document.createElement('canvas'); ic.width = kinds.length * 64; ic.height = 96;
+  for (let f = 0; f < 2; f++) { TB.setFactions(f); kinds.forEach((k, i) => ic.getContext('2d').drawImage(TB.R.icon(k, 0), i * 64, f * 48)); }
+  const a = TB.FX_ATLAS;
+  return { fx: fx.toDataURL().slice(22), ic: ic.toDataURL().slice(22), meta: { icons: kinds, fx: { cell: a.cell, cols: a.cols, groups: a.groups } } };
+});
+writeFileSync(out + 'data/fx.png', Buffer.from(ui.fx, 'base64'));
+writeFileSync(out + 'data/icons.png', Buffer.from(ui.ic, 'base64'));
+writeFileSync(out + 'data/ui.json', JSON.stringify(ui.meta));
+}
 if (want('sprites')) {
 const res = await p.evaluate(() => {
   const SZ = 2048, PAD = 2, VX = TB.VX, TAU = Math.PI * 2;

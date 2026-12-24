@@ -17,3 +17,9 @@ func set_factions(player_faction: int) -> void:
 
 func team_id(owner_id: int) -> int:
 	return int(teams[owner_id].id)
+
+func colonies_of(faction: int) -> Array:
+	return c.COLONIES.filter(func(k: Dictionary) -> bool: return int(k.faction) == faction).map(func(k: Dictionary) -> String: return k.id)
+
+func def_of(kind: String) -> Dictionary:
+	return buildings[kind] if buildings.has(kind) else units[kind]

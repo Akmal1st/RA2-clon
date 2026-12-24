@@ -1,5 +1,6 @@
 extends Node
 ## Oynasiz sinov: godot --headless --path godot res://tests/tests.tscn
+## Qismlar (parallel ishlatsa bo'ladi): ... tests.tscn -- base duels=<0..2> ai=<koloniya>; standart: hammasi
 ## JS etalonlari (golden.json) bilan solishtiradi va harakat simulyatsiyasini tekshiradi.
 
 var fails := 0
@@ -15,6 +16,17 @@ func h(a: Variant) -> int:
 	return r
 
 func _ready() -> void:
+	seed(7)
+	var parts := OS.get_cmdline_user_args()
+	if parts.is_empty(): parts = PackedStringArray(["base", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	for p in parts:
+		if p == "base": _base()
+		elif p.begins_with("duels="): _duels(int(p.substr(6)))
+		elif p.begins_with("ai="): _ai(p.substr(3))
+	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
+	get_tree().quit(1 if fails else 0)
+
+func _base() -> void:
 	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden.json"))
 	var R := U.Rng.new(42)
 	for v: float in g.rng: ok(absf(R.next() - v) < 1e-12, "rng")
@@ -22,8 +34,194 @@ func _ready() -> void:
 	for m: Dictionary in g.maps: _test_map(m)
 	_test_move()
 	_test_sprites()
-	print("NATIJA: ", "hammasi o'tdi" if fails == 0 else "%d ta xato" % fails)
-	get_tree().quit(1 if fails else 0)
+	_test_build()
+	_test_special()
+
+func _count(S: Sim, kind: String) -> int:
+	return S.entities.filter(func(e: Ent) -> bool: return e.kind == kind and e.owner == 0).size()
+
+## Iqtisod: ruda yig'iladi, bino quriladi, birlik chiqadi, talablar va bekor qilish ishlaydi
+func _test_build() -> void:
+	var S := Sim.new(12345, 64)
+	S.ai.enabled = false
+	var p := S.players[0]
+	S.step(U.TICK)
+	ok(Economy.blocked(S, 0, "factory") != "", "zavod talabsiz ochiq")
+	for kind: String in ["power", "refinery", "barracks", "factory", "power", "radar", "power", "tech"]:
+		p.credits = 5000
+		ok(Economy.enqueue(S, 0, kind), kind + " navbatga qo'shilmadi: " + Economy.blocked(S, 0, kind))
+		for i in 30 * 60:
+			if p.queues.building.ready: break
+			S.step(U.TICK)
+		var b: Ent = null
+		for r in range(2, 9):
+			for y in range(-r, r + 1):
+				for x in range(-r, r + 1):
+					if b == null and maxi(absi(x), absi(y)) == r: b = Economy.place(S, 0, S.starts[0].x + x, S.starts[0].y + y, "building")
+		ok(b != null, kind + " joylashmadi")
+		for i in 60: S.step(U.TICK)
+	var before := p.credits
+	Economy.enqueue(S, 0, "ltank")
+	for i in 60: S.step(U.TICK)
+	Economy.cancel(S, 0, "ltank")
+	ok(p.credits >= before and p.queues.vehicle.list.is_empty(), "bekor qilish pulni qaytarmadi")
+	ok(Economy.enqueue(S, 0, "ltank", 3), "tank navbati")
+	var n0 := _count(S, "ltank")
+	var h0: float = p.stats.harvested
+	for i in 30 * 60: S.step(U.TICK)
+	ok(_count(S, "ltank") == n0 + 3, "3 ta tank chiqmadi")
+	ok(p.stats.harvested > h0 + 500, "yig'uvchi pul olib kelmadi (%d)" % (p.stats.harvested - h0))
+	print("iqtisod: yig'ilgan $%d, energiya %d/%d" % [p.stats.harvested, p.power, p.power_used])
+	S.close()
+
+func _run(S: Sim, sec: float) -> void:
+	for i in int(sec * 30): S.step(U.TICK)
+
+## Egallash, garnizon, ko'prik, superqurol, sotish, devor, samolyot
+func _test_special() -> void:
+	var S := Sim.new(12345, 64)
+	S.ai.enabled = false
+	S.explored.fill(1)
+	S.entities = S.entities.filter(func(e: Ent) -> bool: return not e.is_unit)
+	var near := func(owner: int, kind: String, e: Ent) -> Ent:
+		var c := S.path.nearest_free(e.tx + e.w / 2, e.ty + e.h, e.tx, e.ty, 8)
+		return S.create_unit(owner, kind, c.x * 32 + 16, c.y * 32 + 16)
+	var c := _open_field(S)
+	var b := S.create_building(1, "power", c.x, c.y - 2)
+	S.order_enter(near.call(0, "engineer", b), b)
+	_run(S, 6)
+	ok(b.owner == 0, "muhandis binoni egallamadi")
+	var money := S.players[0].credits
+	ok(Economy.sell(S, b) > 0 and S.players[0].credits > money, "sotish")
+	var house: Ent = null
+	for e in S.entities: if e.kind == "house" and house == null: house = e
+	S.order_enter(near.call(0, "rifle", house), house)
+	_run(S, 6)
+	ok(house.garrison.size() == 1 and house.owner == 0, "garnizon")
+	var foe: Ent = near.call(1, "rifle", house)
+	_run(S, 8)
+	ok(foe.dead, "garnizon otmadi")
+	Combat.evacuate(S, house)
+	ok(house.owner == 2 and house.garrison.is_empty() and _count(S, "rifle") > 0, "garnizondan chiqish")
+	var br: Ent = null
+	for e in S.entities: if e.kind == "bridge" and br == null: br = e
+	ok(br != null, "xaritada ko'prik yo'q")
+	if br:
+		var tiles := br.tiles
+		Combat.kill(S, br, 1, null)
+		ok(S.brg[tiles[0]] == 0, "ko'prik buzilmadi")
+		var p := S.path.nearest_free(int(br.x / 32), int(br.y / 32), int(br.x / 32), int(br.y / 32), 8)
+		S.create_unit(0, "engineer", p.x * 32 + 16, p.y * 32 + 16)
+		_run(S, 21)
+		ok(S.brg[tiles[0]] == 1, "ko'prik tiklanmadi")
+	for e in S.entities: if e.is_unit: e.dead = true
+	_run(S, 0.1)
+	var sw := S.create_building(0, "orbital", S.starts[0].x - 5, S.starts[0].y - 2)
+	S.players[0].low_power = false
+	sw.charge = sw.def.superweapon.charge
+	var hq: Ent = null
+	for e in S.entities: if e.kind == "hq" and e.owner == 1: hq = e
+	hq.seen = true   # ko'rilmagan nishonga zarar tegmaydi
+	ok(Combat.fire_super(S, sw, hq.x, hq.y), "superqurol uchmadi")
+	_run(S, sw.def.superweapon.delay + 1)
+	ok(hq.dead or hq.hp < hq.max_hp * 0.6, "superqurol zarari (%d/%d)" % [hq.hp, hq.max_hp])
+	ok(Economy.wall_line(Vector2i(1, 1), Vector2i(4, 3)).size() == 6, "devor chizig'i")
+	var af := S.create_building(0, "airfield", c.x, c.y - 2)
+	var jet := S.create_unit(0, "jet", af.x, af.y)
+	for i in 3: S.create_building(0, "power", S.starts[0].x - 6 + i * 3, S.starts[0].y - 6)
+	var tank := S.create_unit(1, "harvester", af.x + 128, af.y)   # aerodrom ko'rish doirasida
+	S.compute_visibility()
+	jet.home = af.id
+	S.order_attack(jet, tank)
+	_run(S, 25)
+	ok(tank.hp < tank.max_hp, "samolyot urmadi")
+	ok(jet.dead or (jet.landed and jet.ammo == int(jet.def.ammo)), "samolyot qaytib o'q-dori olmadi (o'q-dori %d, %s)" % [jet.ammo, jet.order])
+	S.close()
+
+func _open_field(S: Sim) -> Vector2i:
+	for y in range(8, S.H - 8):
+		for x in range(8, S.W - 20):
+			var good := true
+			for yy in range(-3, 4):
+				for xx in range(-2, 15):
+					var i := (y + yy) * S.W + x + xx
+					if S.terrain[i] >= 2 or S.bld[i]: good = false
+			if good: return Vector2i(x, y)
+	return Vector2i.ZERO
+
+## Teng narxli duellar natijasi JS bilan yaqin bo'lishi kerak
+func _duels(shard: int) -> void:
+	var sims: Array[Sim] = [Sim.new(1, 64), Sim.new(2, 64), Sim.new(3, 64)]
+	for S in sims:
+		for e in S.entities:
+			if not e.is_unit and e.kind != "hq": S.mark_bld(e, 0)
+		S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
+		for e in S.entities: e.hp = 1e9
+	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/duels.json"))
+	for ri in range(shard, rows.size(), 3):
+		var r: Array = rows[ri]
+		var sum := 0.0
+		for n in 12:
+			var S := sims[n % 3]
+			S.entities = S.entities.filter(func(e: Ent) -> bool: return e.kind == "hq")
+			S.projectiles.clear()
+			S.effects.clear()
+			var c := _open_field(S)
+			var side: Array[Array] = [[], []]
+			for o in 2:
+				var cost: float = DB.units[r[o]].cost
+				for i in maxi(1, U.jround(6000 / cost)): side[o].append(S.create_unit(o, r[o], (c.x + o * 11 + i % 3 * 0.8) * 32, (c.y - 2 + i / 3 * 0.8) * 32))
+			S.explored.fill(1)
+			S.visible.fill(1)
+			var all: Array = side[0] + side[1]
+			for t in 3600:
+				var alive: Array[int] = [0, 0]
+				for u: Ent in all:
+					if u.dead: continue
+					alive[u.owner] += 1
+					if u.order == "idle": S.order_move(u, (c.x + (0 if u.owner else 12)) * 32, c.y * 32, true)
+				if alive[0] == 0 or alive[1] == 0: break
+				for e in S.entities:
+					if e.is_unit and not e.dead: Combat.update_unit(S, e, 0.05)
+				S.separate()
+				Combat.update_projectiles(S, 0.05)
+				S.time += 0.05
+			for u: Ent in all:
+				if not u.dead: sum += (-1.0 if u.owner else 1.0) * u.def.cost * u.hp / u.max_hp / 6000
+		var v := sum / 12
+		ok(absf(v - r[2]) < 0.3, "duel %s/%s JS dan uzoq" % [r[0], r[1]])
+		print("duel %-7s %-7s Godot %+.2f  JS %+.2f" % [r[0], r[1], v, r[2]])
+	for S in sims: S.close()
+
+## AI 12 daqiqa o'ynaydi: Tadqiqot markazi va laboratoriya obyektlarigacha yetishi kerak (tests/balance.mjs dagi kabi)
+func _ai(colony: String) -> void:
+	var f := 0 if DB.colonies_of(0).has(colony) else 1
+	var S := Sim.new(11, 64, 1 - f, "hard", "", colony)
+	S.players[1].credits = 15000
+	var kinds := {}
+	var ids := {}
+	var tech := -1
+	var worst := 0
+	var t0 := Time.get_ticks_msec()
+	for i in 12 * 60 * 10:
+		var t := Time.get_ticks_usec()
+		S.step(0.1)
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+		S.events.clear()
+		S.sounds.clear()
+		for e in S.entities:
+			if e.owner == 1 and not ids.has(e.id):
+				ids[e.id] = true
+				kinds[e.kind] = kinds.get(e.kind, 0) + 1
+				if e.kind == "tech" and tech < 0: tech = int(S.time)
+	var labs: Array = [["railgun", "shadow", "laser", "jet", "cruiser"], ["vortex", "guard", "flame", "bomber", "sub"]][f]
+	var lab := labs.filter(func(k: String) -> bool: return kinds.has(k))
+	var own: String = {arctic = "cryo", sky = "drone", port = "seafort", oasis = "medic", fort = "howitzer", caravan = "rtruck"}[colony]
+	print("AI %s: tex %d s, lab %s, %s x%d, to'lqin %d, over '%s', qadam o'rtacha %.1f ms, eng yomoni %.0f ms" % [colony, tech, lab, own, kinds.get(own, 0), S.ai.waves, S.over, (Time.get_ticks_msec() - t0) / 7200.0, worst / 1000.0])
+	ok(tech > 0, colony + ": Tadqiqot markazi qurilmadi")
+	ok(lab.size() >= 2, colony + ": laboratoriya obyektlari kam")
+	ok(own == "seafort" or kinds.has(own), colony + ": koloniya obyekti yo'q")
+	S.close()
 
 func _test_map(m: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
@@ -58,6 +256,8 @@ func _test_move() -> void:
 	for i in 40:
 		var p := S.path.nearest_free(S.starts[0].x + i % 7 - 3, S.starts[0].y + i / 7 + 3, S.starts[0].x, S.starts[0].y)
 		units.append(S.create_unit(0, ["rifle", "htank", "scout", "harvester"][i % 4], p.x * 32 + 16, p.y * 32 + 16))
+	S.ai.enabled = false
+	S.entities = S.entities.filter(func(e: Ent) -> bool: return e.owner != 1 or not e.is_unit)
 	S.order_group(units, goal.x * 32 - 160, goal.y * 32 + 160)
 	var t0 := Time.get_ticks_usec()
 	var worst := 0

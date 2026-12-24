@@ -1,13 +1,32 @@
 class_name Sim
 extends RefCounted
-## O'yin holati va simulyatsiya (js/game.js, js/entities.js). Renderdan mustaqil.
-## 1-bosqich: xarita, boshlang'ich joylashuv, harakat. Iqtisod, jang va AI keyingi bosqichda.
+## O'yin holati, harakat va asosiy qadam (js/game.js, js/entities.js). Renderdan mustaqil.
+## Jang: combat.gd, iqtisod va qurilish: economy.gd, raqib: ai.gd.
 
 const T := U.TILE
 
 var seed_: int
 var size: int
 var faction: int
+var difficulty: String
+var players: Array[Player] = []
+var ai: AI
+var projectiles: Array[Dictionary] = []
+var effects: Array[Dictionary] = []     # {type, x, y, z, t, dur, r, ...}: faqat ko'rinish uchun
+var strikes: Array[Dictionary] = []     # superqurol zarbalari
+var ruins: Array[Dictionary] = []       # buzilgan ko'priklar
+var events: Array[Dictionary] = []      # {type, text, x, y}: interfeys o'qib tozalaydi
+var sounds: Array[Array] = []           # [nom, x, y]: ovoz qismi uchun
+var explored := PackedByteArray()
+var visible := PackedByteArray()
+var vis_ver := 0
+var over := ""                          # "win" / "loss"
+var shake := 0.0
+var last_alert := -99.0
+var _rep_t := 0.0
+var _vis_t := 0.0
+var _well_t := 0.0
+var _win_t := 1.0
 var W: int
 var H: int
 var terrain: PackedByteArray
@@ -27,21 +46,31 @@ var next_id := 1
 var time := 0.0
 var path: Pathfinder
 
-func _init(p_seed: int, p_size: int, p_faction := 0) -> void:
+func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", colony := "", ai_colony := "") -> void:
 	seed_ = p_seed
 	size = p_size
 	faction = p_faction
+	difficulty = p_difficulty
 	DB.set_factions(faction)
+	var mine := DB.colonies_of(faction)
+	var theirs := DB.colonies_of(1 - faction)
+	if not mine.has(colony): colony = mine[0]
+	if not theirs.has(ai_colony): ai_colony = theirs[absi(seed_ * 7 + 3) % theirs.size()]
+	players = [Player.new(0, difficulty, faction, colony), Player.new(1, difficulty, 1 - faction, ai_colony), Player.new(2, difficulty, 2, "")]
+	ai = AI.new(self)
 	var m := MapGen.new(seed_, size)
 	W = m.W; H = m.H
 	terrain = m.terrain; ore = m.ore; height = m.height; ramp = m.ramp
 	wells = m.wells; starts = m.starts; rect = m.rect; bridge_spots = m.bridges
 	bld.resize(W * H)
 	brg.resize(W * H)
+	explored.resize(W * H)
+	visible.resize(W * H)
 	path = Pathfinder.new(self)
 	_place_start()
 	_place_neutral()
 	for t in bridge_spots: create_bridge(t)
+	compute_visibility()
 
 func _place_start() -> void:
 	for owner in 2:
@@ -85,23 +114,40 @@ func _pair_ok(kind: String, p: Vector2i, far: float) -> bool:
 		if U.hyp(s.x - p.x, s.y - p.y) < far or U.hyp(s.x - m.x, s.y - m.y) < far: return false
 	return can_place(kind, p.x, p.y) and can_place(kind, m.x, m.y)
 
-## Yer sharti (o'z binolariga yaqinlik sharti qurilish bilan birga 2-bosqichda qo'shiladi)
-func can_place(kind: String, tx: int, ty: int) -> bool:
+## Yer sharti: neytral (owner 2) binolar uchun o'z bazasiga yaqinlik talab qilinmaydi
+func can_place(kind: String, tx: int, ty: int, owner := 2, near_base := false, ignore_unit := 0) -> bool:
 	var d: Dictionary = DB.buildings[kind]
 	var bw := int(d.w)
 	var bh := int(d.h)
-	var naval: bool = d.get("naval", false)
+	var on_water: bool = d.get("naval", false)
 	if tx < 0 or ty < 0 or tx + bw > W or ty + bh > H: return false
+	var h0 := height[ty * W + tx]
 	for y in range(ty, ty + bh):
 		for x in range(tx, tx + bw):
 			var i := y * W + x
-			if bld[i] or ore[i] > 0 or wells.has(i): return false
-			if (terrain[i] != U.Ter.WATER) if naval else (terrain[i] >= 2): return false
-			if not naval and (ramp[i] or height[i] != height[ty * W + tx]): return false
+			if bld[i] or ore[i] > 0: return false
+			if (terrain[i] != U.Ter.WATER) if on_water else (terrain[i] >= 2): return false
+			if owner == 0 and not explored[i]: return false
+			if not on_water and (ramp[i] or height[i] != h0): return false
+			if wells.has(i): return false
+	if near_base and not _near_own_base(owner, tx, ty, bw, bh, 8 if on_water else 6 if d.get("wall", false) else 3): return false
+	if d.get("coastal", false) and not _touches_water(tx, ty, bw, bh): return false
+	var r := Rect2(tx * T, ty * T, bw * T, bh * T)
 	for e in entities:
-		if not e.is_unit or e.is_air(): continue
-		if Rect2i(tx, ty, bw, bh).has_point(Vector2i(floori(e.x / T), floori(e.y / T))): return false
+		if e.is_unit and not e.dead and e.id != ignore_unit and e.mode != Pathfinder.AIR and r.has_point(Vector2(e.x, e.y)): return false
 	return true
+
+func _near_own_base(owner: int, tx: int, ty: int, bw: int, bh: int, r: int) -> bool:
+	for e in entities:
+		if e.is_unit or e.dead or e.owner != owner or e.kind == "house" or e.kind == "wall" or e.kind == "workshop": continue
+		if maxi(maxi(e.tx - tx - bw, tx - e.tx - e.w), maxi(e.ty - ty - bh, ty - e.ty - e.h)) <= r: return true
+	return false
+
+func _touches_water(tx: int, ty: int, bw: int, bh: int) -> bool:
+	for y in range(maxi(0, ty - 1), mini(H, ty + bh + 1)):
+		for x in range(maxi(0, tx - 1), mini(W, tx + bw + 1)):
+			if terrain[y * W + x] == U.Ter.WATER: return true
+	return false
 
 func _add(e: Ent) -> void:
 	e.id = next_id
@@ -109,21 +155,38 @@ func _add(e: Ent) -> void:
 	entities.append(e)
 	by_id[e.id] = e
 
-func create_building(owner: int, kind: String, tx: int, ty: int) -> Ent:
+func create_building(owner: int, kind: String, tx: int, ty: int, instant := true) -> Ent:
 	var e := Ent.new()
 	e.def = DB.buildings[kind]
 	e.kind = kind; e.owner = owner
 	e.tx = tx; e.ty = ty
 	e.w = int(e.def.w); e.h = int(e.def.h)
 	e.x = (tx + e.w / 2.0) * T; e.y = (ty + e.h / 2.0) * T
-	e.hp = e.def.hp
+	_common(e)
 	e.tdir = -PI / 4 if owner == 0 else PI * 3 / 4
+	e.built = 1.0 if instant else 0.0
+	e.seen = owner == 0
+	e.coast = _touches_water(tx, ty, e.w, e.h)
 	_add(e)
-	if kind != "bridge":
-		for y in range(ty, ty + e.h):
-			for x in range(tx, tx + e.w): bld[y * W + x] = e.id
-	bld_ver += 1
+	if kind != "bridge": mark_bld(e, e.id)
 	return e
+
+func _common(e: Ent) -> void:
+	e.hp = e.def.hp
+	e.max_hp = e.hp
+	e.armor = e.def.armor
+	e.sight = e.def.sight
+	e.weapon = e.def.get("weapon", {})
+	e.has_turret = e.def.get("turret", false)
+
+## Katakni band qilish; ko'prik esa aksincha jarlik ustidan yo'l ochadi
+func mark_bld(e: Ent, val: int) -> void:
+	bld_ver += 1
+	if e.kind == "bridge":
+		for t in e.tiles: brg[t] = 1 if val else 0
+		return
+	for y in range(e.ty, e.ty + e.h):
+		for x in range(e.tx, e.tx + e.w): bld[y * W + x] = val
 
 func create_bridge(tiles: PackedInt32Array) -> Ent:
 	var a := Vector2i(W, H)
@@ -132,11 +195,11 @@ func create_bridge(tiles: PackedInt32Array) -> Ent:
 		var p := Vector2i(t % W, t / W)
 		a = a.min(p)
 		b = b.max(p)
-		brg[t] = 1
 	var e := create_building(2, "bridge", a.x, a.y)
 	e.w = b.x - a.x + 1; e.h = b.y - a.y + 1
 	e.x = (e.tx + e.w / 2.0) * T; e.y = (e.ty + e.h / 2.0) * T
 	e.tiles = tiles
+	mark_bld(e, e.id)
 	return e
 
 func create_unit(owner: int, kind: String, x: float, y: float) -> Ent:
@@ -146,10 +209,17 @@ func create_unit(owner: int, kind: String, x: float, y: float) -> Ent:
 	e.def = d
 	e.kind = kind; e.owner = owner
 	e.x = x; e.y = y; e.lx = x; e.ly = y
-	e.hp = d.hp; e.radius = d.radius; e.speed = d.speed
+	_common(e)
+	e.radius = d.radius; e.speed = d.speed
+	e.gx = x; e.gy = y
+	e.cool = randf() * 0.5; e.scan_t = randf() * 0.5
+	e.hs = "seek" if kind == "harvester" else ""
+	e.plane = d.get("plane", false)
+	e.ammo = int(d.get("ammo", 0))
+	e.still_t = time
+	if d.has("shield"): e.shield = d.shield.max
 	e.infantry = d.get("infantry", false)
 	e.naval = d.get("naval", false)
-	e.has_turret = d.get("turret", false)
 	e.mode = Pathfinder.AIR if d.get("air", false) else Pathfinder.WATER if e.naval else Pathfinder.LAND
 	e.dir = -PI / 4 if owner == 0 else PI * 3 / 4
 	e.tdir = e.dir
@@ -192,13 +262,15 @@ func _occupied(u: Ent) -> PackedByteArray:
 	var m := PackedByteArray()
 	m.resize(W * H)
 	for v in entities:
-		if not v.is_unit or v == u or v.is_air() != u.is_air() or v.moving(): continue
+		if not v.is_unit or v.dead or v == u or v.is_air() != u.is_air() or v.moving(): continue
 		if absf(v.x - u.x) > T * 8 or absf(v.y - u.y) > T * 8: continue
 		m[tile_of(v.x, v.y)] = 1
 	return m
 
 func speed_mult(u: Ent) -> float:
-	return 0.75 if u.mode == Pathfinder.LAND and ramp[tile_of(u.x, u.y)] else 1.0
+	if u.frozen_t > time: return 0.0
+	var k := 1.0 - u.slow_k if u.slow_t > time else 1.0
+	return k * 0.75 if u.mode == Pathfinder.LAND and ramp[tile_of(u.x, u.y)] else k
 
 func _arrive(u: Ent) -> bool:
 	u.path = PackedVector2Array()
@@ -222,7 +294,7 @@ func move_along(u: Ent, dt: float) -> bool:
 		var diff := absf(U.ang_diff(u.dir, ang))
 		u.dir = U.turn(u.dir, ang, 5 * dt)
 		if diff > 1.3: sp *= 0.25
-		u.tdir = U.turn(u.tdir, u.dir, 6 * dt)
+		if not u.has_turret or u.target == 0: u.tdir = U.turn(u.tdir, u.dir, 6 * dt)
 	var step := sp * dt
 	u.anim += dt * sp * 0.15
 	# Tiqilib qolish: oldinga qarab turib ham deyarli siljimasa
@@ -271,17 +343,57 @@ func move_along(u: Ent, dt: float) -> bool:
 		u.y = ny
 	return false
 
-func order_move(u: Ent, px: float, py: float) -> void:
-	u.order = "move"
+func order_move(u: Ent, px: float, py: float, attack := false) -> void:
+	u.target = 0
+	u.tries = 0
 	u.stuck_n = 0
+	if u.kind == "harvester": u.hs = "idle"
+	u.order = "amove" if attack else "move"
+	u.ox = px; u.oy = py
 	set_path(u, px, py)
 
+func order_attack(u: Ent, t: Ent) -> void:
+	if u.weapon.is_empty() or not Combat.can_hit(u.weapon, t):
+		order_move(u, t.x, t.y)
+		return
+	u.order = "attack"
+	u.otarget = t.id
+	u.target = t.id
+	u.clear_path()
+	u.repath_t = 0
+
 func order_stop(u: Ent) -> void:
+	go_idle(u)
+	if u.kind == "harvester": u.hs = "idle"
+
+func go_idle(u: Ent) -> void:
 	u.order = "idle"
+	u.target = 0
+	u.gx = u.x; u.gy = u.y
 	_arrive(u)
 
+## Muhandis: binoni egallash yoki ta'mirlash; piyoda: binoga kirish
+func order_enter(u: Ent, b: Ent) -> void:
+	u.order = "capture" if u.flag("engineer") else "enter"
+	u.otarget = b.id
+	u.target = 0
+	u.clear_path()
+	u.repath_t = 0
+
+func order_harvest(u: Ent, tile: int) -> void:
+	u.order = "idle"
+	u.pref_tile = tile
+	u.hs = "seek"
+	u.clear_path()
+
+func order_return(u: Ent, ref: Ent) -> void:
+	u.order = "idle"
+	u.ref_id = ref.id
+	u.hs = "return"
+	u.clear_path()
+
 ## Guruh buyrug'i: maqsad atrofida kvadrat saf
-func order_group(units: Array[Ent], wx: float, wy: float) -> void:
+func order_group(units: Array[Ent], wx: float, wy: float, attack := false) -> void:
 	var n := units.size()
 	if n == 0: return
 	var cols := ceili(sqrt(n))
@@ -289,7 +401,7 @@ func order_group(units: Array[Ent], wx: float, wy: float) -> void:
 	var sorted := units.duplicate()
 	sorted.sort_custom(func(a: Ent, b: Ent) -> bool: return U.hyp(a.x - wx, a.y - wy) < U.hyp(b.x - wx, b.y - wy))
 	for i in n:
-		order_move(sorted[i], wx + (i % cols - (cols - 1) / 2.0) * T * 0.9, wy + (i / cols - (rows - 1) / 2.0) * T * 0.9)
+		order_move(sorted[i], wx + (i % cols - (cols - 1) / 2.0) * T * 0.9, wy + (i / cols - (rows - 1) / 2.0) * T * 0.9, attack)
 
 func _try_shift(u: Ent, dx: float, dy: float) -> void:
 	var nx := u.x + dx
@@ -309,7 +421,7 @@ func separate() -> void:
 	var grid := {}
 	var units: Array[Ent] = []
 	for e in entities:
-		if not e.is_unit: continue
+		if not e.is_unit or e.dead: continue
 		units.append(e)
 		var k := Vector2i(int(e.x / 48), int(e.y / 48))
 		if grid.has(k): grid[k].append(e)
@@ -359,14 +471,144 @@ func _separate_pair(u: Ent, v: Ent) -> void:
 	_try_shift(u, -nx * push * v.radius * k, -ny * push * v.radius * k)
 	_try_shift(v, nx * push * u.radius * k, ny * push * u.radius * k)
 
+# ---------- Umumiy yordamchilar ----------
+static func is_enemy(a: int, b: int) -> bool:
+	return a != b and a != 2 and b != 2
+
+func get_ent(id: int) -> Ent:
+	return by_id.get(id) if id else null
+
+func fx(type: String, x: float, y: float, dur: float, r := 0.0, z := 0.0, t := 0.0) -> Dictionary:
+	var f := {type = type, x = x, y = y, z = z, t = t, dur = dur, r = r}
+	effects.append(f)
+	return f
+
+func sound(n: String, x := INF, y := INF) -> void:
+	sounds.append([n, x, y])
+
+func alert(text: String, x := INF, y := INF) -> void:
+	events.append({type = "alert", text = text, x = x, y = y})
+
+func notify(type: String, text: String) -> void:
+	events.append({type = type, text = text})
+
+func visible_to_player(e: Ent) -> bool:
+	if e.owner == 0: return true
+	if not e.is_unit: return e.seen
+	if e.cloaked and not e.rev[0]: return false
+	return visible[tile_of(e.x, e.y)] == 1
+
+func seen_by(viewer: int, e: Ent) -> bool:
+	if viewer == 0: return visible_to_player(e)
+	return not (e.cloaked and e.owner != viewer and not (viewer < 2 and e.rev[viewer]))
+
+# ---------- Ko'rinish (tuman) ----------
+func map_revealed() -> bool:
+	if players[0].low_power: return false
+	for e in entities:
+		if not e.is_unit and e.owner == 0 and not e.dead and e.built >= 1 and e.def.get("revealMap", false): return true
+	return false
+
+func compute_visibility() -> void:
+	vis_ver += 1
+	if map_revealed():
+		visible.fill(1)
+		explored.fill(1)
+		for e in entities:
+			if not e.is_unit: e.seen = true
+		return
+	visible.fill(0)
+	for e in entities:
+		if e.dead or e.owner != 0: continue
+		var r := int(e.sight)
+		var cx := floori(e.x / T)
+		var cy := floori(e.y / T)
+		for y in range(maxi(0, cy - r), mini(H - 1, cy + r) + 1):
+			var hw := int(sqrt(r * r - (y - cy) * (y - cy)))
+			for i in range(y * W + maxi(0, cx - hw), y * W + mini(W - 1, cx + hw) + 1):
+				visible[i] = 1
+				explored[i] = 1
+	for e in entities:
+		if e.is_unit or e.seen or e.dead: continue
+		for y in range(e.ty, e.ty + e.h):
+			for x in range(e.tx, e.tx + e.w):
+				if visible[y * W + x]: e.seen = true
+
+func _alive(owner: int) -> bool:
+	for e in entities:
+		if e.dead or e.owner != owner: continue
+		if e.kind == "mcv" or (not e.is_unit and e.kind != "house" and e.kind != "wall"): return true
+	return false
+
+# ---------- Simulyatsiya qadami ----------
 func step(dt: float) -> void:
 	time += dt
+	Economy.count_and_power(self)
+	Economy.production(self, 0, dt)
+	Economy.production(self, 1, dt)
+	ai.update(dt)
 	for e in entities:
-		if not e.is_unit: continue
-		e.lx = e.x; e.ly = e.y
-		if e.moving() and move_along(e, dt): e.order = "idle"
+		if e.dead: continue
+		if e.is_unit:
+			e.lx = e.x; e.ly = e.y
+			Combat.update_unit(self, e, dt)
+		else: Combat.update_building(self, e, dt)
 	separate()
+	_rep_t -= dt
+	if _rep_t <= 0:
+		_rep_t = 1
+		Economy.field_repair(self)
+	Combat.update_projectiles(self, dt)
+	Combat.update_strikes(self, dt)
+	if not ruins.is_empty(): Combat.update_ruins(self, dt)
+	_building_fx(dt)
+	_cleanup(dt)
+	_vis_t -= dt
+	if _vis_t <= 0:
+		_vis_t = 0.2
+		compute_visibility()
+	_well_t -= dt
+	if _well_t <= 0:
+		_well_t = 3
+		Economy.regrow(self)
+	_win_t -= dt
+	if _win_t <= 0 and over == "":
+		_win_t = 1
+		if not _alive(1): over = "win"
+		elif not _alive(0): over = "loss"
 
-## Sim <-> Pathfinder halqasini uzadi (RefCounted o'zi tozalanmaydi)
+func _building_fx(dt: float) -> void:
+	for e in entities:
+		if e.is_unit or e.dead: continue
+		var f := e.hp / e.max_hp
+		if f < 0.5 and randf() < (0.6 - f) * dt * 8:
+			fx("smoke", (e.tx + randf() * e.w) * T, (e.ty + randf() * e.h) * T, 1.6, 6, 14)
+		if f < 0.3 and e.built >= 1 and randf() < dt * 4:
+			fx("fire", (e.tx + 0.2 + randf() * (e.w - 0.4)) * T, (e.ty + 0.2 + randf() * (e.h - 0.4)) * T, 0.9, 7, 8)
+		if e.kind == "power" and e.built >= 1 and randf() < dt * 2:
+			var left := randf() < 0.5
+			fx("smoke", e.tx * T + 18.0 if left else (e.tx + e.w) * T - 18.0, e.ty * T + (18.0 if left else 20.0), 2, 5, 36).light = true
+
+func _cleanup(dt: float) -> void:
+	var fx_dead := false
+	for f in effects:
+		f.t += dt
+		fx_dead = fx_dead or f.t >= f.dur
+	if fx_dead: effects = effects.filter(func(f: Dictionary) -> bool: return f.t < f.dur)
+	var any := false
+	for e in entities:
+		if e.dead:
+			by_id.erase(e.id)
+			any = true
+	if any: entities = entities.filter(func(e: Ent) -> bool: return not e.dead)
+
+func score() -> int:
+	var s := players[0].stats
+	var v: float = s.units_killed * 10 + s.buildings_destroyed * 50 + s.harvested / 20 + s.buildings_built * 5 - s.units_lost * 3
+	if over == "win": v += 1000 + maxf(0, 1800 - time)
+	return maxi(0, roundi(v * {easy = 1.0, normal = 1.5, hard = 2.2}[difficulty]))
+
+## Sim <-> Pathfinder/AI halqasini uzadi (RefCounted o'zi tozalanmaydi)
 func close() -> void:
 	path.S = null
+	ai.S = null

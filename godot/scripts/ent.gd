@@ -1,6 +1,6 @@
 class_name Ent
 extends RefCounted
-## Birlik yoki bino. Koordinatalar dunyo piksellarida (katak = 32).
+## Birlik yoki bino. Koordinatalar dunyo piksellarida (katak = 32), vaqtlar Sim.time bo'yicha.
 
 var id: int
 var is_unit: bool
@@ -10,29 +10,76 @@ var def: Dictionary
 var x: float
 var y: float
 var hp: float
+var max_hp: float
+var armor: String
+var sight: float          # katak
+var weapon: Dictionary    # bo'sh bo'lsa qurolsiz
 var dead := false
+var tdir: float
+var cool := 0.0
+var target := 0
+var scan_t := 0.0
+var kills := 0
+var hit_t := -99.0
+var fired_t := -99.0
+var mark_t := 0.0         # Soya-android belgisi
 
 # birlik
-var radius: float
-var speed: float
-var mode: int            # Pathfinder.LAND / WATER / AIR
+var radius := 0.0
+var speed := 0.0
+var mode := 0             # Pathfinder.LAND / WATER / AIR
 var infantry := false
 var naval := false
+var plane := false
 var has_turret := false
-var lx: float            # oldingi qadamdagi joy (renderda silliqlash uchun)
+var lx: float             # oldingi qadamdagi joy (renderda silliqlash uchun)
 var ly: float
 var dir: float
-var tdir: float
 var anim := 0.0
 var path := PackedVector2Array()
 var pi := 0
-var order := "idle"
+var order := "idle"       # idle, move, amove, attack, enter, capture
+var ox := 0.0
+var oy := 0.0
+var otarget := 0
+var gx := 0.0             # qo'riqlash nuqtasi
+var gy := 0.0
+var repath_t := 0.0
+var tries := 0
 var stuck_t := 0.0
 var stuck_n := 0
-var best_d := INF        # oxirgi nuqtaga eng yaqin kelgan masofa va u yaxshilanmagan vaqt
+var best_d := INF         # oxirgi nuqtaga eng yaqin kelgan masofa va u yaxshilanmagan vaqt
 var best_t := 0.0
-var last := Vector2.INF  # tiqilishni aniqlash uchun
+var last := Vector2.INF   # tiqilishni aniqlash uchun
+var shield := 0.0
+var bub_t := -99.0
+var ammo := 0
+var shots := 0
+var ram_t := 0.0
+var slow_t := 0.0
+var slow_k := 0.0
+var frozen_t := 0.0
+var cryo_acc := 0.0
+var cryo_last := -99.0
+var cloaked := false
+var rev: Array[bool] = [false, false]
+var still_t := 0.0
+var still_pos := Vector2.INF
+# yig'uvchi
 var cargo := 0.0
+var hs := ""
+var htimer := 0.0
+var pref_tile := -1
+var ore_tile := -1
+var ref_id := 0
+# samolyot
+var home := 0
+var landed := false
+var going_home := false
+var rearm_t := 0.0
+# AI belgilari
+var wave := false
+var retreat := false
 
 # bino
 var tx: int
@@ -41,10 +88,33 @@ var w: int
 var h: int
 var built := 1.0
 var floors := 1
-var tiles := PackedInt32Array()   # ko'prik kataklari
+var seen := false         # o'yinchi ko'rgan
+var coast := false
+var repairing := false
+var rally := Vector2.INF
+var charge := 0.0
+var garrison: Array[Dictionary] = []   # {kind, owner, hp, kills, cool}
+var inc_t := 0.0
+var arm_t := 0.0
+var tiles := PackedInt32Array()        # ko'prik kataklari
 
 func moving() -> bool:
 	return not path.is_empty()
 
 func is_air() -> bool:
 	return is_unit and mode == Pathfinder.AIR
+
+func clear_path() -> void:
+	path = PackedVector2Array()
+
+func flag(k: String) -> bool:
+	return def.get(k, false)
+
+func alt() -> float:
+	return 0.0 if not is_air() else 3.0 if landed else def.get("hover", 40.0)
+
+func rank() -> int:
+	return 2 if kills >= 7 else 1 if kills >= 3 else 0
+
+func gar_cap() -> int:
+	return int(def.get("garrison", 0)) * floors
