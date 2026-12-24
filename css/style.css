@@ -503,3 +503,11 @@ body.ink .bbtn .state { height: 22px; line-height: 9px; font-size: 8px; white-sp
 body.ink #tabs button.active, body.ink #tabs button:active { background: #1e2022; color: #f2f0eb; border-color: #1e2022; }
 body.ink #tabs button.active canvas, body.ink #tabs button:active canvas { filter: brightness(0) invert(1) !important; }
 body.ink #tabs button.active svg { color: #f2f0eb; }
+/* telefon: qator chetdan chetga, chap chiziq va ichki bo'shliq yo'q */
+@media (max-width: 760px) and (orientation: portrait) {
+  #sidebar { padding: 0; border-left: 0; border-right: 0; }
+  #tabs { padding: 0; gap: 0; }
+  #tabs button { border-radius: 0; }
+  #buildgrid { padding: 6px 4px; }
+}
+@media (max-width: 760px) and (orientation: portrait) { body.ink #sidebar { border-left: 0; border-right: 0; } }
