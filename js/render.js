@@ -605,6 +605,7 @@ TB.R = (function () {
             const b = nBig[k] * 0.7 + nMid[k] * 0.3;
             ramp = b > 0.72 ? RAMP.dry : b < 0.14 ? RAMP.dirt : RAMP.grass;
           }
+          // klassik relyef: shovqinsiz — faqat silliq shovqin (nMid, nBig), mayda donadorlik yo'q
           const v = nMid[k] * 0.45 + nSmall[k] * 0.35 + nBig[k] * 0.2 + bay * 0.3;
           let li = Math.max(0, Math.min(5, Math.floor(v * 6)));
           // Terrakota: sepilgan (dithering) tekstura, bir pikselda ±1 pog'ona
@@ -639,10 +640,11 @@ TB.R = (function () {
             const tx0 = Math.floor(wx / T), ty0 = Math.floor(wy / T);
             const fxr = wx - tx0 * T, fyr = wy - ty0 * T;
             const hAtT = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= Hh) ? -9 : TB.reliefH(S, ty * W + tx);
-            if ((fxr > T - 16 && hAtT(tx0 + 1, ty0) > lv) || (fyr > T - 16 && hAtT(tx0, ty0 + 1) > lv)) col = [col[0] * 0.55 | 0, col[1] * 0.55 | 0, col[2] * 0.55 | 0];
+            const shW = TB.STYLE_I ? 16 : 5, shF = TB.STYLE_I ? 0.55 : 0.78;
+            if ((fxr > T - shW && hAtT(tx0 + 1, ty0) > lv) || (fyr > T - shW && hAtT(tx0, ty0 + 1) > lv)) col = [col[0] * shF | 0, col[1] * shF | 0, col[2] * shF | 0];
             // tepalikning orqa qirrasi: ingichka kontur (pastki qo'shni past bo'lsa)
-            if (lv >= 1 && ((fxr < 1.5 && hAtT(tx0 - 1, ty0) < lv) || (fyr < 1.5 && hAtT(tx0, ty0 - 1) < lv))) col = INK_LINE;
-            const f = lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1;
+            if (lv >= 1 && ((fxr < 1.5 && hAtT(tx0 - 1, ty0) < lv) || (fyr < 1.5 && hAtT(tx0, ty0 - 1) < lv))) col = TB.STYLE_I ? INK_LINE : RIM;
+            const f = TB.STYLE_I ? (lv >= 2 ? 1.07 : lv >= 1 ? 1.035 : lv < 0 ? 0.6 : 1) : (lv >= 2 ? 1.16 : lv >= 1 ? 1.09 : lv < 0 ? 0.66 : 1);
             col = [Math.min(255, col[0] * f) | 0, Math.min(255, col[1] * f) | 0, Math.min(255, col[2] * f) | 0];
             // past yer: siyrak diagonal grafit shtrix (suv emas)
 
@@ -703,7 +705,8 @@ TB.R = (function () {
         if (relW && relW.wall) {
           // devor: to'ldirilgan, ikki xil tus (4 pikselli blok), zich vertikal shtrix, ustki qirrada qalin kontur
           const topZ = TB.Lift.liftPx(TB.reliefH(S, relW.idx));
-          if (topZ - relW.z < 2) col = INK_LINE;
+          if (topZ - relW.z < 2) col = TB.STYLE_I ? INK_LINE : [0xc9, 0xb4, 0x8a];
+          else if (!TB.STYLE_I) col = ((Math.floor(wx / T) + Math.floor(wy / T)) & 1) ? [0x8a, 0x76, 0x5a] : [0x76, 0x64, 0x4c];
           else if (px % 3 === 0) col = [0x8f, 0x8a, 0x7e];
           else col = ((px >> 2) & 1) ? [0xd3, 0xcd, 0xbf] : [0xbd, 0xb6, 0xa5];
         }
