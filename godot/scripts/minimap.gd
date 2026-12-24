@@ -13,7 +13,7 @@ var _t := 0.0
 
 func _init() -> void:
 	clip_contents = true
-	custom_minimum_size = Vector2(220, 110)
+	custom_minimum_size = Vector2(216, 110)
 
 func start(sim: Sim) -> void:
 	S = sim
@@ -38,14 +38,18 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0 and is_visible_in_tree():
 		_t = 0.08
+		tooltip_text = "" if enabled else "Radar va energiya kerak"
 		queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), MC[5])
 	if S == null: return
 	if not enabled:
-		draw_string(get_theme_default_font(), Vector2(0, size.y / 2), "RADAR VA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("4a6e4a"))
-		draw_string(get_theme_default_font(), Vector2(0, size.y / 2 + 16), "ENERGIYA KERAK", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("4a6e4a"))
+		# radar va energiya kerak
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var o := size / 2 - Vector2(18, 18)
+		Icons.put(self, "radar", o - Vector2(26, 0), 36, Color("4a6e4a"))
+		Icons.put(self, "bolt", o + Vector2(26, 0), 36, Color("4a6e4a"))
 		return
 	var k := size / S.rect.size
 	var T := U.TILE

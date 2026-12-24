@@ -12,6 +12,9 @@ func ok(c: bool, msg: String) -> void:
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://tests/output")
 	seed(5)
+	# haqiqiy sichqoncha harakati soxta bosishlarni buzmasin (parse_input_event bunga bog'liq emas)
+	get_window().mouse_passthrough = true
+	get_window().unfocusable = true
 	Store.dir = "res://tests/output/store_shot"   # haqiqiy saqlashlarga tegilmaydi
 	_clean()
 	m = load("res://main.tscn").instantiate()
@@ -191,18 +194,32 @@ func _battle() -> void:
 	ok(units.all(func(e: Ent) -> bool: return e.queue.size() == 2), "Shift bilan navbat (%d)" % units[0].queue.size())
 	await _wait(0.2)
 	_shot("navbat")
-	for q in [["Patrul", "patrul rejimi"], ["Joyida", "joyida tur"]]:
-		for b: Button in m.side.find_children("*", "Button", true, false):
-			if b.text.begins_with(q[0]):
-				await _click(MOUSE_BUTTON_LEFT, b.get_global_rect().get_center())
-				break
-		if q[0] == "Patrul":
+	for q in [["patrol", "patrul rejimi"], ["hold", "joyida tur"]]:
+		await _click(MOUSE_BUTTON_LEFT, m.side._act_btn[q[0]].get_global_rect().get_center())
+		if q[0] == "patrol":
 			ok(m.patrol_mode, q[1])
 			await _click(MOUSE_BUTTON_LEFT, Vector2(700, 420))
 			ok(units.all(func(e: Ent) -> bool: return e.patrol), "patrul buyrug'i")
 		else: ok(units.all(func(e: Ent) -> bool: return e.stance == Ent.HOLD), q[1])
 	await _wait(0.2)
 	_shot("patrul")
+
+	# ikonkalar: bitta birlik, qurilish izohi, bo'sh tanlov
+	var keep: Dictionary = m.world.selected.duplicate()
+	m.world.selected.clear()
+	m.world.selected[units[0].id] = true
+	await _wait(0.3)
+	_shot("panel_bitta")
+	m.side.set_tab("vehicle")
+	m.side._set_hover("ltank")
+	await _wait(0.3)
+	_shot("panel_izoh")
+	m.side.set_tab("building")
+	m.world.selected.clear()
+	await _wait(0.3)
+	_shot("panel_bosh")
+	m.world.selected.assign(keep)
+	await _wait(0.2)
 
 	# panel orqali Elektr stansiyasi buyurtma qilish va joylash
 	await _click(MOUSE_BUTTON_LEFT, m.side._btn.power.get_global_rect().get_center())
