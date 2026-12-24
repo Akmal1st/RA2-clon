@@ -354,7 +354,7 @@ canvas.picto { image-rendering: pixelated; pointer-events: none; }
 #minimap { display: block; }
 #btn-radar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 18px; font-size: 14px; background: rgba(20, 24, 18, 0.85); color: #ffd860; border: 1px solid #5a6052; cursor: pointer; }
 #btn-radar:hover, #btn-radar.active { background: #3a3f35; }
-#radarbig { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 160vh - 120px, 900px); padding: 0 6px 6px; background: #22251f; border: 3px solid; border-color: #5a6052 #0b0c09 #0b0c09 #5a6052; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); }
+#radarbig { position: absolute; z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 160vh - 120px, 900px); padding: 0 6px 6px; background: #22251f; border: 3px solid; border-color: #5a6052 #0b0c09 #0b0c09 #5a6052; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7); }
 #radarbig[hidden] { display: none; }
 #radarbig .rhead { display: flex; align-items: center; justify-content: space-between; padding: 5px 2px; font: 700 13px 'Courier New', monospace; letter-spacing: 3px; color: #ffd860; }
 #radar-close { width: 28px; height: 26px; padding: 0; font-size: 15px; background: #3a3f35; color: #e2e8d8; border: 2px solid; border-color: #6c7362 #1a1c17 #1a1c17 #6c7362; cursor: pointer; }
@@ -530,3 +530,8 @@ body.ink .panel > h2:first-child::before { background: #2b5b84; box-shadow: none
 /* ink: dialog tugmalari qog'oz uslubida (to'q yashil klassik tugmalar o'rniga); asosiy va xavfli tugmalar rangi saqlanadi */
 body.ink .menu button { background: #e6e2d8; color: #1e2022; border: 1.5px solid #1e2022; text-shadow: none; box-shadow: none; }
 body.ink .menu button:hover { background: #d8d3c6; }
+/* ink: dialog yozuvlari va ro'yxatlar qog'oz ustida o'qiladi */
+body.ink .panel label, body.ink .form label, body.ink .panel .muted, body.ink .panel p, body.ink .panel li, body.ink .fdesc { color: #4a4d50; }
+body.ink .panel select, body.ink select { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; }
+body.ink #radarbig .rhead { color: #1e2022; }
+body.ink button.danger { background: #A63A3A !important; color: #f2f0eb !important; border-color: #1e2022 !important; }

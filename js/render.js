@@ -895,18 +895,19 @@ TB.R = (function () {
     // Mini-xarita
     const m = document.createElement('canvas'); m.width = W; m.height = Hh;
     const mg = m.getContext('2d');
-    const MC = ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805', '#120d08'];
+    // Ink: mini-xarita asosiy xarita bilan bir xil qog'oz palitrasida (klassik ranglar ink'da aralashmasin)
+    const MC = TB.STYLE_I ? ['#e4dfd2', '#d6cdb4', '#2B5B84', '#8a8d8f', '#7d8170', '#1e2022', '#2a2c2e'] : ['#557a36', '#b09a66', '#1f4e70', '#6a645a', '#2f5220', '#050805', '#120d08'];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MC[S.terrain[y * W + x]]; mg.fillRect(x, y, 1, 1); }
     // Relyef: baland joylar yorug'roq, chuqurliklar qorong'iroq; jarlik chetlari to'q chiziq, qiyaliklar qum rang
     if (S.height) for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, t = S.terrain[i];
       if (t === 5 || t === 2 || t === 6) continue;
       const h = S.height[i];
-      if (S.ramp && S.ramp[i]) { mg.fillStyle = 'rgba(200,170,110,0.55)'; mg.fillRect(x, y, 1, 1); continue; }
-      if (h > 0) { mg.fillStyle = `rgba(255,250,210,${0.13 * h})`; mg.fillRect(x, y, 1, 1); }
-      else if (h < 0) { mg.fillStyle = 'rgba(0,0,0,0.22)'; mg.fillRect(x, y, 1, 1); }
+      if (S.ramp && S.ramp[i]) { mg.fillStyle = TB.STYLE_I ? 'rgba(30,32,34,0.25)' : 'rgba(200,170,110,0.55)'; mg.fillRect(x, y, 1, 1); continue; }
+      if (h > 0) { mg.fillStyle = TB.STYLE_I ? `rgba(255,255,255,${0.35 * h})` : `rgba(255,250,210,${0.13 * h})`; mg.fillRect(x, y, 1, 1); }
+      else if (h < 0) { mg.fillStyle = TB.STYLE_I ? 'rgba(30,32,34,0.3)' : 'rgba(0,0,0,0.22)'; mg.fillRect(x, y, 1, 1); }
       const lower = (j) => S.height[j] < h && !(S.ramp && S.ramp[j]);
-      if ((x + 1 < W && lower(i + 1)) || (y + 1 < Hh && lower(i + W))) { mg.fillStyle = 'rgba(20,16,10,0.5)'; mg.fillRect(x, y, 1, 1); }
+      if ((x + 1 < W && lower(i + 1)) || (y + 1 < Hh && lower(i + W))) { mg.fillStyle = TB.STYLE_I ? 'rgba(30,32,34,0.8)' : 'rgba(20,16,10,0.5)'; mg.fillRect(x, y, 1, 1); }
     }
     miniBase = m;
 
@@ -2466,6 +2467,12 @@ TB.R = (function () {
     const R = miniRect(S);
     return TB.Iso.toWorld(R.x0 + fx * (R.x1 - R.x0), R.y0 + fy * (R.y1 - R.y0));
   }
+  // Mini-xarita jamoa rangi: ink'da qog'oz palitrasidagi ko'k va qizil (asosiy xarita bilan bir xil)
+  function miniTeam(owner) {
+    const c = TB.TEAMS[owner].mini;
+    if (!TB.STYLE_I) return c;
+    return c === TB.TEAMS[0].mini ? '#2B5B84' : c === TB.TEAMS[1].mini ? '#A63A3A' : c;
+  }
   function drawMinimap(g, S, cam, VW, VH, hasRadar) {
     const W = g.canvas.width, Hh = g.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -2480,9 +2487,9 @@ TB.R = (function () {
     g.setTransform(kx * T, ky * T / 2, -kx * T, ky * T / 2, -R.x0 * kx, -R.y0 * ky);
     g.imageSmoothingEnabled = false;
     g.drawImage(miniBase, 0, 0);
-    g.fillStyle = '#8a6a44';   // köpriklar
+    g.fillStyle = TB.STYLE_I ? '#4a4d50' : '#8a6a44';   // köpriklar
     for (const e of S.entities) if (!e.dead && e.kind === 'bridge' && e.seen) for (const t of e.tiles) g.fillRect(t % S.W, (t / S.W) | 0, 1, 1);
-    g.fillStyle = '#9aa6b2';
+    g.fillStyle = TB.STYLE_I ? '#C88A2E' : '#9aa6b2';   // ruda (ink: oltin)
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
       if (S.ore[i] > 0 && S.explored[i]) g.fillRect(x, y, 1, 1);
@@ -2490,24 +2497,24 @@ TB.R = (function () {
     for (const e of S.entities) {
       // Köprik yerda neytral bino emas: mini-xaritada uning rangi qoplamasin
       if (e.dead || e.t !== 'b' || e.kind === 'bridge' || !TB.E.visibleToPlayer(S, e)) continue;
-      g.fillStyle = TB.TEAMS[e.owner].mini;
+      g.fillStyle = miniTeam(e.owner);
       g.fillRect(e.tx, e.ty, e.w, e.h);
     }
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const i = y * S.W + x;
       if (S.terrain[i] === 5) continue;
-      if (!S.explored[i]) { g.fillStyle = TB.STYLE_I ? '#1e2022' : '#000'; g.fillRect(x - 0.05, y - 0.05, 1.1, 1.1); } // ink: sof qora emas, grafit
-      else if (!S.visible[i]) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, y, 1, 1); }
+      if (!S.explored[i]) { g.fillStyle = TB.STYLE_I ? '#bdb8ac' : '#000'; g.fillRect(x - 0.05, y - 0.05, 1.1, 1.1); } // ink: sof qora emas, grafit
+      else if (!S.visible[i]) { g.fillStyle = TB.STYLE_I ? 'rgba(242,240,235,0.45)' : 'rgba(0,0,0,0.4)'; g.fillRect(x, y, 1, 1); }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     const toM = (wx, wy) => { const [sx, sy] = TB.Iso.toScreen(wx, wy); return [(sx - R.x0) * kx, (sy - R.y0) * ky]; };
     for (const e of S.entities) {
       if (e.dead || e.t === 'b' || !TB.E.visibleToPlayer(S, e)) continue;
       const [mx, my] = toM(e.x, e.y);
-      g.fillStyle = TB.TEAMS[e.owner].mini; g.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+      g.fillStyle = miniTeam(e.owner); g.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
     }
     // Kamera ko'rinishi: ekran to'rtburchagi
-    g.strokeStyle = '#fff'; g.lineWidth = 1;
+    g.strokeStyle = TB.STYLE_I ? '#1e2022' : '#fff'; g.lineWidth = 1;
     g.strokeRect(Math.round((cam.x - R.x0) * kx) + 0.5, Math.round((cam.y - R.y0) * ky) + 0.5, Math.round(VW * kx), Math.round(VH * ky));
   }
 
