@@ -535,3 +535,17 @@ body.ink .panel label, body.ink .form label, body.ink .panel .muted, body.ink .p
 body.ink .panel select, body.ink select { background: #f2f0eb; color: #1e2022; border: 1.5px solid #1e2022; }
 body.ink #radarbig .rhead { color: #1e2022; }
 body.ink button.danger { background: #A63A3A !important; color: #f2f0eb !important; border-color: #1e2022 !important; }
+/* ink: bosh menyu qog'oz uslubida (klassik to'q panel va oltin matn o'rniga) */
+body.ink .mainmenu .mm-column { background: #f2f0eb !important; border: 1.5px solid #1e2022; box-shadow: none; }
+body.ink .mm-head { background: #f2f0eb; color: #1e2022; border-bottom: 1.5px solid #1e2022; box-shadow: none; }
+body.ink .mainmenu .title { color: #1e2022; text-shadow: none; }
+body.ink .mainmenu .subtitle { color: #4a4d50; text-shadow: none; }
+body.ink .mm-tag { color: #1e2022; text-shadow: none; border-left-color: #A63A3A; }
+body.ink .mm-record { color: #4a4d50; text-shadow: none; }
+body.ink .mm-record b { color: #a8701d; }
+body.ink .mm-column .foot { color: #4a4d50; }
+body.ink .mm-column .menu button::before { background: #1e2022; box-shadow: none; }
+body.ink .mm-column .menu button:hover::before, body.ink .mm-column .menu button.primary::before { background: #2b5b84; box-shadow: none; }
+body.ink .mainmenu .menu button.primary { background: #c9a24a !important; color: #1e2022 !important; border-color: #1e2022 !important; }
+
+body.ink .mainmenu .mm-brand { background: rgba(242,240,235,0.9); border: 1.5px solid #1e2022; margin: 24px 0 24px 24px; padding: 22px 26px; align-self: center; }
