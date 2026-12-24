@@ -1770,12 +1770,12 @@ TB.R = (function () {
             const dx = (xx - w / 2) / r, dy = (yy - h / 2) / (r / 2), dd = dx * dx + dy * dy;
             const th = BAY[(yy & 3) * 4 + (xx & 3)] / 16;
             if (dd > 1 || dd > 0.45 + th * 0.55) continue;
-            cg.fillStyle = dd < 0.18 ? '#0f0c09' : dd < 0.45 ? '#1f1a14' : '#2e271d';
+            cg.fillStyle = TB.STYLE_I ? (dd < 0.18 ? '#1e2022' : dd < 0.45 ? '#3a3d40' : '#5a5e62') : (dd < 0.18 ? '#0f0c09' : dd < 0.45 ? '#1f1a14' : '#2e271d');
             cg.fillRect(xx, yy, 1, 1);
           }
           if (r >= 12) for (let k = 0; k < r; k++) {
             const a = TB.U.hash(r, k, 1) * 6.28, dd = 0.3 + TB.U.hash(r, k, 2) * 0.8;
-            cg.fillStyle = k % 3 ? '#5a554b' : '#80796b';
+            cg.fillStyle = TB.STYLE_I ? (k % 3 ? '#1e2022' : '#6b6e70') : (k % 3 ? '#5a554b' : '#80796b');
             cg.fillRect(Math.round(w / 2 + Math.cos(a) * r * dd), Math.round(h / 2 + Math.sin(a) * r * dd / 2), 2, 1);
           }
           return { c, ox: w >> 1, oy: h >> 1 };
@@ -1787,7 +1787,8 @@ TB.R = (function () {
         const [x, y] = P(f.x, f.y);
         const a = 0.5 * (1 - f.t / f.dur);
         const gr = g.createRadialGradient(x, y, 1, x, y, f.r * 1.4);
-        gr.addColorStop(0, `rgba(15,12,8,${a})`); gr.addColorStop(1, 'rgba(15,12,8,0)');
+        const sc = TB.STYLE_I ? '30,32,34' : '15,12,8';
+        gr.addColorStop(0, `rgba(${sc},${a})`); gr.addColorStop(1, `rgba(${sc},0)`);
         g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, f.r * 1.4, f.r * 0.7, 0, 0, 7); g.fill();
       } else if (f.type === 'corpse' && PXM && f.kind && TB.UNITS[f.kind]) {
         const s2 = infSprite(f.kind, f.team, f.dir || 0, 5, Z);

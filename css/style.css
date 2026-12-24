@@ -549,3 +549,13 @@ body.ink .mm-column .menu button:hover::before, body.ink .mm-column .menu button
 body.ink .mainmenu .menu button.primary { background: #c9a24a !important; color: #1e2022 !important; border-color: #1e2022 !important; }
 
 body.ink .mainmenu .mm-brand { background: rgba(242,240,235,0.9); border: 1.5px solid #1e2022; margin: 24px 0 24px 24px; padding: 22px 26px; align-self: center; }
+/* ink: kam quvvat ogohlantirishi va superqurol paneli qog'oz uslubida; miltillash hech qachon o'qilmas darajada och bo'lmasin */
+@keyframes blink-ink { 50% { opacity: 0.6; } }
+body.ink #powertext.low { animation: blink-ink 0.8s infinite; color: #A63A3A; }
+body.ink #superpanel { background: #f2f0eb; border: 1.5px solid #1e2022; color: #1e2022; }
+body.ink #superpanel .swname { color: #A63A3A; }
+body.ink #superpanel .swbar { background: #e6e2d8; border: 1px solid #1e2022; }
+body.ink #superpanel .swbar div { background: #A63A3A; }
+body.ink #superpanel .swstate { color: #2b5b84; }
+body.ink #superpanel.ready .swstate { color: #1e2022; }
+
