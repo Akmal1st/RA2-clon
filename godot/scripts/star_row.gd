@@ -3,14 +3,14 @@ extends Control
 ## Uchta yulduz (missiya natijasi)
 
 var n := 0
+var px := 12.0
 
-func _init(count: int) -> void:
+func _init(count: int, p_px := 12.0) -> void:
 	n = count
-	custom_minimum_size = Vector2(54, 18)
+	px = p_px
+	custom_minimum_size = Vector2(px * 4.5, px * 1.5)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _draw() -> void:
-	for i in 3:
-		var pts := PackedVector2Array()
-		for k in 10: pts.append(Vector2(9 + i * 18, size.y / 2) + Vector2(0, -8 if k % 2 == 0 else -3.4).rotated(k * PI / 5))
-		draw_colored_polygon(pts, Color("f0cd45") if i < n else Color("39402f"))
+	for i in 3: Icons.put(self, "star", Vector2(px * (0.25 + i * 1.5), (size.y - px) / 2), px, Color("ffc04a") if i < n else Color("50485a"))

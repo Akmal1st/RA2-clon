@@ -1,8 +1,13 @@
 class_name U
-## js/util.js ning muqobili: natijalar JS bilan bit darajasida bir xil bo'lishi kerak
+## Umumiy yordamchilar. Hash va tasodifiy sonlar natijasi o'zgarmasin: xaritalar shunga bog'liq
 
 const TILE := 32
 const TICK := 1.0 / 30.0
+
+## Tezlik yozuvi: 1×, 1,5×
+static func fmt_speed(v: float) -> String:
+	return ("%.1f" % v).trim_suffix(".0").replace(".", ",") + "×"
+
 const M32 := 0xffffffff
 
 enum Ter { GRASS, SAND, WATER, ROCK, TREE, EDGE, CHASM }

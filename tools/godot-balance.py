@@ -8,13 +8,14 @@ for f in sorted(glob.glob('godot/tests/output/matrix=*.log'), key=os.path.getmti
         if l.startswith('juft '):
             _, a, b, v = l.split()
             r[a, b] = float(v); r[b, a] = -float(v)
-order = ['rifle', 'rocket', 'grenad', 'sniper', 'shadow', 'guard', 'scout', 'ltank', 'htank', 'arty', 'laser', 'flame', 'cryo', 'rtruck', 'heli']
+order = ['rifle', 'rocket', 'grenad', 'sniper', 'shadow', 'guard', 'scout', 'ltank', 'htank', 'arty', 'laser', 'flame', 'cryo', 'rtruck', 'heli', 'scout_rifle', 'scout_rocket', 'scout_grenad', 'scout_sniper', 'scout_guard', 'aegis', 'seismic', 'scorpion']
 n = len(order)
 if len(r) != n * (n - 1): sys.exit(f'XATO: jadval to\'liq emas ({len(r)} / {n * (n - 1)})')
-print(' ' * 8 + ''.join(f'{k[:6]:>7}' for k in order) + '  yutadi yutqazadi')
+print(' ' * 13 + ''.join(f'{k.replace('scout_', '+')[:6]:>7}' for k in order) + '  yutadi yutqazadi')
 bad = 0
-SUPPORT = {'shadow'}   # ko'rinmas razvedkachi: nishonni belgilaydi, yakka jang uchun emas
-units = json.load(open('godot/data/balance.json'))['UNITS']
+SUPPORT = {'shadow', 'aegis'}   # ko'rinmas razvedkachi: nishonni belgilaydi; Gumbaz mashinasi boshqalarni yopadi: yakka jang uchun emas
+bal = json.load(open('godot/data/balance.json'))
+units = bal['UNITS'] | bal['CREWS']
 for a in order:
     win = [b for b in order if b != a and r[a, b] > W]
     lose = [b for b in order if b != a and r[a, b] < -W]
@@ -23,5 +24,5 @@ for a in order:
     lie = [b for b in units.get(a, {}).get('strong', []) if b not in win] + [b for b in units.get(a, {}).get('weak', []) if b not in lose]
     if lie: note += '  XATO: izoh noto\'g\'ri: ' + ', '.join(lie)
     bad += bool(note)
-    print(f'{a:8}' + ''.join('      .' if a == b else f'{r[a, b]:+7.2f}' for b in order) + f'{len(win):8}{len(lose):10}{note}')
+    print(f'{a:13}' + ''.join('      .' if a == b else f'{r[a, b]:+7.2f}' for b in order) + f'{len(win):8}{len(lose):10}{note}')
 sys.exit(bad > 0)

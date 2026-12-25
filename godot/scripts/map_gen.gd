@@ -1,5 +1,5 @@
 class_name MapGen
-## js/map.js ('rect' shakli) ko'chirmasi. Bir xil seed — JS bilan bir xil xarita (tests/run_tests.gd tekshiradi).
+## Birinchi xarita generatori (kampaniya va eski saqlashlar). Natijasi o'zgarmasin: tests/golden.json bilan solishtiriladi.
 
 const GRASS := U.Ter.GRASS
 const SAND := U.Ter.SAND

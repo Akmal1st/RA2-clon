@@ -543,7 +543,7 @@
   },
   "bridge": {
    "name": "Köprik",
-   "desc": "Jarlik ustidan ötish. Ctrl bilan buyruq berilsa, buziladi; Şar-muhandis buzilgan köprik yonida 20 soniya tursa, tiklanadi.",
+   "desc": "Jarlik ustidan ötiş. Ctrl bilan buyruq berilsa, buziladi; Şar-muhandis buzilgan köprik yonida 20 soniya tursa, tiklanadi.",
    "w": 1,
    "h": 1,
    "hp": 1500,

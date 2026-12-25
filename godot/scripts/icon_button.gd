@@ -3,12 +3,14 @@ extends Button
 ## So'zsiz tugma: ikonka, burchakda tezkor tugma harfi, pastda ixtiyoriy jarayon chizig'i. Nomi tooltip'da
 
 var icon_id: String
-var tint := Color("d8dcc4")
+var tint := Color("ddd3d8")
 var hot := ""            # tezkor tugma
 var progress := -1.0
+var label := ""          # keng tugmada: qolgan vaqt; jarayon butun fonni to'ldiradi
+var count := 0           # burchakdagi son (navbat)
 var badge := false       # yashil belgi: tayyor
 
-func _init(id: String, tip: String, size_ := Vector2(34, 30), color := Color("d8dcc4"), key := "") -> void:
+func _init(id: String, tip: String, size_ := Vector2(34, 30), color := Color("ddd3d8"), key := "") -> void:
 	icon_id = id
 	tint = color
 	hot = key
@@ -17,19 +19,31 @@ func _init(id: String, tip: String, size_ := Vector2(34, 30), color := Color("d8
 	focus_mode = Control.FOCUS_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		var on := st.ends_with("pressed")
-		sb.bg_color = Color("3d5234") if on else Color("2b3727") if st == "hover" else Color("1c241a")
-		sb.border_color = Color("9cc07a") if on else Color("34422f")
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(3)
-		add_theme_stylebox_override(st, sb)
+		add_theme_stylebox_override(st, UiTheme.button_box(st))
 
 func _draw() -> void:
 	var px := 24.0 if size.y >= 28 and size.x >= 28 else 12.0
-	Icons.put(self, icon_id, (size - Vector2(px, px)) / 2, px, Color(tint, 0.35) if disabled else tint)
-	if hot != "": draw_string(get_theme_default_font(), Vector2(3, 9), hot, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("8f9a80"))
+	# harf burchakda qoladi: ikonka undan sal pastga va o'ngga suriladi
+	var shift := Vector2(clampf((size.x - 30) / 2, 0, 3), 2) if hot != "" else Vector2.ZERO
+	if label != "":
+		draw_rect(Rect2(4, 4, (size.x - 8) * maxf(0, progress), size.y - 8), Color(tint.darkened(0.45), 0.55))
+		var w := 32 + UiTheme.font(13).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(13)).x
+		var x := floorf((size.x - w) / 2)
+		Icons.put(self, icon_id, Vector2(x, floorf((size.y - 24) / 2)), 24, Color(tint, 0.8))
+		draw_string_outline(UiTheme.font(13), Vector2(x + 32, size.y / 2 + 7), label, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(13), 4, Color("0d0b0f"))
+		draw_string(UiTheme.font(13), Vector2(x + 32, size.y / 2 + 7), label, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(13), Color("f1e7da"))
+		return
+	Icons.put(self, icon_id, (size - Vector2(px, px)) / 2 + shift, px, Color(tint, 0.35) if disabled else tint)
+	if hot != "":
+		# klaviatura tugmasiga o'xshash plita: harf ikonka ustida ham aniq o'qiladi
+		draw_rect(Rect2(2, 2, 10, 11), Color("0d0b0f"))
+		draw_rect(Rect2(3, 3, 8, 9), Color("453d4f"))
+		draw_rect(Rect2(3, 11, 8, 1), Color("25212b"))
+		draw_string(UiTheme.font(9), Vector2(5, 10), hot, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(9), Color("f4f1dc"))
 	if progress >= 0:
-		draw_rect(Rect2(2, size.y - 4, size.x - 4, 2), Color("0a0d0a"))
-		draw_rect(Rect2(2, size.y - 4, (size.x - 4) * progress, 2), Color("9cff9c"))
+		UiTheme.meter(self, Rect2(4, size.y - 6, size.x - 8, 3), progress, Color("a9d84c"))
+	if count > 1 and not badge:
+		var w := UiTheme.font(9).get_string_size(str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(9)).x + 5
+		draw_rect(Rect2(size.x - w - 2, 2, w, 11), Color("0d0b0f"))
+		draw_string(UiTheme.font(9), Vector2(size.x - w + 1, 10), str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.px(9), Color("ffc04a"))
 	if badge: Icons.put(self, "check", Vector2(size.x - 14, 1), 12, Color("9cff9c"))

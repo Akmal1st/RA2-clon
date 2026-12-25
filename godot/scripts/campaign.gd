@@ -1,6 +1,6 @@
 class_name Campaign
-## Kampaniya: missiyalarni joylash, vazifalarni tekshirish, progress (js/campaign.js).
-## Missiyalar matni va joylashuvi data/campaign.json da (tools/godot-export.mjs campaign).
+## Kampaniya: missiyalarni joylash, vazifalarni tekshirish, progress.
+## Missiyalar matni va joylashuvi data/campaign.json da.
 
 const T := U.TILE
 const STARS := {easy = 1, normal = 2, hard = 3}
@@ -62,6 +62,13 @@ static func _tagged(S: Sim, tag: String) -> Ent:
 	for e in S.entities: if e.tag == tag and not e.dead: return e
 	return null
 
+## Tayyorlangan birliklar: robotli mashina asl mashina sifatida ham sanaladi (robotning o'zini _count garnizondan sanaydi)
+static func _trained(S: Sim, kind: String) -> int:
+	var n := _count(S, 0, kind)
+	for e in S.entities:
+		if e.is_unit and e.owner == 0 and not e.dead and e.def.has("pilot") and e.def.hull == kind: n += 1
+	return n
+
 static func _count(S: Sim, owner: int, kind: String, built := false) -> int:
 	var n := 0
 	for e in S.entities:
@@ -86,7 +93,7 @@ static func _state(S: Sim, o: Dictionary) -> String:
 			var b := _tagged(S, o.tag)
 			return "fail" if b == null else "done" if b.owner == 0 else ""
 		"harvest": return "done" if S.players[0].stats.harvested >= o.amount else ""
-		"train": return "done" if _count(S, 0, o.kind) >= o.n else ""
+		"train": return "done" if _trained(S, o.kind) >= o.n else ""
 	return ""
 
 ## Har soniyada: "win", "loss" yoki ""
@@ -102,7 +109,7 @@ static func check(S: Sim) -> String:
 			"hold": pass
 			"done":
 				S.mission.done[i] = true
-				S.notify("ready", o.get("arrive", "Vazifa bajarildi: " + o.text))
+				S.notify("ready", o.get("arrive", "Vazifa bajarildi: " + o.text), "goal")
 				if o.has("reinforce"): _add_units(S, 0, o.reinforce, S.starts[0].x, S.starts[0].y)
 			_: all = false
 		# O'quv missiyasida bir tekshiruvda faqat joriy vazifa ko'riladi
@@ -134,7 +141,7 @@ static func hud(S: Sim) -> Array[Dictionary]:
 				"survive", "deadline": t += " · " + U.fmt_time(maxf(0, o.time - S.time))
 				"harvest": t += " · $%d" % S.players[0].stats.harvested
 				"destroyKind": t += " · %d ta qoldi" % _count(S, 1, o.kind)
-				"train": t += " · %d/%d" % [mini(int(o.n), _count(S, 0, o.kind)), o.n]
+				"train": t += " · %d/%d" % [mini(int(o.n), _trained(S, o.kind)), o.n]
 		var cur: bool = m.get("seq", false) and not done
 		out.append({text = t, state = "done" if done else "fail" if S.mission.failed == o.text else "", hint = o.get("hint", "") if cur else ""})
 		if cur: break   # keyingi vazifalar yashirin

@@ -102,7 +102,7 @@
     {
      "type": "destroyAll",
      "text": "Duşman postini yöq qiling",
-     "hint": "Askar va tanklarni ramka bilan tanlang (telefonda «Hammasi» tugmasi), söng duşman binosini öng tugma bilan bosing (telefonda şunçaki bosing)."
+     "hint": "Askar va tanklarni ramka bilan tanlang, söng duşman binosini öng tugma bilan bosing."
     }
    ],
    "lose": "base",
@@ -199,7 +199,8 @@
     }
    ],
    "lose": "base",
-   "faction": 0
+   "faction": 0,
+   "theme": "tong"
   },
   {
    "id": "it2",
@@ -369,7 +370,8 @@
     }
    ],
    "lose": "base",
-   "faction": 0
+   "faction": 0,
+   "theme": "shom"
   },
   {
    "id": "it3",
@@ -529,7 +531,8 @@
     }
    ],
    "lose": "base",
-   "faction": 0
+   "faction": 0,
+   "theme": "tun"
   },
   {
    "id": "lg1",
@@ -766,7 +769,8 @@
     }
    ],
    "lose": "base",
-   "faction": 1
+   "faction": 1,
+   "theme": "kuz"
   },
   {
    "id": "lg3",
@@ -954,7 +958,8 @@
     }
    ],
    "lose": "base",
-   "faction": 1
+   "faction": 1,
+   "theme": "qish"
   }
  ]
 }

@@ -15,7 +15,8 @@ var armor: String
 var sight: float          # katak
 var weapon: Dictionary    # bo'sh bo'lsa qurolsiz
 var dead := false
-var spot: Array[float] = [0.0, 0.0]   # tepadan o'q uzgani uchun shu vaqtgacha fosh (egalar bo'yicha)
+const OWNERS := 9          # 0 odam, 2 neytral, 1 va 3..8 kompyuter
+var spot: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # tepadan o'q uzgani uchun shu vaqtgacha fosh (egalar bo'yicha)
 var vis_key := -1         # ko'rish keshi: katak kaliti va ko'rinadigan kataklar (saqlanmaydi)
 var vis_list := PackedInt32Array()
 var cap_t := 0.0          # Kuzatuv minorasi: egallash vaqti va kim egallayapti
@@ -29,6 +30,7 @@ var scan_t := 0.0
 var kills := 0
 var hit_t := -99.0
 var fired_t := -99.0
+var waiting := false      # uzoq yo'li navbatda (Sim.route), hozircha joyida turadi
 var mark_t := 0.0         # Soya-android belgisi
 
 # birlik
@@ -41,6 +43,8 @@ var plane := false
 var has_turret := false
 var lx: float             # oldingi qadamdagi joy (renderda silliqlash uchun)
 var ly: float
+var nx := 0.0             # oxirgi tugagan qadamdagi joy (keyingi qadam bo'laklab hisoblanayotganda ko'rsatiladi)
+var ny := 0.0
 var dir: float
 var anim := 0.0
 var path := PackedVector2Array()
@@ -53,6 +57,9 @@ var queue: Array[Dictionary] = []   # keyingi buyruqlar: {type, x, y, target, pa
 var patrol := false       # navbat aylanma: bajarilgan nuqta oxiriga qaytadi
 var stance := 0           # HUNT, HOLD (joyidan siljimaydi), CEASE (o'zi o't ochmaydi)
 var pace := 0.0           # saf tezligi (0: o'z tezligi)
+var form := 0             # saf raqami: bir buyruq olganlar oraliqni saqlab yuradi (0: safsiz)
+var gap := 0.0            # safdagi oraliq (piksel)
+var tight := -1           # yo'lning shu nuqtasigacha tor joy bor: saf siqiladi (-1: yo'q)
 var gx := 0.0             # qo'riqlash nuqtasi
 var gy := 0.0
 var repath_t := 0.0
@@ -73,7 +80,7 @@ var frozen_t := 0.0
 var cryo_acc := 0.0
 var cryo_last := -99.0
 var cloaked := false
-var rev: Array[bool] = [false, false]
+var rev: Array[bool] = [false, false, false, false, false, false, false, false, false]
 var still_t := 0.0
 var still_pos := Vector2.INF
 # yig'uvchi
@@ -85,6 +92,7 @@ var ore_tile := -1
 var ref_id := 0
 # samolyot
 var home := 0
+var pad := -1            # aerodromdagi joyi (Combat.SLOTS)
 var landed := false
 var going_home := false
 var rearm_t := 0.0
@@ -101,6 +109,7 @@ var built := 1.0
 var floors := 1
 var seen := false         # o'yinchi ko'rgan
 var coast := false
+var afloat := false       # suv ustida, ponton ustiga qurilgan
 var repairing := false
 var rally := Vector2.INF
 var charge := 0.0

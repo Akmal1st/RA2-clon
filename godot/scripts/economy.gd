@@ -1,5 +1,5 @@
 class_name Economy
-## Ruda, pul, energiya, ishlab chiqarish navbatlari, qurilish va ta'mir (js/entities.js, js/game.js)
+## Ruda, pul, energiya, ishlab chiqarish navbatlari, qurilish va ta'mir
 
 const T := U.TILE
 
@@ -18,8 +18,12 @@ static func count_and_power(S: Sim) -> void:
 		p.counts = {}
 		p.power = 0
 		p.power_used = 0
-	var prod: Array[float] = [0.0, 0.0, 0.0]
+	var prod: Array[float] = []
+	prod.resize(S.players.size())
+	prod.fill(0.0)
+	S.domes.clear()
 	for e in S.entities:
+		if e.is_unit and e.def.has("dome") and not e.dead: S.domes.append(e)
 		if e.is_unit or e.dead: continue
 		var p := S.players[e.owner]
 		p.counts[e.kind] = p.counts.get(e.kind, 0) + 1
@@ -115,7 +119,7 @@ static func production(S: Sim, owner: int, dt: float) -> void:
 			if is_struct(cat):
 				q.progress = cost
 				q.ready = true
-				if owner == 0: S.notify("ready", DB.buildings[kind].name + " qurilişga tayyor")
+				if owner == 0: S.notify("ready", DB.buildings[kind].name + " qurilişga tayyor", "ready")
 				continue
 			# Chiqish joyi yo'q bo'lsa pul ham, birlik ham yo'qolmaydi
 			q.retry_t -= dt
@@ -134,6 +138,44 @@ static func production(S: Sim, owner: int, dt: float) -> void:
 		if spend > 0:
 			p.credits -= spend
 			q.progress += spend
+
+# ---------- Yaxshilashlar (Tadqiqot markazi) ----------
+static func has_tech(S: Sim, owner: int) -> bool:
+	return S.players[owner].counts.has("tech") and S.entities.any(func(e: Ent) -> bool: return e.kind == "tech" and e.owner == owner and e.built >= 1 and not e.dead)
+
+static func research_blocked(S: Sim, owner: int, id: String) -> String:
+	var p := S.players[owner]
+	if p.upgrades.has(id): return "Ötkazib bölingan"
+	if p.research != "": return "Bir vaqtda faqat bitta yaxşilaş"
+	return "" if has_tech(S, owner) else "Kerak: " + DB.buildings.tech.name
+
+static func start_research(S: Sim, owner: int, id: String) -> bool:
+	if research_blocked(S, owner, id) != "": return false
+	S.players[owner].research = id
+	S.players[owner].research_p = 0.0
+	return true
+
+static func cancel_research(S: Sim, owner: int) -> void:
+	var p := S.players[owner]
+	p.credits += p.research_p
+	p.research = ""
+	p.research_p = 0.0
+
+## Pul asta-sekin sarflanadi; markaz yo'qolsa to'xtab turadi, energiya yetmasa ikki baravar sekin
+static func research(S: Sim, owner: int, dt: float) -> void:
+	var p := S.players[owner]
+	if p.research == "" or not has_tech(S, owner): return
+	var d: Dictionary = DB.upgrades[p.research]
+	var spend := minf(minf(d.cost / d.time * dt * (0.5 if p.low_power else 1.0), d.cost - p.research_p), p.credits)
+	p.credits -= spend
+	p.research_p += spend
+	if p.research_p < d.cost - 0.01: return
+	p.upgrades[p.research] = true
+	if p.research == "engine":
+		for e in S.entities: if e.is_unit and e.owner == owner and not e.infantry: e.speed = e.def.speed * p.up("engine")
+	p.research = ""
+	p.research_p = 0.0
+	if owner == 0: S.notify("ready", d.name + ": yaxşilaş tayyor", "upgrade")
 
 static func spawn(S: Sim, owner: int, kind: String) -> Ent:
 	var d: Dictionary = DB.units[kind]
@@ -157,7 +199,9 @@ static func spawn(S: Sim, owner: int, kind: String) -> Ent:
 		u = S.create_unit(owner, kind, c.x * T + T / 2.0, c.y * T + T / 2.0)
 	p.stats.units_built += 1
 	if b.rally != Vector2.INF and kind != "harvester" and not u.plane: S.order_move(u, b.rally.x, b.rally.y)
-	if owner == 0: S.notify("unit", d.name + " tayyor")
+	if owner == 0:
+		S.notify("unit", d.name + " tayyor")
+		S.sound("new_" + Combat.voice(u))
 	return u
 
 # ---------- Qurilish ----------
@@ -166,6 +210,7 @@ static func place(S: Sim, owner: int, tx: int, ty: int, cat: String) -> Ent:
 	if not q.ready or q.list.is_empty() or not S.can_place(q.list[0], tx, ty, owner, true): return null
 	var kind := q.list[0]
 	var b := S.create_building(owner, kind, tx, ty, false)
+	if Combat.role(b.def) != "": b.tdir = default_face(S, owner, b.x, b.y)
 	q.list.remove_at(0)
 	q.ready = false
 	q.progress = 0
@@ -176,13 +221,19 @@ static func place(S: Sim, owner: int, tx: int, ty: int, cat: String) -> Ent:
 			var h := S.create_unit(owner, "harvester", c.x * T + T / 2.0, c.y * T + T / 2.0)
 			h.hs = "wait"
 			h.htimer = 1.5
-	S.sound("place", b.x, b.y)
+	S.sound("build", b.x, b.y)
 	return b
 
-## Devor chizig'i: asosiy o'q bo'ylab, keyin burchak (L shakl)
-static func wall_line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+const WALL_MAX := 60   # bir chizishda eng ko'pi
+
+## Devor chizig'i: asosiy o'q bo'ylab, keyin burchak (L shakl). box: a va b burchakli to'rtburchak halqa
+static func wall_line(a: Vector2i, b: Vector2i, box := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var d := b - a
+	if box and d.x and d.y:
+		out = wall_line(a, b)
+		for q in wall_line(b, a): if not out.has(q): out.append(q)
+		return out.slice(0, WALL_MAX)
 	var s := d.sign()
 	if absi(d.x) >= absi(d.y):
 		for i in absi(d.x) + 1: out.append(Vector2i(a.x + s.x * i, a.y))
@@ -190,24 +241,33 @@ static func wall_line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	else:
 		for i in absi(d.y) + 1: out.append(Vector2i(a.x, a.y + s.y * i))
 		for i in range(1, absi(d.x) + 1): out.append(Vector2i(a.x + s.x * i, b.y))
-	return out.slice(0, 40)
+	return out.slice(0, WALL_MAX)
 
-## Birinchi bo'lak navbatdagi tayyor devor, qolganlari darhol pulga quriladi
-static func place_walls(S: Sim, owner: int, a: Vector2i, b: Vector2i) -> int:
+## Devor navbatsiz: chiziqdagi hamma bo'sh kataklar pul yetguncha birdan quriladi. Qurilgan bo'laklar soni
+static func place_walls(S: Sim, owner: int, a: Vector2i, b: Vector2i, box := false) -> int:
 	var p := S.players[owner]
+	if blocked(S, owner, "wall") != "": return 0
+	while p.queues.defense.list.has("wall"): cancel(S, owner, "wall")   # eski saqlashda navbatda qolgan devor
 	var n := 0
 	var cost := cost_of("wall")
-	for c in wall_line(a, b):
+	for c in wall_line(a, b, box):
+		if p.credits < cost: break
 		if not S.can_place("wall", c.x, c.y, owner, true): continue
-		if n == 0:
-			if place(S, owner, c.x, c.y, "defense") == null: return 0
-		else:
-			if p.credits < cost: break
-			p.credits -= cost
-			S.create_building(owner, "wall", c.x, c.y, false)
-			p.stats.buildings_built += 1
+		p.credits -= cost
+		S.create_building(owner, "wall", c.x, c.y, false)
 		n += 1
+	if n: S.sound("wall", (b.x + 0.5) * T, (b.y + 0.5) * T)
 	return n
+
+## Minora qurilganda qaraydigan tomon (faqat ko'rinish va devor joyi uchun; hamma tomonga otadi): shtabdan tashqariga, biroz dushman tomonga
+static func default_face(S: Sim, owner: int, x: float, y: float) -> float:
+	var p := Vector2(x, y)
+	var out := Vector2.ZERO
+	for e in S.entities:
+		if e.kind == "hq" and e.owner == owner and not e.dead: out = (p - Vector2(e.x, e.y)).normalized()
+	var foe := (S.foe_start(owner, p / T) * T - p).normalized()
+	var v := out + foe * 0.8
+	return (v if v.length() > 0.1 else foe).angle()
 
 ## Sotilgan summa yoki -1 (sotib bo'lmaydi)
 static func sell(S: Sim, b: Ent) -> int:
@@ -222,7 +282,7 @@ static func sell(S: Sim, b: Ent) -> int:
 	if crew:
 		var c := S.path.nearest_free(b.tx + b.w / 2, b.ty + b.h, b.tx, b.ty, 4)
 		if c.x >= 0: S.create_unit(b.owner, "rifle", c.x * T + T / 2.0, c.y * T + T / 2.0)
-	S.sound("cash")
+	S.sound("sell", b.x, b.y)
 	return refund
 
 static func deploy(S: Sim, u: Ent) -> bool:
@@ -232,8 +292,33 @@ static func deploy(S: Sim, u: Ent) -> bool:
 	if not S.can_place("hq", tx, ty, u.owner, false, u.id): return false
 	u.dead = true
 	S.create_building(u.owner, "hq", tx, ty, false)
-	S.sound("place", u.x, u.y)
+	S.sound("deploy", u.x, u.y)
 	return true
+
+# ---------- Zaxira yig'uvchi ----------
+const AID_WAIT := 30.0
+
+## Tomon boshi berk holatda: Shtab va Ruda zavodi bor, yig'uvchi yo'q, yangisiga (yoki yangi Ruda zavodiga) pul ham yo'q.
+## Ikkala tomonga teng qoida; kampaniyada yo'q
+static func aid_due(S: Sim, p: Player) -> bool:
+	if p.aid_used or not S.mission.is_empty() or p.stats.harvested <= 0 or not p.counts.has("hq") or not p.counts.has("refinery"): return false
+	var money := p.credits
+	for c: String in p.queues: if not p.queues[c].ready: money += p.queues[c].progress
+	if money >= cost_of("harvester" if p.counts.has("factory") else "refinery"): return false
+	return not S.entities.any(func(e: Ent) -> bool: return e.kind == "harvester" and e.owner == p.owner and not e.dead)
+
+static func miner_aid(S: Sim, p: Player, dt: float) -> void:
+	if p.aid_used or floorf(S.time) == floorf(S.time - dt): return   # soniyada bir marta
+	p.aid_t = p.aid_t + 1 if aid_due(S, p) else 0.0
+	if p.aid_t < AID_WAIT: return
+	for h in S.entities:
+		if h.kind != "hq" or h.owner != p.owner or h.dead or h.built < 1: continue
+		var c := S.path.nearest_free(h.tx + h.w / 2, h.ty + h.h, h.tx, h.ty, 6)
+		if c.x < 0: continue
+		S.create_unit(p.owner, "harvester", c.x * T + T / 2.0, c.y * T + T / 2.0)
+		p.aid_used = true
+		if p.owner == 0: S.notify("unit", "Ştab zaxira yiğuvçisini yubordi (bir marta)")
+		return
 
 # ---------- Ta'mir va daromad ----------
 static func repair(p: Player, b: Ent, dt: float) -> void:
@@ -252,7 +337,7 @@ static func income(S: Sim, p: Player, b: Ent, dt: float) -> void:
 	b.inc_t = 0
 	p.credits += b.def.income.amount
 	p.stats.harvested += b.def.income.amount
-	if b.owner == 0 and not b.def.has("point"): S.sound("cash")
+	if b.owner == 0 and not b.def.has("point"): S.sound("cash", b.x, b.y)
 
 ## Ustaxona: Temir qo'l yaqindagi o'z texnikasini bepul ta'mirlaydi
 static func repair_arm(S: Sim, b: Ent, dt: float) -> void:
@@ -274,12 +359,17 @@ static func repair_arm(S: Sim, b: Ent, dt: float) -> void:
 
 ## Har soniyada: ustaxona (3 katak, 12%, narxning 15%) va zavod yonidagi dala ta'miri (4.5 katak, 4%, 30%)
 static func field_repair(S: Sim) -> void:
+	for p in S.players:
+		var k := p.up("nano", 0.0)
+		if k <= 0: continue
+		for u in S.entities:
+			if u.is_unit and u.owner == p.owner and not u.dead and u.hp < u.max_hp and S.time - u.hit_t > 8: u.hp = minf(u.max_hp, u.hp + u.max_hp * k)
 	var shops: Array[Ent] = []
 	for e in S.entities:
-		if (e.kind == "depot" or e.kind == "factory") and not e.dead and e.built >= 1 and e.owner < 2: shops.append(e)
+		if (e.kind == "depot" or e.kind == "factory") and not e.dead and e.built >= 1 and e.owner != 2: shops.append(e)
 	if shops.is_empty(): return
 	for u in S.entities:
-		if not u.is_unit or u.dead or u.owner > 1 or u.hp >= u.max_hp or u.naval: continue
+		if not u.is_unit or u.dead or u.owner == 2 or u.hp >= u.max_hp or u.naval: continue
 		var depot := false
 		var shop := false
 		for b in shops:
@@ -309,7 +399,9 @@ static func regrow(S: Sim) -> void:
 			var y := w / S.W + U.jround((randf() - 0.5) * 5)
 			if x < 0 or y < 0 or x >= S.W or y >= S.H: continue
 			var i := y * S.W + x
-			if S.path.passable(i, Pathfinder.LAND): S.ore[i] = mini(450, S.ore[i] + 35)
+			if S.path.passable(i, Pathfinder.LAND): 
+				S.ore[i] = mini(450, S.ore[i] + 35)
+				S.ore_seen[i] = true
 
 static func _find_ore(S: Sim, cx: int, cy: int, max_r: int, u: Ent) -> int:
 	var claimed := {}
@@ -353,8 +445,10 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 	var cap: float = u.def.capacity
 	if u.order != "idle":
 		if S.move_along(u, dt):
+			# qo'lda yurgizilgan yig'uvchi biroz kutib, ishiga qaytadi ("Joyida tur" yoki "To'xta" buni bekor qiladi)
 			u.order = "idle"
-			u.hs = "idle"
+			u.hs = "idle" if u.stance == Ent.HOLD else "wait"
+			u.htimer = 3
 		return
 	match u.hs:
 		"seek":
@@ -449,11 +543,12 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 				u.bonus -= extra
 				u.cargo -= amt
 				var p := S.players[u.owner]
-				var gain: float = (amt + extra) * p.income_mult * r.def.get("dock", 1.0)
+				var gain: float = (amt + extra) * p.income_mult * r.def.get("dock", 1.0) * p.up("mining")
 				p.credits += gain
 				p.stats.harvested += gain
-				if u.owner == 0: S.sound("cash")
+				if u.owner == 0: S.sound("unload", u.x, u.y)
 			if u.cargo <= 0:
+				if u.owner == 0: S.sound("cash", u.x, u.y)
 				u.cargo = 0
 				u.hs = "seek"
 				u.tries = 0

@@ -1,5 +1,5 @@
 class_name Store
-## Doimiy xotira (user://): sozlamalar, statistika, kampaniya progressi, saqlangan o'yinlar (js/storage.js)
+## Doimiy xotira (user://): sozlamalar, statistika, kampaniya progressi, saqlangan o'yinlar
 
 const SLOTS: Array[String] = ["auto", "1", "2", "3"]
 static var dir := "user://"      # sinovlar boshqa papkadan foydalanadi
@@ -8,32 +8,54 @@ static func _path(n: String) -> String:
 	return dir.path_join(n + ".dat")
 
 static func has(n: String) -> bool:
+	flush()
 	return FileAccess.file_exists(_path(n))
+
+# Fonda yozilayotgan saqlash: siqish va diskka yozish kadrni to'xtatmasin
+static var _job := -1
+
+static func flush() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
 
 ## Fayl yo'q yoki buzilgan bo'lsa null
 static func read(n: String) -> Variant:
+	flush()
 	if not has(n): return null
 	var f := FileAccess.open_compressed(_path(n), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	return f.get_var() if f else null
 
 ## Avval vaqtinchalik faylga yoziladi: yozish uzilsa, eski nusxa buzilmaydi
 static func write(n: String, v: Variant) -> bool:
+	return _put(n, func(f: FileAccess) -> void: f.store_var(v))
+
+static func _put(n: String, fill: Callable) -> bool:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var tmp := _path(n) + ".tmp"
 	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return false
-	f.store_var(v)
+	fill.call(f)
 	var good := f.get_error() == OK
 	f.close()
 	return good and DirAccess.rename_absolute(tmp, _path(n)) == OK
 
 static func remove(n: String) -> void:
+	flush()
 	if has(n): DirAccess.remove_absolute(_path(n))
 
 # ---------- Saqlangan o'yinlar (meta alohida: ro'yxat tez ochiladi) ----------
-static func save_game(slot: String, S: Sim, cam: Vector2) -> bool:
+static func save_game(slot: String, S: Sim, cam: Vector2, groups := {}, wait := true) -> bool:
+	flush()
 	var meta := {time = int(Time.get_unix_time_from_system()), game_time = S.time, difficulty = S.difficulty, title = Campaign.get_mission(S.mission.id).title if not S.mission.is_empty() else "Tezkor jang"}
-	return write("save_" + slot, {cam = cam, sim = S.serialize()}) and write("meta_" + slot, meta)
+	var all := {cam = cam, groups = groups, sim = S.serialize()}
+	if wait: return write("save_" + slot, all) and write("meta_" + slot, meta)
+	# jonli massivlar shu yerda baytlarga aylanadi, fonda faqat tayyor baytlar yoziladi (`store_var` bilan bir xil ko'rinish: uzunlik va baytlar)
+	var raw := var_to_bytes(all)
+	_job = WorkerThreadPool.add_task(func() -> void:
+		if not _put("save_" + slot, func(f: FileAccess) -> void:
+			f.store_32(raw.size())
+			f.store_buffer(raw)) or not write("meta_" + slot, meta): push_warning("Avtosaqlash ishlamadi"))
+	return true
 
 static func load_game(slot: String) -> Dictionary:
 	var d: Variant = read("save_" + slot)
@@ -49,7 +71,7 @@ static func remove_game(slot: String) -> void:
 
 # ---------- Sozlamalar va statistika ----------
 static func settings() -> Dictionary:
-	var s := {volume = 0.6, scroll = 1.0, music = true, march = true}
+	var s := {volume = 0.6, music_vol = 1.0, fx_vol = 1.0, full = false, scroll = 1.0, music = true, march = true, speed = 1.0, fps = true}
 	var d: Variant = read("settings")
 	if d is Dictionary: s.merge(d, true)
 	return s
