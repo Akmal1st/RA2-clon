@@ -5,12 +5,15 @@ render_mode unshaded;
 uniform sampler2D noise : filter_linear, repeat_enable;
 uniform vec3 shine;   // Look.water[2]
 uniform vec3 foam;
+uniform vec2 at;            // bo'lakning butun yerdagi joyi: naqsh bo'laklar chegarasida uzilmasin
+uniform bool calm = false;  // past sifat: suv harakatsiz
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	if (c.a > 0.3 && c.a < 0.97) {
+	if (calm) c.a = c.a > 0.3 ? 1.0 : c.a;
+	else if (c.a > 0.3 && c.a < 0.97) {
 		float d = (c.a - 0.35) / 0.6;
-		vec2 p = floor(UV / TEXTURE_PIXEL_SIZE), q = vec2(p.x, p.y * 2.0);
+		vec2 p = floor(UV / TEXTURE_PIXEL_SIZE) + at, q = vec2(p.x, p.y * 2.0);
 		vec2 a = texture(noise, q / 560.0 + vec2(TIME * 0.011, TIME * 0.007)).gb;
 		vec2 b = texture(noise, q / 470.0 + 0.4 + vec2(-TIME * 0.009, TIME * 0.012)).gb;
 		float net = abs(a.x - b.x);

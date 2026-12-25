@@ -27,6 +27,14 @@ func _init(k: String, f: int) -> void:
 	mouse_exited.connect(func() -> void: _over = false; queue_redraw())
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
+var _look := []
+## Panel har 0.1 s da chaqiradi: faqat ko'rinishi o'zgargan tugma qayta chiziladi
+func sync() -> void:
+	var now := [locked, count, int(progress * 100), ready_, poor, stalled and Time.get_ticks_msec() % 800 < 500, stalled]
+	if now == _look: return
+	_look = now
+	queue_redraw()
+
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.button_index <= 2 and ev.pressed: pressed.emit(kind, ev.button_index, ev.shift_pressed)
 

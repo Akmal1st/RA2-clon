@@ -116,6 +116,7 @@ func _ready() -> void:
 	side.visibility_changed.connect(_place_fps)
 	_place_fps()
 	apply_sound()
+	world.quality = settings.gfx
 	if settings.full: set_full(true)
 	menu.open("main")
 	_start_demo.call_deferred()
@@ -131,6 +132,11 @@ func _place_fps() -> void:
 func show_fps(on: bool) -> void:
 	settings.fps = on
 	fps.visible = on
+	Store.write("settings", settings)
+
+func set_gfx(q: int) -> void:
+	settings.gfx = q
+	world.set_quality(q)
 	Store.write("settings", settings)
 
 func apply_sound() -> void:
@@ -197,6 +203,7 @@ func load_slot(slot: String) -> bool:
 
 func start_sim(sim: Sim) -> void:
 	_stop_demo()
+	Store.flush()
 	if S: S.close()
 	S = sim
 	S.path.warm()
@@ -228,6 +235,7 @@ func autosave(wait := true) -> void:
 ## Asosiy menyuga: o'yin avtosaqlanadi va yopiladi
 func quit_to_menu() -> void:
 	autosave()
+	Store.flush()
 	if S: S.close()
 	S = null
 	hud.start(null)
@@ -379,7 +387,6 @@ func _process(dt: float) -> void:
 	for mm: Minimap in [side.mini, _radar]:
 		mm.cam = v
 		mm.fog = world.fog_tex
-		mm.ore = world.ore_tiles
 		mm.aiming = attack_mode or patrol_mode or super_mode
 	_drag_to = m
 	_box.queue_redraw()
@@ -458,7 +465,10 @@ func _speed_step(d: int) -> void:
 	set_speed(SPEEDS[clampi(maxi(0, SPEEDS.find(settings.speed)) + d, 0, SPEEDS.size() - 1)])
 
 func _run(dt: float) -> void:
-	_advance(S, dt * settings.speed, 10)
+	if Store.saving():
+		Store.save_step(Time.get_ticks_usec() + 5000)   # shu payt qadam hisoblanmaydi: uning vaqti saqlashga ketadi
+		_acc = minf(_acc + dt * settings.speed, U.TICK)
+	else: _advance(S, dt * settings.speed, 10)
 	for ev in S.events:
 		notify(ev.text, Color("ff8a6a") if ev.type == "alert" else Color("9cff9c") if ev.type == "ready" else Color("f1e7da"), Vector2(ev.get("x", INF), ev.get("y", INF)))
 		if ev.get("x", INF) != INF:
@@ -548,8 +558,10 @@ func pick(m: Vector2) -> Ent:
 	var p := cam + m
 	var best: Ent = null
 	var bd := INF
-	for e in S.entities:
-		if not e.is_unit: continue
+	# ekrandagi obyektlar ro'yxati tayyor: butun xaritani aylanib chiqish shart emas
+	for it: WorldView.Item in world._ground + world._air:
+		var e := it.e
+		if not e.is_unit or e.dead: continue
 		var z := e.alt() + 4 if e.is_air() else 9.0 if e.infantry else 7.0
 		var d := ((p - U.to_screen(e.x, e.y, z)) * Vector2(0.8, 1)).length()
 		if d < bd and d < (11.0 if e.infantry else e.radius * 1.4 + 4) and S.visible_to_player(e):

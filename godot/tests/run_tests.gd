@@ -56,6 +56,15 @@ func _reload(S: Sim, label: String) -> Sim:
 	ok(Store.save_game("1", S, Vector2(5, 6)), label + ": yozilmadi")
 	var t1 := Time.get_ticks_msec()
 	var d := Store.load_game("1")
+	# bo'laklab yozilgan avtosaqlash bir yo'la yozilgani bilan bir xil
+	ok(Store.save_game("auto", S, Vector2(5, 6), {}, false) and Store.saving(), label + ": avtosaqlash boshlanmadi")
+	var parts := 0
+	while Store.saving():
+		Store.save_step(0)
+		parts += 1
+	var d2 := Store.load_game("auto")
+	ok(parts >= 2 and var_to_bytes(d2.sim.entities) == var_to_bytes(d.sim.entities) and d2.sim.size() == d.sim.size() and d2.sim.players == d.sim.players, label + ": bo'laklab saqlash farq qiladi")
+	Store.remove_game("auto")
 	ok(not d.is_empty() and d.cam == Vector2(5, 6), label + ": o'qilmadi")
 	var S2 := Sim.restore(d.sim)
 	print("saqlash %s: %d obyekt, yozish %d ms, yuklash %d ms, %d KB" % [label, S.entities.size(), t1 - t0, Time.get_ticks_msec() - t1, FileAccess.get_file_as_bytes(Store._path("save_1")).size() / 1024])
@@ -1174,6 +1183,7 @@ func _huge() -> void:
 		S.compute_visibility()
 		view._fog_t = Time.get_ticks_msec() - 1000   # oldingi o'tish tugagan: yangisi shundan keyin boshlanadi
 		view.refresh(Rect2(0, 0, 900, 600), 1.0)
+	view.refresh(Rect2(0, 0, 900, 600), 1.0)   # yangi joy ochilgan kadrda tuman keyingisiga qoladi
 	var bad_fog := 0
 	var rim := {}   # xarita tashqarisidagi chet kataklar: qiymati eng yaqin haqiqiy katakniki
 	for i in range(0, view._fog_rim.size(), 2):
@@ -1190,9 +1200,28 @@ func _huge() -> void:
 		var v := view._fog_d[o]
 		if v != (0 if S.vis[0][i] or S.terrain[i] == 5 else 120 if S.explored[i] else 255): bad_fog += 1
 	ok(bad_fog == 0, "tumanda %d noto'g'ri katak" % bad_fog)
-	var n_ore := 0
-	for i in S.ore.size(): if S.ore[i] > 0 and S.explored[i]: n_ore += 1
-	ok(n_ore > 0 and view.ore_tiles.size() == n_ore, "ruda ro'yxati: %d / %d" % [view.ore_tiles.size(), n_ore])
+	# ruda: ro'yxat to'liq va saralangan (keyin paydo bo'lgan katak ham), ekrandagilari to'g'ri tanlangan
+	S.ore_seen[S.W * 40 + 60] = true
+	view.refresh(Rect2(0, 0, 900, 600), 1.0)
+	var have := {}
+	for q in view._ore_keys: have[q % S.ore.size()] = true
+	var sorted := view._ore_keys.duplicate()
+	sorted.sort()
+	ok(sorted == view._ore_keys and have.size() == S.ore_seen.size() and range(S.ore.size()).all(func(i: int) -> bool: return S.ore[i] <= 0 or have.has(i)), "ruda ro'yxati to'liq emas")
+	var on := 0
+	for i in S.ore.size(): if S.ore[i] > 0 and S.explored[i] and Rect2(0, 0, 900, 600).grow(40).has_point(view._visible_tile_pos(i)): on += 1
+	ok(view._ore.size() == on, "ekrandagi ruda: %d / %d" % [view._ore.size(), on])
+	# radar rasmidagi ruda ham S.ore ga mos
+	var mm := Minimap.new()
+	mm.start(S)
+	var oc: int = S.ore_seen.keys().filter(func(i: int) -> bool: return S.ore[i] > 0)[0]
+	var full := mm._im.get_pixel(oc % S.W, oc / S.W)
+	var had := S.ore[oc]
+	S.ore[oc] = 0
+	mm._paint_ore(1 << 30)
+	ok(not full.is_equal_approx(mm._im.get_pixel(oc % S.W, oc / S.W)), "tugagan ruda radardan o'chmadi")
+	S.ore[oc] = had
+	mm.free()
 	view.free()
 	var worst := 0
 	var t0 := Time.get_ticks_msec()

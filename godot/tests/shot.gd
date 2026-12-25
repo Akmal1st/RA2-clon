@@ -207,7 +207,12 @@ func _colors() -> void:
 func _battle() -> void:
 	m.new_game(12345, 64, 0, "normal", "sky")
 	await _wait(0.4)
-	m.world.terrain.image().save_png("res://tests/output/terrain.png")
+	while not m.world.terrain.done(): await get_tree().process_frame
+	var land: Image = m.world.terrain.image()
+	land.save_png("res://tests/output/terrain.png")
+	var empty := 0   # yerning hamma joyi chizilgan bo'lsin (chetlari ham)
+	for gx in 40: for gy in 40: if land.get_pixel((land.get_width() - 1) * gx / 39, (land.get_height() - 1) * gy / 39).to_rgba32() == 255: empty += 1
+	ok(empty == 0, "yer rasmida %d bo'sh nuqta" % empty)
 	_shot("baza")
 	var S: Sim = m.S
 	ok(m.world.terrain.done(), "yer to'liq chizildi")

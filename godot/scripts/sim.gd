@@ -186,7 +186,7 @@ static var _props := {}
 static func _prop_names(o: Object, skip: Array) -> Array:
 	var key: Variant = o.get_script()
 	if not _props.has(key):
-		_props[key] = o.get_property_list().filter(func(p: Dictionary) -> bool: return p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(p: Dictionary) -> String: return p.name)
+		_props[key] = o.get_property_list().filter(func(p: Dictionary) -> bool: return p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(p: Dictionary) -> StringName: return StringName(p.name))
 	if skip.is_empty(): return _props[key]
 	var short := [key, skip]
 	if not _props.has(short): _props[short] = _props[key].filter(func(n: String) -> bool: return not n in skip)
@@ -194,7 +194,7 @@ static func _prop_names(o: Object, skip: Array) -> Array:
 
 static func _pack(o: Object, skip: Array = []) -> Dictionary:
 	var d := {}
-	for n: String in _prop_names(o, skip): d[n] = o.get(n)
+	for n: StringName in _prop_names(o, skip): d[n] = o.get(n)
 	return d
 
 ## Saqlashda yo'q maydonlar standart qiymatida qoladi (eski saqlashlar buzilmaydi)
@@ -207,10 +207,18 @@ static func _put(o: Object, n: String, v: Variant) -> void:
 
 ## Obyektsiz lug'at. Ichida jonli massivlar bor: darhol faylga yozish kerak.
 func serialize() -> Dictionary:
+	var d := serialize_base()
+	d.entities = pack_ents(entities)
+	return d
+
+static func pack_ents(list: Array[Ent]) -> Array:
+	return list.filter(func(e: Ent) -> bool: return not e.dead).map(func(e: Ent) -> Dictionary: return _pack(e, ["def", "weapon", "vis_key", "vis_list"]))
+
+## Obyektlardan boshqa hammasi (avtosaqlash obyektlarni bo'lak-bo'lak o'raydi: Store.save_step)
+func serialize_base() -> Dictionary:
 	finish()
-	var d := {v = SAVE_V, seed = seed_, size = size, faction = faction, difficulty = difficulty, relief = relief, gen = gen, lobby = lobby, ai = _pack(ai, ["S"]), bots = bots.map(func(b: AI) -> Dictionary: return _pack(b, ["S"]))}
+	var d := {v = SAVE_V, seed = seed_, size = size, faction = faction, difficulty = difficulty, relief = relief, gen = gen, lobby = lobby, ai = _pack(ai, ["S", "_ctx", "_todo"]), bots = bots.map(func(b: AI) -> Dictionary: return _pack(b, ["S", "_ctx", "_todo"]))}
 	for n in SAVED: d[n] = get(n)
-	d.entities = entities.filter(func(e: Ent) -> bool: return not e.dead).map(func(e: Ent) -> Dictionary: return _pack(e, ["def", "weapon", "vis_key", "vis_list"]))
 	d.players = players.map(func(p: Player) -> Dictionary:
 		var q := _pack(p, ["queues"])
 		q.queues = {}
@@ -1366,8 +1374,9 @@ var _stage := -1           # bajarilayotgan bosqich (-1: qadam yo'q, DONE: hisob
 var _at := 0               # bosqich ichidagi navbat
 var _dt := 0.0
 var _think := false
+var _mind: AI = null       # hozir o'ylayotgan kompyuter
 const DONE := 6
-const SLICE := 8           # bir bo'lakdagi obyektlar
+const SLICE := 3           # bir bo'lakdagi obyektlar
 
 func step(dt: float) -> void:
 	begin(dt)
@@ -1412,18 +1421,28 @@ func _slice() -> void:
 				Economy.miner_aid(self, players[p], dt)
 			_next_stage()
 		1:
+			if _mind:   # boshlangan o'ylash davom etadi: har chaqiruvda bitta bo'lak
+				if _mind.more(): return
+				if _mind == ai and rival:
+					rival.begin(dt)
+					_mind = rival
+					return
+				_mind = null
+				if _at > bots.size(): _next_stage()
+				return
 			# bir qadamda ko'pi bilan bitta kompyuter "o'ylaydi": navbati kelgan boshqasi keyingi qadamga suriladi
 			if _at == 0:
 				_think = ai._t <= dt
-				ai.update(dt)
-				if rival: rival.update(dt)
+				ai.begin(dt)
+				_mind = ai
 			elif _at <= bots.size():
 				var b := bots[_at - 1]
 				if not players[b.me].lost and not (_think and b._t <= dt):
 					_think = _think or b._t <= dt
-					b.update(dt)
+					b.begin(dt)
+					_mind = b
 			_at += 1
-			if _at > bots.size(): _next_stage()
+			if _mind == null and _at > bots.size(): _next_stage()
 		2:
 			var stop := _at + SLICE
 			while _at < stop and _at < entities.size():
@@ -1524,6 +1543,7 @@ func score() -> int:
 ## Sim <-> Pathfinder/AI halqasini uzadi (RefCounted o'zi tozalanmaydi)
 func close() -> void:
 	path.S = null
+	_mind = null
 	ai.S = null
 	if rival: rival.S = null
 	for b in bots: b.S = null

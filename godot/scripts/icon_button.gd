@@ -21,6 +21,14 @@ func _init(id: String, tip: String, size_ := Vector2(34, 30), color := Color("dd
 	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		add_theme_stylebox_override(st, UiTheme.button_box(st))
 
+var _look := []
+## Faqat ko'rinishi o'zgargan bo'lsa qayta chizadi
+func sync() -> void:
+	var now := [int(progress * 100), label, count, badge, disabled]
+	if now == _look: return
+	_look = now
+	queue_redraw()
+
 func _draw() -> void:
 	var px := 24.0 if size.y >= 28 and size.x >= 28 else 12.0
 	# harf burchakda qoladi: ikonka undan sal pastga va o'ngga suriladi

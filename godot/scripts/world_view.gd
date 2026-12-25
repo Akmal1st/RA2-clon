@@ -36,6 +36,7 @@ var _near: Array[Item] = []           # ekran atrofidagi ochilgan statik obyektl
 var _near_water := PackedInt32Array()
 var _near_r := Rect2()
 var _near_ver := -1
+var _near_exp := PackedByteArray()     # tanlangan paytdagi ochilgan kataklar
 var _near_wood := 0
 var _stumps := PackedVector2Array()   # yiqilgan daraxtlar o'rni
 var aim_tree := 0                     # hujum rejimida sichqoncha ostidagi daraxt (Sim.tree_id)
@@ -43,8 +44,7 @@ var _fog_vp: Array[SubViewport] = []   # silliqlangan tuman: hozirgisi va olding
 var _fog_i := 0
 var _fog_t := 0
 var _fog_mat := ShaderMaterial.new()
-var ore_tiles := PackedInt32Array()   # ko'ringan ruda kataklari, ko'rinish bilan birga yangilanadi
-var _ore_ver := -1
+var _ore_keys := PackedInt64Array()   # S.ore_seen kataklari: (x + y) * kataklar soni + katak, saralangan
 var _ore: Array[Array] = []   # ko'rinadigan ruda: [sprite juftligi, joy]
 var _tracks: Array[Array] = []   # texnika izlari: [vaqt, nuqtalar]; faqat ko'rinish, saqlanmaydi
 var _track_at := {}              # birlik id -> [joyi, chap nuqta, o'ng nuqta]
@@ -62,8 +62,6 @@ var _fog_rim := PackedInt32Array()    # xarita tashqarisidagi kataklar: [_fog_d 
 var _fog_d := PackedByteArray()       # tuman rasmi va u chizilgan holat: faqat o'zgargan bo'laklar yangilanadi
 var _fog_vis := PackedByteArray()
 var _fog_exp := PackedByteArray()
-var _ore_y := PackedInt32Array()
-var _ore_all := PackedInt32Array()    # S.ore_seen, saralangan
 var _water := PackedInt32Array()
 var _ground: Array[Item] = []
 var _air: Array[Item] = []
@@ -72,7 +70,9 @@ var _bridges := Node2D.new()
 var _sh_group := CanvasGroup.new()
 var _shadows := Node2D.new()
 var _decals := Node2D.new()
+var _still_shadows := Node2D.new()   # daraxt va qoyalarniki: faqat ro'yxati o'zgarganda chiziladi
 var _objects := Node2D.new()
+var _upper := Node2D.new()           # havo birliklari, qulayotgan daraxt va binolar
 var _glow := Node2D.new()
 var look := Look.of("")        # kun vaqti ranglari (Look)
 static var _glow_tex: GradientTexture2D
@@ -81,10 +81,18 @@ var _fog := Sprite2D.new()
 var _over := Node2D.new()
 
 func _init() -> void:
-	for n: Node2D in [terrain, _bridges, _sh_group, _decals, _objects, _glow, _fx, _fog, _over]: add_child(n)
+	for n: Node2D in [terrain, _bridges, _sh_group, _decals, _objects, _upper, _glow, _fx, _fog, _over]: add_child(n)
+	_sh_group.add_child(_still_shadows)
 	_sh_group.add_child(_shadows)
 	_decals.material = DB.team_mat
 	_objects.material = DB.team_mat
+	_upper.material = DB.team_mat
+	var sh := ShaderMaterial.new()
+	sh.shader = preload("res://shaders/shadow.gdshader")
+	sh.set_shader_parameter("pages", Sprites.pages)
+	_shadows.material = sh
+	_still_shadows.material = sh
+	_still_shadows.draw.connect(_draw_still_shadows)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = add
@@ -93,7 +101,7 @@ func _init() -> void:
 	_bridges.draw.connect(_draw_bridges)
 	_shadows.draw.connect(_draw_shadows)
 	_decals.draw.connect(_draw_decals)
-	_objects.draw.connect(_draw_objects)
+	_upper.draw.connect(_draw_upper)
 	_over.draw.connect(_draw_over)
 	_fx.draw.connect(_draw_fx)
 	_fog.centered = false
@@ -109,11 +117,13 @@ func start(sim: Sim) -> void:
 	DB.team_mat.set_shader_parameter("night", look.night)
 	DB.team_mat.set_shader_parameter("dim", look.dim)
 	terrain.build(S)
+	set_quality(quality)
 	_fog_ver = -1
 	_fog_d.clear()
-	_ore_ver = -1
 	_near_ver = -1
-	_ore_all.clear()
+	_near_r = Rect2()
+	_yard_was = [-1]
+	_ore_keys.clear()
 	for i in S.ore.size(): if S.ore[i] > 0: S.ore_seen[i] = true
 	fog_tex = null
 	_tracks.clear()
@@ -182,15 +192,19 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	view = p_view
 	alpha = p_alpha
 	var big := view.grow_individual(110, 180, 110, 140)
-	_ground.clear()
 	_air.clear()
+	_yard.clear()
+	_yard_e.clear()
 	var dyn: Array[Item] = []
 	_still = _now == Vector2(S.time, alpha)
 	_now = Vector2(S.time, alpha)
 	if _gaits.size() > 500: _gaits.clear()
 	if _anims.size() > 500: _anims.clear()
 	for e in S.entities:
-		if e.kind == "bridge" or not S.visible_to_player(e): continue
+		if e.kind == "bridge":
+			if e.seen and big.grow(120).has_point(U.to_screen(e.x, e.y)): _yard_add(e, 1 if e.hp / e.def.hp < 0.5 else 0)
+			continue
+		if not S.visible_to_player(e): continue
 		var p := ent_pos(e)
 		if not big.has_point(p): continue
 		var it := Item.new()
@@ -200,7 +214,9 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 		if e.is_unit:
 			_unit_parts(it)
 			if not e.infantry and not e.naval and not e.is_air() and e.kind != "arty": _track(e)   # arty oyoqda yuradi
-		else: _building_parts(it)
+		else:
+			_building_parts(it)
+			if e.kind != "wall" or e.afloat: _yard_add(e, 0)
 		if e.is_air() and (not e.landed or _gaits.has(e.id) and _gaits[e.id][7] > LOW): _air.append(it)
 		else:
 			# qo'ngan samolyot aerodrom ustida turadi: orqa maydonchadagisi ham binodan keyin chiziladi
@@ -211,50 +227,116 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	var by_d := func(a: Item, b: Item) -> bool: return a.d < b.d
 	dyn.sort_custom(by_d)
 	_air.sort_custom(by_d)
-	# statik ro'yxat oldindan saralangan: birlashtirish yetarli
-	var k := 0
+	_ground = dyn
 	_pick_near(big)
-	for s in _near:
-		if not big.has_point(s.pos): continue
-		while k < dyn.size() and dyn[k].d <= s.d:
-			_ground.append(dyn[k])
-			k += 1
-		_ground.append(s)
-	while k < dyn.size():
-		_ground.append(dyn[k])
-		k += 1
+	_spread()
 	_ore.clear()
 	var ov := view.grow(40)
-	if _ore_ver != S.vis_ver:
-		_ore_ver = S.vis_ver
-		ore_tiles.clear()
-		if _ore_all.size() != S.ore_seen.size():
-			_ore_all = PackedInt32Array(S.ore_seen.keys())
-			_ore_all = _by_depth(_ore_all)
-		for i in _ore_all: if S.ore[i] > 0 and S.explored[i]: ore_tiles.append(i)
-		_ore_y.clear()
-		for i in ore_tiles: _ore_y.append(i % S.W + i / S.W)
-	for j in range(_ore_y.bsearch(int(ov.position.y * 2 / T) - 2), _ore_y.bsearch(int(ov.end.y * 2 / T) + 2)):
-		var i := ore_tiles[j]
-		if S.ore[i] <= 0: continue
+	_add_ore()
+	var n2 := S.ore.size()
+	for j in range(_ore_keys.bsearch((int(ov.position.y * 2 / T) - 2) * n2), _ore_keys.bsearch((int(ov.end.y * 2 / T) + 2) * n2)):
+		var i := _ore_keys[j] % n2
+		if S.ore[i] <= 0 or not S.explored[i]: continue
 		var p := _visible_tile_pos(i)
 		if ov.has_point(p): _ore.append([Sprites.pair(_ore_key(i)), p])
 	_update_fog()
-	for n: Node2D in [_bridges, _shadows, _decals, _objects, _glow, _fx, _over]: n.queue_redraw()
+	if _yard != _yard_was:
+		_yard_was = _yard.duplicate()
+		_bridges.queue_redraw()
+	for n: Node2D in [_shadows, _decals, _upper, _glow, _fx, _over]: n.queue_redraw()
+
+## Obyektlar qatlami ekran bo'ylab yupqa bo'laklarga (BAND) bo'lingan: har biri alohida tugun, chuqurlik tartibida.
+## Faqat jonli obyekt turgan (yoki hozirgina ketgan) bo'laklar qayta chiziladi, qolgan daraxt va qoyalar videokartada tayyor turadi.
+const BAND := 24.0   # x + y bo'yicha qalinligi
+var _bands: Array[Node2D] = []
+var _band_still: Array[Array] = []   # bo'lakdagi daraxt va qoyalar
+var _band_live: Array[Array] = []    # shu kadrdagi jonli obyektlar
+var _band_used := PackedInt32Array()
+var _band0 := 0
+var _yard := PackedInt64Array()      # ko'prik va bino yonidagi yer: shu ro'yxat o'zgarsagina qayta chiziladi
+var _yard_was := PackedInt64Array()
+var _yard_e: Array[Ent] = []
+
+func _band_of(d: float) -> int:
+	return clampi(floori(d / BAND) - _band0, 0, _bands.size() - 1)
+
+func _spread() -> void:
+	var was := _band_used
+	_band_used = PackedInt32Array()
+	for k in was: _band_live[k].clear()
+	for it in _ground:
+		var k := _band_of(it.d)
+		if _band_live[k].is_empty(): _band_used.append(k)
+		_band_live[k].append(it)
+	for k in was: _bands[k].queue_redraw()
+	for k in _band_used: _bands[k].queue_redraw()
+
+func _fill_bands() -> void:
+	_band0 = floori(_near_r.position.y * 2 / BAND) - 1
+	var need := ceili(_near_r.size.y * 2 / BAND) + 3
+	while _bands.size() < need:
+		var n := Node2D.new()
+		n.use_parent_material = true
+		n.draw.connect(_draw_band.bind(_bands.size()))
+		_objects.add_child(n)
+		_bands.append(n)
+		_band_still.append([])
+		_band_live.append([])
+	for q in _band_still: q.clear()
+	for s in _near: _band_still[_band_of(s.d)].append(s)
+	for n in _bands: n.queue_redraw()
+	_still_shadows.queue_redraw()
+
+func _draw_band(k: int) -> void:
+	if S == null: return
+	var live := _band_live[k]
+	var i := 0
+	for s: Item in _band_still[k]:
+		while i < live.size() and live[i].d <= s.d:
+			_draw_item(_bands[k], live[i])
+			i += 1
+		_blit(_bands[k], s.parts[0][0], s.pos)
+	while i < live.size():
+		_draw_item(_bands[k], live[i])
+		i += 1
+
+func _draw_still_shadows() -> void:
+	if S == null: return
+	for s in _near: if s.parts[0][1]: _blit(_still_shadows, s.parts[0][1], s.pos)
+
+## Yangi paydo bo'lgan ruda kataklari ro'yxatga o'z joyiga qo'shiladi (ro'yxat ekranda yuqoridan pastga saralangan)
+func _add_ore() -> void:
+	var n := S.ore_seen.size()
+	if n == _ore_keys.size(): return
+	var fresh: Array = S.ore_seen.keys().slice(_ore_keys.size())
+	for i: int in fresh:
+		var k := (i % S.W + i / S.W) * S.ore.size() + i
+		if fresh.size() > 50: _ore_keys.append(k)
+		else: _ore_keys.insert(_ore_keys.bsearch(k), k)
+	if fresh.size() > 50: _ore_keys.sort()
 
 ## Ekran atrofidagi daraxt, qoya va suv kataklari: faqat kamera siljiganda yoki ko'rinish yangilanganda qayta tanlanadi
+var _picked := false   # shu kadrda daraxtlar qayta tanlandi: tuman keyingi kadrga qoladi
 func _pick_near(big: Rect2) -> void:
+	_picked = false
 	if _near_ver == S.vis_ver and _near_wood == S.wood_ver and _near_r.encloses(big): return
 	_near_ver = S.vis_ver
+	# yangi joy ochilmagan bo'lsa ro'yxat ham o'zgarmaydi (ko'rinish 0.2 s da bir yangilanadi, ochilish esa kam)
+	if _near_wood == S.wood_ver and _near_r.encloses(big) and _near_exp == S.explored: return
+	_picked = true
+	_near_exp = S.explored.duplicate()
 	_near_wood = S.wood_ver
-	_near_r = big.grow(96)
-	_near.clear()
+	var moved := not _near_r.encloses(big) or _near_r.size != big.grow(96).size
+	if moved: _near_r = big.grow(96)   # kamera yaqin sohadan chiqmagan bo'lsa, bo'laklar o'z joyida qoladi
+	var was := _near
+	_near = []
 	_stumps.clear()
 	for n in range(_static_y.bsearch(_near_r.position.y - 2), _static_y.bsearch(_near_r.end.y + 2)):
 		var s := _statics[n]
 		if not _near_r.has_point(s.pos) or not S.explored[s.tile]: continue
 		if s.tree < 0 or S.tree_up(s.tile, s.tree): _near.append(s)
 		elif not S.bld[s.tile]: _stumps.append(s.pos)
+	if was != _near or _bands.is_empty() or moved: _fill_bands()
 	_near_water.clear()
 	for j in range(_water_y.bsearch(int(_near_r.position.y * 2 / T) - 1), _water_y.bsearch(int(_near_r.end.y * 2 / T) + 2)):
 		var i := _water[j]
@@ -265,6 +347,7 @@ const TRACK_MAX := 900
 
 ## Texnika har 7 pikselda ikki g'ildirak izini qoldiradi
 func _track(e: Ent) -> void:
+	if quality == 0: return
 	var p := Vector2(e.x, e.y)
 	var side := Vector2.from_angle(e.dir + PI / 2) * e.radius * 0.55
 	var l := U.to_screen(p.x + side.x, p.y + side.y)
@@ -292,7 +375,7 @@ func _update_fog() -> void:
 	var k := clampf((Time.get_ticks_msec() - _fog_t) / 200.0, 0, 1)
 	_fog_mat.set_shader_parameter("k", k)
 	# oldingi o'tish tugamaguncha yangisi boshlanmaydi: chet sakrab ketmasin (tez o'yinda ham)
-	if _fog_ver == S.vis_ver or (k < 1 and _fog_ver >= 0): return
+	if _fog_ver == S.vis_ver or (_fog_ver >= 0 and (k < 1 or _picked)): return
 	_fog_ver = S.vis_ver
 	var fw := S.W + 4
 	var vis := S.vis[0]
@@ -618,7 +701,7 @@ func _draw_works() -> void:
 			var k := fmod(S.time * 0.32 + i / 4.0 + e.id * 0.37, 1)
 			_spr("puff", e.id + i, it.pos + U.to_screen(v[0], v[1], v[2] + k * 24) + Vector2(k * k * 12, 0), (11 + k * 26) * v[3], 0.8 * (1 - k) * minf(1, k * 6), e.id + i + k)
 
-func _draw_fans(it: Item) -> void:
+func _draw_fans(n: Node2D, it: Item) -> void:
 	var e := it.e
 	if e.built < 1 or not Sprites.models.has(e.kind): return
 	var turn := e.id * 0.7 if _idle(e) else S.time * 9 + e.id
@@ -627,7 +710,9 @@ func _draw_fans(it: Item) -> void:
 		for i in 2:
 			var d: Vector2 = Vector2.from_angle(turn + i * PI / 2) * f[3]
 			var s := U.to_screen(d.x, d.y)
-			_objects.draw_line(c - s, c + s, Color(0.72, 0.73, 0.74), 1)
+			n.draw_set_transform(c, s.angle())   # chiziq emas, sprite: chaqiruvlar bo'linmasin
+			n.draw_texture_rect(Sprites.sheet, Rect2(-s.length(), -0.5, s.length() * 2, 1), false, Color(0.72, 0.73, 0.74))
+	n.draw_set_transform(Vector2.ZERO)
 
 func _draw_orbs() -> void:
 	for it in _ground:
@@ -677,7 +762,7 @@ func _model_parts(it: Item, kind: String, team: int, stage: int, dmg: int, on: i
 		_part(it, "bp|%s|%d|%d" % [kind, team, frame % 32], (it.pos + U.to_screen(m.part[0], m.part[1])).round(), a)
 
 static func _blit(n: Node2D, s: Sprites.Spr, p: Vector2, a := 1.0, tint := 1) -> void:
-	n.draw_texture_rect_region(s.t, Rect2(p + s.off, s.src.size), s.src, Color(1 + 4 * tint, 1, 1, a))
+	n.draw_texture_rect_region(Sprites.sheet, Rect2(p + s.off, s.src.size), s.src, Color(1 + 4 * tint, 1 + 4 * s.page, 1, a))
 
 func _visible_tile_pos(i: int) -> Vector2:
 	return U.to_screen((i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0).round()
@@ -715,7 +800,7 @@ func _draw_decals() -> void:
 		elif f.type == "corpse":
 			var q := Sprites.qdir(f.dir, 16)
 			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [f.kind, DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1), DB.tint(f.team))
-	for o in _ore: n.draw_texture_rect_region(o[0][0].t, Rect2(o[1] + o[0][0].off, o[0][0].src.size), o[0][0].src, Color(5, 1, 1))
+	for o in _ore: _blit(n, o[0][0], o[1])
 	# suv yuzasidagi yaltirashlar
 	for i in _near_water:
 		var x := i % S.W
@@ -748,26 +833,27 @@ func _ellipse(n: Node2D, c: Vector2, rx: float, col: Color) -> void:
 	for k in 25: pts.append(c + Vector2(cos(k / 24.0 * TAU) * rx, sin(k / 24.0 * TAU) * rx / 2))
 	n.draw_polyline(pts, col, 1.0)
 
-func _draw_objects() -> void:
+func _draw_item(n: Node2D, it: Item) -> void:
+	var e := it.e
+	var m := Color.WHITE if not e.is_unit or e.hp > e.max_hp * 0.35 else Color(0.72, 0.68, 0.66)
+	if e.frozen_t > S.time: m = Color(0.7, 0.9, 1.3)
+	m.r += 4 * DB.tint(e.owner)
+	for q: Array in it.parts:
+		n.draw_texture_rect_region(Sprites.sheet, Rect2(q[2] + q[0].off, q[0].src.size), q[0].src, Color(m.r, m.g + 4 * q[0].page, m.b, q[3]))
+	if not e.is_unit: _draw_fans(n, it)
+
+func _draw_upper() -> void:
 	if S == null: return
-	for list: Array[Item] in [_ground, _air]:
-		for it in list:
-			var m := Color.WHITE if it.e == null or not it.e.is_unit or it.e.hp > it.e.max_hp * 0.35 else Color(0.72, 0.68, 0.66)
-			if it.e and it.e.frozen_t > S.time: m = Color(0.7, 0.9, 1.3)
-			m.r += 4 * (DB.tint(it.e.owner) if it.e else 1)   # daraxt va qoya ham sprite
-			for q: Array in it.parts:
-				m.a = q[3]
-				_objects.draw_texture_rect_region(q[0].t, Rect2(q[2] + q[0].off, q[0].src.size), q[0].src, m)
-			if it.e and not it.e.is_unit: _draw_fans(it)
+	for it in _air: _draw_item(_upper, it)
 	_draw_falling()
 	# qulayotgan daraxt: tezlashib yotadi, keyin yo'qoladi
 	for f in S.effects:
 		if f.type != "timber" or not S.explored[f.tile]: continue
 		var spr: Sprites.Spr = Sprites.pair(_tree_key(f.tile, f.tree))[0]
 		var k := minf(1, f.t / 0.7)
-		_objects.draw_set_transform(U.to_screen(f.x, f.y).round(), k * k * 1.35 * f.side)
-		_objects.draw_texture_rect_region(spr.t, Rect2(spr.off, spr.src.size), spr.src, Color(5, 1, 1, clampf((f.dur - f.t) / 0.6, 0, 1)))
-	_objects.draw_set_transform(Vector2.ZERO)
+		_upper.draw_set_transform(U.to_screen(f.x, f.y).round(), k * k * 1.35 * f.side)
+		_blit(_upper, spr, Vector2.ZERO, clampf((f.dur - f.t) / 0.6, 0, 1))
+	_upper.draw_set_transform(Vector2.ZERO)
 
 ## Bino oynalari va texnika faralarining yerga tushgan iliq yorug'ligi: kunduzi xira, tunda kuchli
 func _draw_glow() -> void:
@@ -830,7 +916,7 @@ static func _crater_tex(r: int, v: int) -> Texture2D:
 
 # ---------- Snaryad va effektlar ----------
 func _spr(group: String, v: int, p: Vector2, size: float, a: float, rot := 0.0) -> void:
-	if a <= 0.01 or size <= 0: return
+	if a <= 0.01 or size <= 0 or (quality < 2 and v % 2 and group != "flash"): return   # yarim sifatda har ikkinchi bulut
 	_fx.draw_set_transform(p, rot)
 	_fx.draw_texture_rect_region(Sprites.fx_tex, Rect2(-size / 2, -size / 2, size, size), Sprites.fx_rect(group, v), Color(1, 1, 1, minf(1, a)))
 	_fx.draw_set_transform(Vector2.ZERO)
@@ -839,6 +925,14 @@ func _ring(p: Vector2, r: float, c: Color, w: float, ky := 0.5) -> void:
 	_fx.draw_set_transform(p, 0, Vector2(1, ky))
 	_fx.draw_arc(Vector2.ZERO, r, 0, TAU, 40, c, w)
 	_fx.draw_set_transform(Vector2.ZERO)
+
+## Grafika sifati (settings.gfx): 0 — past (soya, nur, iz va suv harakati yo'q, tutun kam), 1 — o'rta (suv harakatsiz, tutun kam), 2 — yuqori
+var quality := 2
+func set_quality(q: int) -> void:
+	quality = q
+	_sh_group.visible = q > 0
+	_glow.visible = q > 0
+	terrain.set_calm(q < 2)
 
 var _lag := 0.0                        # effekt va o'qlar vaqtiga tuzatma: ular ham qadamlar orasida silliq yuradi
 var _bits := PackedVector2Array()      # uchqun va parchalar: hammasi bitta chaqiruvda chiziladi
@@ -1088,7 +1182,7 @@ func _draw_falling() -> void:
 			var q := Sprites.qdir(f.dir + k * k * 5)
 			var key := "u|%s|%d|%d|%d|0|1" % [f.kind, DB.team_id(f.team), q, (int(k * 9) % 3) * int(Sprites.models[f.kind].spin)]
 			var at := U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), f.z * (1 - k * k)) + Vector2(0, DB.units[f.kind].get("hover", 40.0))
-			_blit(_objects, Sprites.pair(key)[0], at.round(), 1.0, DB.tint(f.team))
+			_blit(_upper, Sprites.pair(key)[0], at.round(), 1.0, DB.tint(f.team))
 			continue
 		var kind: String = f.kind + (str(f.floors) if f.kind == "house" and f.floors > 1 else "")
 		var key := "b|%s|%d|5|2|0|0" % [kind, DB.team_id(f.team)]
@@ -1097,7 +1191,7 @@ func _draw_falling() -> void:
 		# yerga cho'kadi: pastki qismi kesiladi, qolgani pastga tushadi
 		var cut := roundf(spr.src.size.y * k * k)
 		var shake := Vector2(roundf(sin(S.time * 60) * 1.5 * (1 - k)), 0)
-		_objects.draw_texture_rect_region(spr.t, Rect2(U.to_screen(f.x, f.y).round() + spr.off + shake + Vector2(0, cut), spr.src.size - Vector2(0, cut)), Rect2(spr.src.position, spr.src.size - Vector2(0, cut)), Color(1 + 4 * DB.tint(f.team), 1, 1, 1 - k * k * k))
+		_upper.draw_texture_rect_region(Sprites.sheet, Rect2(U.to_screen(f.x, f.y).round() + spr.off + shake + Vector2(0, cut), spr.src.size - Vector2(0, cut)), Rect2(spr.src.position, spr.src.size - Vector2(0, cut)), Color(1 + 4 * DB.tint(f.team), 1 + 4 * spr.page, 1, 1 - k * k * k))
 
 # ---------- Tuman ustidagi belgilar ----------
 func _bar(p: Vector2, w: float, f: float, c := Color.TRANSPARENT) -> void:
@@ -1339,6 +1433,10 @@ func _pontoon(n: Node2D, at: Vector2i, size: Vector2i, al := 1.0) -> void:
 	n.draw_polyline(PackedVector2Array([p[0], p[1], p[2], p[3], p[0]]), Color(Color(look.ink), al), 1.0)
 
 ## Bino atrofidagi bosilgan yer: poydevor maysaga yopishtirilgandek ko'rinmasin
+func _yard_add(e: Ent, state: int) -> void:
+	_yard.append(e.id * 2 + state)
+	_yard_e.append(e)
+
 func _apron(e: Ent) -> void:
 	for g: float in [7.0, 4.0]:
 		var a := Vector2(e.tx, e.ty) * T - Vector2(g, g)
@@ -1347,12 +1445,11 @@ func _apron(e: Ent) -> void:
 
 func _draw_bridges() -> void:
 	if S == null: return
-	for it in _ground:
-		if it.e and not it.e.is_unit and not it.e.afloat and it.e.kind != "wall" and not it.e.def.get("naval", false): _apron(it.e)
-		if it.e and it.e.afloat and not it.e.is_unit: _pontoon(_bridges, Vector2i(it.e.tx, it.e.ty), Vector2i(it.e.w, it.e.h))
-	for e in S.entities:
-		if e.kind != "bridge" or not e.seen or not view.grow(120).has_point(U.to_screen(e.x, e.y)): continue
-		_bridge(e)
+	for e in _yard_e:
+		if e.kind == "bridge": continue
+		if e.afloat: _pontoon(_bridges, Vector2i(e.tx, e.ty), Vector2i(e.w, e.h))
+		elif not e.def.get("naval", false): _apron(e)
+	for e in _yard_e: if e.kind == "bridge": _bridge(e)
 
 ## Yog'och ko'prik: ikki uchida tosh tayanch, alohida taxtalar, pastida to'sin va ustunlar, yonlarida panjara.
 ## u — ko'prik bo'ylab, v — ko'ndalang (piksel), z — balandlik; v ning katta tomoni tomoshabinga yaqin

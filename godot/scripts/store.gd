@@ -14,7 +14,35 @@ static func has(n: String) -> bool:
 # Fonda yozilayotgan saqlash: siqish va diskka yozish kadrni to'xtatmasin
 static var _job := -1
 
+# Avtosaqlash: obyektlar bir necha kadrda baytlarga o'raladi, shu orada o'yin qadami boshlanmaydi (holat bir butun bo'lsin)
+static var _snap := {}
+const PART := 12   # bir bo'lakdagi obyektlar
+
+static func saving() -> bool:
+	return not _snap.is_empty()
+
+## Navbatdagi bo'laklarni shu vaqtgacha (mks) o'raydi, tugagach yozishni fonga beradi
+static func save_step(until: int) -> void:
+	while saving():
+		var S: Sim = _snap.sim
+		if _snap.at < _snap.ents.size():
+			_snap.parts.append(var_to_bytes(Sim.pack_ents(_snap.ents.slice(_snap.at, _snap.at + PART))))
+			_snap.at += PART
+		else:
+			var base := var_to_bytes({cam = _snap.cam, groups = _snap.groups, sim = S.serialize_base()})
+			var parts: Array = _snap.parts
+			var slot: String = _snap.slot
+			var info: Dictionary = _snap.meta
+			_snap = {}
+			_job = WorkerThreadPool.add_task(func() -> void:
+				var all: Dictionary = bytes_to_var(base)
+				all.sim.entities = []
+				for p: PackedByteArray in parts: all.sim.entities.append_array(bytes_to_var(p))
+				if not write("save_" + slot, all) or not write("meta_" + slot, info): push_warning("Avtosaqlash ishlamadi"))
+		if Time.get_ticks_usec() >= until: return
+
 static func flush() -> void:
+	save_step(1 << 62)
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
 	_job = -1
 
@@ -47,14 +75,9 @@ static func remove(n: String) -> void:
 static func save_game(slot: String, S: Sim, cam: Vector2, groups := {}, wait := true) -> bool:
 	flush()
 	var meta := {time = int(Time.get_unix_time_from_system()), game_time = S.time, difficulty = S.difficulty, title = Campaign.get_mission(S.mission.id).title if not S.mission.is_empty() else "Tezkor jang"}
-	var all := {cam = cam, groups = groups, sim = S.serialize()}
-	if wait: return write("save_" + slot, all) and write("meta_" + slot, meta)
-	# jonli massivlar shu yerda baytlarga aylanadi, fonda faqat tayyor baytlar yoziladi (`store_var` bilan bir xil ko'rinish: uzunlik va baytlar)
-	var raw := var_to_bytes(all)
-	_job = WorkerThreadPool.add_task(func() -> void:
-		if not _put("save_" + slot, func(f: FileAccess) -> void:
-			f.store_32(raw.size())
-			f.store_buffer(raw)) or not write("meta_" + slot, meta): push_warning("Avtosaqlash ishlamadi"))
+	if wait: return write("save_" + slot, {cam = cam, groups = groups, sim = S.serialize()}) and write("meta_" + slot, meta)
+	S.finish()
+	_snap = {slot = slot, sim = S, cam = cam, groups = groups.duplicate(true), meta = meta, ents = S.entities.duplicate(), at = 0, parts = []}
 	return true
 
 static func load_game(slot: String) -> Dictionary:
@@ -71,7 +94,7 @@ static func remove_game(slot: String) -> void:
 
 # ---------- Sozlamalar va statistika ----------
 static func settings() -> Dictionary:
-	var s := {volume = 0.6, music_vol = 1.0, fx_vol = 1.0, full = false, scroll = 1.0, music = true, march = true, speed = 1.0, fps = true}
+	var s := {volume = 0.6, music_vol = 1.0, fx_vol = 1.0, full = false, scroll = 1.0, music = true, march = true, speed = 1.0, fps = true, gfx = 2}
 	var d: Variant = read("settings")
 	if d is Dictionary: s.merge(d, true)
 	return s

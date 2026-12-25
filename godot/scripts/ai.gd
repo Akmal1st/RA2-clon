@@ -220,7 +220,16 @@ func _target(from: Vector2, naval := false) -> Vector2:
 			best = Vector2(e.x, e.y)
 	return best if best != Vector2.INF or naval else _player_home()
 
+## Bitta "o'ylash" bir necha bo'lakka bo'lingan: `begin` boshlaydi, `more` navbatdagi bo'lakni bajaradi (Sim._slice har birini alohida chaqiradi, kadr tutilmasin).
+## Ketma-ketligi va natijasi bir yo'la bajarilgandagidek
 func update(dt: float) -> void:
+	begin(dt)
+	while more(): pass
+
+var _todo := 0        # navbatdagi bo'lak (0: ish yo'q)
+var _ctx := {}        # bo'laklar orasidagi oraliq hisob
+func begin(dt: float) -> void:
+	_todo = 0
 	if not enabled: return
 	_t -= dt
 	if _t > 0: return
@@ -277,6 +286,34 @@ func update(dt: float) -> void:
 		if not e.is_unit or e.owner != me or e.dead: continue
 		if e.kind == "harvester": harvesters += 1
 		elif not e.weapon.is_empty() or e.def.has("healer"): army.append(e)
+	_ctx = {army = army, harvesters = harvesters, bpos = bpos, home = home, hq = hq}
+	_todo = 1
+
+## Yana bo'lak qolgan bo'lsa true
+func more() -> bool:
+	if _todo == 0: return false
+	var p := S.players[me]
+	var army: Array[Ent] = _ctx.army
+	var bpos: Vector2 = _ctx.bpos
+	var home: Vector2 = _ctx.home
+	var hq: Ent = _ctx.hq
+	_todo += 1
+	match _todo - 1:
+		1: _think_base(p, army, _ctx.harvesters, bpos)
+		2: if smart(): _save_miners()
+		3: _think_extra(p, army, bpos, home)
+		4:
+			if smart() and tactics:
+				_raids(army)
+				_smart_army(army, bpos, _gather(bpos, home))
+			else: _army(p, army, bpos, bpos.lerp(home, 0.22))
+		_:
+			_think_last(p, hq)
+			_todo = 0
+			_ctx = {}
+	return _todo > 0
+
+func _think_base(p: Player, army: Array[Ent], harvesters: int, bpos: Vector2) -> void:
 	if not _broke: _train(p, harvesters)
 	if smart() and not _broke: _research(p, army)
 	_super()
@@ -285,7 +322,8 @@ func update(dt: float) -> void:
 	if not smart() or S.time > 150:
 		_garrison(bpos)
 		_towers(army)
-	if smart(): _save_miners()
+
+func _think_extra(p: Player, army: Array[Ent], bpos: Vector2, home: Vector2) -> void:
 	if smart() and tactics:
 		_crews(army, bpos)
 		_air(army)
@@ -296,9 +334,8 @@ func update(dt: float) -> void:
 			_walls(p)
 			_expand(p, bpos, home)
 			_patrol(army, bpos)
-		_raids(army)
-		_smart_army(army, bpos, _gather(bpos, home))
-	else: _army(p, army, bpos, bpos.lerp(home, 0.22))
+
+func _think_last(p: Player, hq: Ent) -> void:
 	# Shtab yo'q bo'lsa — Ko'chma shtab
 	var vq: Player.Queue = p.queues.vehicle
 	if hq == null and p.counts.has("factory") and not vq.list.has("mcv") and _find("mcv") == null:

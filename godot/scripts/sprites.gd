@@ -3,7 +3,8 @@ extends Node
 ## Alfa qiymatida jamoa rangi ulushi yashiringan: team_mat'siz chizmang.
 
 const QN := 32
-var tex: Array[Texture2D] = []
+var pages: Texture2DArray      # hamma atlas bitta teksturada: turli sahifadagi sprite'lar ham bitta chaqiruvda chiziladi
+var sheet: Texture2D           # chizishda beriladigan bo'sh oq tekstura (o'lchami sahifaniki); haqiqiy rasmni shader `pages` dan o'qiydi
 var models: Dictionary
 var fx_tex: Texture2D
 var icons: Texture2D
@@ -11,13 +12,20 @@ var ui: Dictionary
 var _s := {}   # kalit -> [Spr, soya Spr yoki null]
 
 class Spr:
-	var t: Texture2D
+	var page: int            # sahifa + 1; chizishda modulate.g ga 4 * page qo'shiladi
 	var src: Rect2
 	var off: Vector2
 
 func _ready() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprites.json"))
-	for i in int(d.pages): tex.append(load("res://data/atlas%d.png" % i))
+	var ims: Array[Image] = []
+	for i in int(d.pages): ims.append(_page(i))
+	pages = Texture2DArray.new()
+	pages.create_from_images(ims)
+	var white := Image.create_empty(ims[0].get_width(), ims[0].get_height(), false, Image.FORMAT_L8)
+	white.fill(Color.WHITE)
+	sheet = ImageTexture.create_from_image(white)
+	DB.team_mat.set_shader_parameter("pages", pages)
 	models = d.models
 	ui = JSON.parse_string(FileAccess.get_file_as_string("res://data/ui.json"))
 	fx_tex = load("res://data/fx.png")
@@ -27,11 +35,14 @@ func _ready() -> void:
 		var v: Array = d.sprites[k]
 		_s[k] = [_mk(v[0], rects), _mk(v[1], rects)]
 
+func _page(i: int) -> Image:
+	return (load("res://data/atlas%d.png" % i) as Texture2D).get_image()
+
 func _mk(v: Variant, rects: Array) -> Spr:
 	if v == null: return null
 	var r: Array = rects[int(v[0])]
 	var s := Spr.new()
-	s.t = tex[int(r[0])]
+	s.page = int(r[0]) + 1
 	s.src = Rect2(r[1], r[2], r[3], r[4])
 	s.off = Vector2(-v[1], -v[2])
 	return s
@@ -60,7 +71,7 @@ func thumb(kind: String, owner_id: int, box: Vector2i) -> Texture2D:
 	for q: Array in list: r = r.merge(Rect2(q[1] + q[0].off, q[0].src.size))
 	var im := Image.create_empty(int(r.size.x), int(r.size.y), false, Image.FORMAT_RGBA8)
 	for q: Array in list:
-		var src: Image = q[0].t.get_image().get_region(Rect2i(q[0].src))
+		var src: Image = _page(q[0].page - 1).get_region(Rect2i(q[0].src))
 		src.convert(Image.FORMAT_RGBA8)
 		_decode(src, hue)
 		im.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(q[1] + q[0].off - r.position))

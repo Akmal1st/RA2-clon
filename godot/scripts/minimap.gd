@@ -14,7 +14,9 @@ var _base: ImageTexture
 var _im: Image
 var _done := 0       # Sim.cleared dan hisobga olinganlari
 var _t := 0.0
-var ore := PackedInt32Array()   # ko'ringan ruda kataklari (WorldView hisoblaydi)
+var _ore: Array = []            # ruda kataklari: rasmga bo'lak-bo'lak bo'yaladi (har kadrda minglab nuqta chizilmasin)
+var _ore_at := 0
+var _under := {}                # ruda katagi -> yerining asl rangi
 var aiming := false             # hujum/patrul/superqurol rejimi: chap tugma kamerani surmaydi
 var _ping := Vector2.INF
 var _ping_t := 0
@@ -32,7 +34,9 @@ func ping(p: Vector2) -> void:
 func start(sim: Sim) -> void:
 	S = sim
 	var mc := Look.map_colors(S.theme)
-	ore.clear()   # oldingi (kattaroq) xaritaning kataklari qolmasin
+	_ore.clear()   # oldingi xaritaning kataklari qolmasin
+	_under.clear()
+	_ore_at = 0
 	_ping = Vector2.INF
 	var im := Image.create_empty(S.W, S.H, false, Image.FORMAT_RGB8)
 	for y in S.H:
@@ -49,9 +53,26 @@ func start(sim: Sim) -> void:
 					if (x + 1 < S.W and S.height[i + 1] < h and not S.ramp[i + 1]) or (y + 1 < S.H and S.height[i + S.W] < h and not S.ramp[i + S.W]): c = c.lerp(Color8(20, 16, 10), 0.5)
 			if S.brg[i]: c = Color("8a6a44")
 			im.set_pixel(x, y, c)
-	_base = ImageTexture.create_from_image(im)
 	_im = im
+	_paint_ore(1 << 30)
+	_base = ImageTexture.create_from_image(im)
 	_done = S.cleared.size()
+
+## Navbatdagi n ta ruda katagini hozirgi holatiga bo'yaydi; rasm o'zgargan bo'lsa true
+func _paint_ore(n: int) -> bool:
+	if _ore.size() != S.ore_seen.size(): _ore = S.ore_seen.keys()
+	var changed := false
+	for k in mini(n, _ore.size()):
+		_ore_at = (_ore_at + 1) % _ore.size()
+		var i: int = _ore[_ore_at]
+		var x := i % S.W
+		var y := i / S.W
+		if not _under.has(i): _under[i] = _im.get_pixel(x, y)
+		var c: Color = _under[i] if S.ore[i] <= 0 else Color("e0b83c") if S.is_rich(i) else Color("9aa6b2")
+		if _im.get_pixel(x, y).is_equal_approx(c) or _im.get_pixel(x, y).to_rgba32() == c.to_rgba32(): continue
+		_im.set_pixel(x, y, c)
+		changed = true
+	return changed
 
 func _process(dt: float) -> void:
 	_t -= dt
@@ -60,9 +81,12 @@ func _process(dt: float) -> void:
 		if S and _done < S.cleared.size():
 			# yiqitilgan o'rmon radarda ham ochiq yerga aylanadi
 			var col := Look.map_colors(S.theme)[0]
-			for i in S.cleared.slice(_done): _im.set_pixel(i % S.W, i / S.W, col)
+			for i in S.cleared.slice(_done):
+				_im.set_pixel(i % S.W, i / S.W, col)
+				_under.erase(i)
 			_done = S.cleared.size()
 			_base.update(_im)
+		if S and _paint_ore(200): _base.update(_im)
 		tooltip_text = "" if enabled else ("Radar qurilmagan" if no_radar else "") + ("\n" if no_radar and no_power else "") + ("Energiya yetmaydi" if no_power else "")
 		queue_redraw()
 
@@ -85,8 +109,6 @@ func _draw() -> void:
 	var T := U.TILE
 	draw_set_transform_matrix(Transform2D(Vector2(k.x, k.y / 2) * T, Vector2(-k.x, k.y / 2) * T, -S.rect.position * k))
 	draw_texture(_base, Vector2.ZERO)
-	for i in ore:
-		if S.ore[i] > 0: draw_rect(Rect2(i % S.W, i / S.W, 1, 1), Color("e0b83c") if S.is_rich(i) else Color("9aa6b2"))
 	for e in S.entities:
 		if not e.is_unit and e.kind != "bridge" and e.seen:
 			if e.def.has("point"): draw_rect(Rect2(e.tx - 1.0, e.ty - 1.0, e.w + 2.0, e.h + 2.0), Color.BLACK)

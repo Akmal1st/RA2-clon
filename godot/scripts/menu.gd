@@ -428,6 +428,15 @@ func _settings_page() -> void:
 	o.item_selected.connect(func(i: int) -> void:
 		m.settings.speed = m.SPEEDS[i]
 		_apply_settings())
+	var g := HBoxContainer.new()
+	g.add_theme_constant_override("separation", 12)
+	_box.add_child(g)
+	_text("Grafika sifati", Color("c6bdcd"), 14, 0, g).custom_minimum_size.x = 150
+	var gq := _option(["Past", "Örta", "Yuqori"], m.settings.gfx)
+	gq.reparent(g)
+	gq.custom_minimum_size.x = 230
+	gq.tooltip_text = "Past: soya, nur va izlar yöq, suv harakatsiz, tutun kam. Örta: suv harakatsiz, tutun kam. Yuqori: hammasi."
+	gq.item_selected.connect(func(i: int) -> void: m.set_gfx(i))
 	_check("Butun ekran (F11)", m.settings.full, func(on: bool) -> void: m.set_full(on))
 	_check("FPS hisoblagiçi (F3)", m.settings.fps, func(on: bool) -> void: m.show_fps(on))
 	_button("Orqaga", back)

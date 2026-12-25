@@ -3,21 +3,28 @@ extends Node2D
 ## Yer rasmi: shader bir marta SubViewport ga chizadi, keyin tayyor tekstura ko'rsatiladi (terrain_show.gdshader faqat suvni jonlantiradi).
 ## Har kadrda bitta bo'lak chiziladi (o'yinchi bazasidan boshlab): ulkan xaritani birdan chizish videokartani osiltirib qo'yadi.
 
-const CHUNK := Vector2i(1536, 1024)
-var _vp: SubViewport
-var _rect: ColorRect
-var _todo: Array[Rect2i] = []
+## Bo'laklar alohida teksturalar: ekrandan tashqaridagisi chizilmaydi, yuklashda har kadrga kichik ish tushadi.
+
+const CHUNK := Vector2i(1024, 768)
+var _todo: Array[SubViewport] = []
+var _parts: Array[Array] = []   # [SubViewport, sohasi]
+var _mats: Array[ShaderMaterial] = []
+var _size := Vector2i.ZERO
+var _wait := 0
+var _origin := Vector2.ZERO
 
 func _process(_dt: float) -> void:
-	if _todo.is_empty(): return
-	var q: Rect2i = _todo.pop_front()
-	_rect.position = q.position
-	_rect.size = q.size
-	_rect.material.set_shader_parameter("chunk", Vector4(q.position.x, q.position.y, q.size.x, q.size.y))
-	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not _todo.is_empty():
+		(_todo.pop_front() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+		_wait = 2
+	elif _wait > 0: _wait -= 1
 
 func done() -> bool:
-	return _todo.is_empty()
+	return _todo.is_empty() and _wait == 0   # oxirgi bo'lak kadr oxirida chiziladi
+
+## Suv harakatlanmasin (past grafika sifati)
+func set_calm(on: bool) -> void:
+	for m in _mats: m.set_shader_parameter("calm", on)
 
 func build(S: Sim) -> void:
 	for c in get_children(): c.queue_free()
@@ -64,6 +71,7 @@ func build(S: Sim) -> void:
 		na[i * 4 + 1] = mid[i]
 		na[i * 4 + 2] = small[i]
 	var size := Vector2i(S.rect.size)
+	_origin = S.rect.position
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
 	m.set_shader_parameter("tiles", _tex(W, H, Image.FORMAT_RGBAF, data))
@@ -76,32 +84,47 @@ func build(S: Sim) -> void:
 	for k: String in ["cliff_shade", "slab", "drip", "grid", "flowers", "tufts"]: m.set_shader_parameter(k, q[k])
 	m.set_shader_parameter("origin", S.rect.position)
 	m.set_shader_parameter("map_size", Vector2i(W, H))
-	_vp = SubViewport.new()
-	_vp.size = size
-	_vp.transparent_bg = true
-	_vp.disable_3d = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
-	_rect = ColorRect.new()
-	_rect.material = m
-	_vp.add_child(_rect)
 	_todo.clear()
+	_parts.clear()
+	_mats.clear()
+	_size = size
 	for y in range(0, size.y, CHUNK.y):
-		for x in range(0, size.x, CHUNK.x): _todo.append(Rect2i(Vector2i(x, y), CHUNK).intersection(Rect2i(Vector2i.ZERO, size)))
+		for x in range(0, size.x, CHUNK.x):
+			var r := Rect2i(Vector2i(x, y), CHUNK).intersection(Rect2i(Vector2i.ZERO, size))
+			_parts.append([_chunk(r, m, nt, q), r])
 	var home := U.to_screen(S.starts[0].x * U.TILE, S.starts[0].y * U.TILE) - S.rect.position
-	_todo.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return home.distance_squared_to(a.get_center()) < home.distance_squared_to(b.get_center()))
-	add_child(_vp)
+	var order := _parts.duplicate()
+	order.sort_custom(func(a: Array, b: Array) -> bool: return home.distance_squared_to(a[1].get_center()) < home.distance_squared_to(b[1].get_center()))
+	for c: Array in order: _todo.append(c[0])
+
+func _chunk(r: Rect2i, m: ShaderMaterial, nt: Texture2D, q: Dictionary) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = r.size
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	var c := ColorRect.new()
+	c.size = r.size
+	var mine: ShaderMaterial = m.duplicate()
+	mine.set_shader_parameter("chunk", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
+	c.material = mine
+	vp.add_child(c)
+	add_child(vp)
 	var s := Sprite2D.new()
 	s.centered = false
-	s.position = S.rect.position
-	s.texture = _vp.get_texture()
+	s.position = _origin + Vector2(r.position)
+	s.texture = vp.get_texture()
 	var sm := ShaderMaterial.new()   # suv harakati
 	sm.shader = preload("res://shaders/terrain_show.gdshader")
 	sm.set_shader_parameter("noise", nt)
+	sm.set_shader_parameter("at", Vector2(r.position))
 	sm.set_shader_parameter("shine", _rgb(q.water[2]))
 	sm.set_shader_parameter("foam", _rgb(q.foam))
 	s.material = sm
+	_mats.append(sm)
 	add_child(s)
+	return vp
 
 ## Chiziladigan yer turi: maysa yoki o'rmon ichidagi yakka qum katagi atrofiga qo'shiladi (faqat ko'rinish)
 func _look(S: Sim, x: int, y: int) -> int:
@@ -128,8 +151,11 @@ static func _rgb(s: String) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 func image() -> Image:
-	var im := _vp.get_texture().get_image()
-	im.convert(Image.FORMAT_RGB8)   # suvdagi alfa — masofa, shaffoflik emas
+	var im := Image.create_empty(_size.x, _size.y, false, Image.FORMAT_RGB8)
+	for c in _parts:
+		var q: Image = c[0].get_texture().get_image()
+		q.convert(Image.FORMAT_RGB8)   # suvdagi alfa — masofa, shaffoflik emas
+		im.blit_rect(q, Rect2i(Vector2i.ZERO, q.get_size()), c[1].position)
 	return im
 
 func _tex(w: int, h: int, f: Image.Format, d: PackedFloat32Array) -> ImageTexture:

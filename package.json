@@ -10,6 +10,7 @@
     "godot:test": "sh tools/godot-test.sh",
     "godot:match": "rm -f godot/tests/output/match=*.log; sh tools/godot-test.sh match=0 match=1 match=2 match=3 match=4 match=5 match=6 match=7 match=8 match=9 match=10 match=11 && python3 tools/godot-match.py",
     "godot:balance": "rm -f godot/tests/output/matrix=*.log; sh tools/godot-test.sh matrix=0 matrix=1 matrix=2 matrix=3 matrix=4 matrix=5 matrix=6 matrix=7 matrix=8 && python3 tools/godot-balance.py",
-    "godot:shot": "sh tools/godot-shot.sh"
+    "godot:shot": "sh tools/godot-shot.sh",
+    "godot:fps": "godot --audio-driver Dummy --resolution 1280x680 --path godot res://tests/fps.tscn --"
   }
 }

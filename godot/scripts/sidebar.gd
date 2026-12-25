@@ -278,7 +278,7 @@ func refresh(selected: Array[Ent]) -> void:
 		_super.label = "" if _super.badge else U.fmt_time(w.charge - sw.charge)
 		_super.progress = -1.0 if _super.badge else sw.charge / w.charge
 		_super.tooltip_text = "%s: %s" % [w.name, "tayyor, bosing va nişonni tanlang" if _super.badge else U.fmt_time(w.charge - sw.charge)]
-		_super.queue_redraw()
+		_super.sync()
 	# turkum ikonkasida navbat ko'rinadi: boshqa tab ochiq bo'lsa ham
 	for t: String in _tab_btn:
 		var tb: IconButton = _tab_btn[t]
@@ -292,7 +292,7 @@ func refresh(selected: Array[Ent]) -> void:
 			if tq.list.is_empty() or tq.list[0] != k: continue
 			if tq.ready: tb.badge = true
 			else: tb.progress = maxf(tb.progress, tq.progress / _btn[k].cost)
-		tb.queue_redraw()
+		tb.sync()
 	for k: String in _btn:
 		var b: BuildButton = _btn[k]
 		if not b.visible: continue
@@ -306,8 +306,10 @@ func refresh(selected: Array[Ent]) -> void:
 		b.ready_ = head and q.ready
 		b.poor = p.credits < b.cost
 		b.stalled = head and not q.ready and p.credits < 1
-		b.tooltip_text = "%s — $%d\n%s%s%s%s" % [b.title, b.cost, DB.def_of(k).desc, _versus(k), _unlocks(k), "\n" + why if why != "" else ""]
-		b.queue_redraw()
+		if b.get_meta("why", "-") != why:   # izoh faqat to'siq sababi o'zgarganda qayta yoziladi
+			b.set_meta("why", why)
+			b.tooltip_text = "%s — $%d\n%s%s%s%s" % [b.title, b.cost, DB.def_of(k).desc, _versus(k), _unlocks(k), "\n" + why if why != "" else ""]
+		b.sync()
 	var compact := size.y < 620   # past oyna
 	mini.custom_minimum_size.y = 84 if compact else 110
 	_info.custom_minimum_size.y = 62 if compact else 84
