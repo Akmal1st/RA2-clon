@@ -1,0 +1,65 @@
+{
+ "UPGRADES": {
+  "mining": {"name": "Ruda boyitiş", "icon": "ore", "desc": "Yiğuvçilar topşirgan ruda 20% köp pul beradi.", "cost": 1500, "time": 60, "k": 1.2},
+  "armor": {"name": "Zirh qoplama", "icon": "armor", "desc": "Texnika, kema va havo birliklari 15% kam zarar oladi.", "cost": 1800, "time": 60, "k": 0.85},
+  "body": {"name": "Mustahkam korpus", "icon": "infantry", "desc": "Piyoda robotlar 20% kam zarar oladi.", "cost": 1400, "time": 50, "k": 0.8},
+  "ammo": {"name": "Kuçli öq-dori", "icon": "ammo", "desc": "Barça birliklarning zarari 12% oşadi (minoralardan taşqari).", "cost": 2000, "time": 70, "k": 1.12},
+  "engine": {"name": "Tezkor motor", "icon": "engine", "desc": "Texnika, kema va havo birliklari 15% tez yuradi.", "cost": 1400, "time": 50, "k": 1.15},
+  "nano": {"name": "Özini tiklaş", "icon": "heart", "desc": "8 soniya urilmagan birlik har soniyada 1,5% tiklanadi, pul ketmaydi.", "cost": 1200, "time": 50, "k": 0.015}
+ },
+ "BUILDINGS": {
+  "power": {"float": true},
+  "turret": {"float": true, "desc": "Faqat yerga: piyodalarga qarşi tez otar pulemyot. Havoga ota olmaydi.", "weapon": {"canAir": false, "dmg": 20}},
+  "cannon": {"float": true, "desc": "Faqat yerga: texnikaga qarşi kuçli töp. Oğir tankni yakkama-yakka yengadi.", "weapon": {"dmg": 85}},
+  "railgun": {"float": true, "desc": "Faqat yerga: uzoqqa otadi, öq çiziq böylab hamma duşmanni teşib ötadi. Sekin qayta zaryadlanadi."},
+  "ironshield": {"float": true},
+  "flak": {"float": true},
+  "seafort": {"float": true, "weapon": {"dmg": 85}, "desc": "Port bandargohi obyekti. Qirğoqda yoki suv ustida quriladi; 10 katakka suvga ham, quruqlikka ham otadi."},
+  "shipyard": {"desc": "Suvda quriladi, atrofida kemalar uçun oçiq suv kerak. Harbiy kemalar işlab çiqaradi."},
+  "wall": {"cost": 25, "desc": "Navbatsiz, darhol quriladi: sudrab çiziq torting, Shift bilan törtburçak. Yerdagi birliklar öta olmaydi, faqat oğir qurollar buzadi. Qurilish maydonini kengaytirmaydi."},
+  "tech": {"desc": "Ilğor texnologiyalar markazi. Tanlansa, qöşinga yaxşilaş ötkazadi: bir vaqtda bittadan."},
+  "derrick": {"name": "Neft minorasi", "desc": "Şar-muhandis egallasa, egasiga har 10 soniyada $50 beradi. Buzilsa, qayta tiklanmaydi.", "w": 2, "h": 2, "hp": 900, "cost": 1000, "power": 0, "armor": "building", "sight": 4, "req": [], "buildable": false, "point": true, "income": {"amount": 50, "every": 10}},
+  "watchtower": {"name": "Kuzatuv minorasi", "desc": "Yonida jangovar birligingiz 4 soniya tursa (duşman bölmasa), sizga ötadi va uzoqni körsatadi. A bilan otib buziş mumkin.", "w": 1, "h": 1, "hp": 800, "cost": 500, "power": 0, "armor": "building", "sight": 11, "req": [], "buildable": false, "point": true, "hold": 4},
+  "geotherm": {"name": "Geotermal stansiya", "desc": "Geyzerlar vodiysi obyekti. +300 energiya va har 20 soniyada $50. Yer issiği bilan işlaydi.", "w": 2, "h": 2, "hp": 900, "cost": 1600, "power": 300, "armor": "building", "sight": 5, "req": ["tech"], "faction": 0, "colony": "geyser", "income": {"every": 20, "amount": 50}}
+ },
+ "CREWS": {
+  "scout_rifle": {"strong": ["heli", "sniper", "rifle"], "weak": ["htank", "laser", "flame"], "name": "Qöş-pulemyot mex", "desc": "Android boşqaradi: ikki pulemyot, robotlar va vertolyotlarga qarşi.", "hp": 260, "weapon": {"dmg": 20, "range": 5, "rate": 0.3, "warhead": "bullet", "proj": "bullet", "canAir": true}},
+  "scout_rocket": {"strong": ["heli", "htank", "arty"], "weak": ["rifle", "guard", "grenad"], "name": "Raketa-mex", "desc": "Kentavr-raketa boşqaradi: tez yuradigan raketa otuvçi, tank va havo nişonlariga qarşi.", "hp": 340, "weapon": {"dmg": 78, "range": 6.5, "rate": 1.8, "warhead": "rocket", "proj": "rocket", "speed": 280, "canAir": true}},
+  "scout_grenad": {"strong": ["guard", "rifle", "grenad"], "weak": ["laser", "flame", "htank"], "name": "Minomyot-mex", "desc": "Minomyot-android boşqaradi: tez yetib borib, guruhlarga keng zarar beradi. Juda yaqinga ota olmaydi.", "hp": 270, "weapon": {"dmg": 40, "range": 5.5, "rate": 1.9, "warhead": "artillery", "proj": "grenade", "speed": 170, "splash": 0.8, "minRange": 1.5}},
+  "scout_sniper": {"strong": ["guard", "sniper", "rifle"], "weak": ["scout", "ltank", "htank"], "name": "Snayper-mex", "desc": "Ştativ-snayper boşqaradi: juda uzoqdan robotlarni yöq qilib, tez joy almaştiradi. Texnikaga kuçsiz.", "hp": 320, "sight": 10, "weapon": {"dmg": 160, "range": 9, "rate": 1.7, "warhead": "sniper", "proj": "bullet"}},
+  "scout_shadow": {"name": "Soya-mex", "desc": "Soya-android boşqaradi: 2 soniya qimirlamasa körinmas böladi, eng uzoqni köradi, nişonni belgilaydi (25% köproq zarar).", "hp": 250, "sight": 13, "cloak": true, "weapon": {"dmg": 24, "range": 6, "rate": 0.9, "warhead": "bullet", "proj": "bullet", "mark": 10}},
+  "scout_guard": {"strong": ["heli", "sniper", "rifle"], "weak": ["htank", "laser", "flame"], "name": "Gorilla-tank", "desc": "Gorilla-mex boşqaradi: qalin zirh va ikki minigun, lekin sekinroq.", "hp": 430, "speed": 70, "radius": 10, "weapon": {"dmg": 14, "range": 5, "rate": 0.18, "warhead": "bullet", "proj": "bullet", "canAir": true}},
+  "scout_engineer": {"name": "Ta'mirçi-mex", "desc": "Şar-muhandis boşqaradi: qurolsiz, 3 katak içidagi öz texnikasini sekundiga 14 HP ta'mirlaydi.", "hp": 260, "weapon": null, "healer": {"rate": 14, "radius": 3, "vehicles": true}}
+ },
+ "UNITS": {
+  "grenad": {"cost": 300, "weapon": {"dmg": 34, "splash": 0.7, "minRange": 1.5}, "strong": ["guard", "rocket", "rifle"], "weak": ["laser", "flame", "arty"]},
+  "ltank": {"speed": 74, "sight": 7, "weapon": {"dmg": 39, "rate": 1.25}, "strong": ["sniper", "scout", "arty"], "weak": ["rifle", "rocket", "grenad"]},
+  "scout": {"crew": true, "desc": "Tez, yengil zirhli, vertolyotlarga ham otadi. Içiga 1 ta robot çiqsa, yangi turga aylanadi (robotni tanlab, maşinaga öng tugma).", "sight": 9, "weapon": {"dmg": 20}, "strong": ["heli", "sniper", "rifle"], "weak": ["htank", "ltank", "guard"]},
+  "arty": {"hp": 170, "weapon": {"minRange": 4}, "strong": ["rifle", "grenad", "guard"], "weak": ["ltank", "htank", "laser"]},
+  "rocket": {"weapon": {"dmg": 52}, "strong": ["heli", "htank", "laser"], "weak": ["rifle", "guard", "grenad"]},
+  "sniper": {"weapon": {"rate": 2.4}, "strong": ["guard", "rocket", "rifle"], "weak": ["scout", "ltank", "htank"]},
+  "rtruck": {"weapon": {"reload": 6}, "strong": ["heli", "sniper", "arty"], "weak": ["rifle", "guard", "rocket"]},
+  "rifle": {"strong": ["rocket", "ltank"], "weak": ["grenad", "guard", "flame"]},
+  "guard": {"strong": ["rifle", "rocket", "scout"], "weak": ["sniper", "grenad", "laser"]},
+  "htank": {"strong": ["scout", "arty", "sniper"], "weak": ["rocket", "heli"]},
+  "laser": {"strong": ["arty", "guard", "grenad"], "weak": ["rocket", "heli"]},
+  "flame": {"strong": ["rifle", "guard", "arty"], "weak": ["laser", "heli"]},
+  "cryo": {"strong": ["rifle", "guard", "arty"], "weak": ["rocket", "heli"]},
+  "heli": {"strong": ["htank", "laser", "arty"], "weak": ["rocket", "scout", "rtruck"]},
+  "aegis": {"strong": ["rifle", "sniper", "scout"], "weak": ["htank", "laser", "rocket"], "name": "Gumbaz maşinasi", "desc": "Qutb yoğdusi obyekti. 3,5 katak içidagi öz va ittifoqçi birliklar 30% kam zarar oladi (maşinaning özi va superquroldan taşqari). Yengil pulemyoti havoga ham otadi.", "cat": "vehicle", "cost": 1000, "hp": 480, "speed": 56, "armor": "heavy", "sight": 7, "radius": 12, "turret": true, "faction": 0, "colony": "aurora", "dome": {"radius": 3.5, "mult": 0.7}, "weapon": {"dmg": 14, "range": 5, "rate": 0.3, "warhead": "bullet", "proj": "bullet", "canAir": true}, "req": ["tech"]},
+  "seismic": {"strong": ["rifle", "guard", "rocket"], "weak": ["htank", "laser", "heli"], "name": "Seysmik tank", "desc": "Zilzila darasi obyekti. Yerni silkitadigan snaryad: 1,6 katak içidagi hamma zarar oladi va 2,5 soniya 45% sekin yuradi. Juda yaqinga ota olmaydi.", "cat": "vehicle", "cost": 1250, "hp": 540, "speed": 46, "armor": "heavy", "sight": 6, "radius": 12, "turret": true, "faction": 1, "colony": "quake", "weapon": {"dmg": 60, "range": 6, "minRange": 1.5, "rate": 2.8, "warhead": "artillery", "proj": "arty", "speed": 260, "splash": 1.6, "quake": {"slow": 0.45, "dur": 2.5}}, "req": ["tech"]},
+  "scorpion": {"strong": ["htank", "ltank", "laser"], "weak": ["grenad", "rifle", "heli"], "name": "Çayon-robot", "desc": "Çayon darasi obyekti. Olti oyoqli robot, dumidan zanglatuvçi nur otadi: nişon 8 soniya davomida hammadan 25% köp zarar oladi. Katta, binolarga sığmaydi.", "cat": "infantry", "cost": 500, "hp": 210, "speed": 46, "armor": "robot", "sight": 6, "radius": 6, "infantry": true, "big": true, "faction": 1, "colony": "scorpion", "weapon": {"dmg": 21, "range": 4.5, "rate": 0.7, "warhead": "laser", "proj": "beam", "mark": 8, "col": "a8e05a"}, "req": ["tech"]}
+ },
+ "WARHEAD": {
+  "laser": {"robot": 0.65, "none": 0.65},
+  "bullet": {"light": 0.5},
+  "artillery": {"light": 0.6}
+ },
+ "NEW_COLONIES": [
+  {"id": "aurora", "faction": 0, "name": "Qutb yoğdusi", "element": "aegis", "desc": "Gumbaz maşinasi: yaqinidagi birliklarni kuç gumbazi bilan yopadi", "perks": {}},
+  {"id": "geyser", "faction": 0, "name": "Geyzerlar vodiysi", "element": "geotherm", "desc": "Geotermal stansiya: uçta Elektr stansiyasiga teng energiya va doimiy daromad", "perks": {}},
+  {"id": "quake", "faction": 1, "name": "Zilzila darasi", "element": "seismic", "desc": "Seysmik tank: yerni silkitib, butun guruhni sekinlaştiradi", "perks": {}},
+  {"id": "scorpion", "faction": 1, "name": "Çayon darasi", "element": "scorpion", "desc": "Çayon-robot: zirhni zanglatadi, nişonga hamma köproq zarar beradi", "perks": {}}
+ ],
+ "NEW_BUILDINGS": ["geotherm"]
+}

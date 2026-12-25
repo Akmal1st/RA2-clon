@@ -1,6 +1,3 @@
-node_modules/
-.kenney/
-tests/output/
 .DS_Store
-.quaternius/
-.polyhaven/
+godot/.godot/
+godot/tests/output/

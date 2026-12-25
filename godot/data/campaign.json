@@ -1,0 +1,965 @@
+{
+ "CHAPTERS": [
+  {
+   "id": "oquv",
+   "name": "Öquv maşğuloti",
+   "faction": 0,
+   "tutorial": true
+  },
+  {
+   "id": "ittifoq",
+   "name": "Şimoliy Ittifoq yöli",
+   "faction": 0
+  },
+  {
+   "id": "legion",
+   "name": "Qizil Qum yöli",
+   "faction": 1
+  }
+ ],
+ "MISSIONS": [
+  {
+   "id": "tut",
+   "chapter": "oquv",
+   "title": "Birinçi qadamlar",
+   "place": "Öquv poligoni, ertalab",
+   "seed": 1201,
+   "size": 40,
+   "seq": true,
+   "briefing": [
+    "Xuş kelibsiz, kursant! Bu maşğulotda baza quriş, pul topiş, qöşin tayyorlaş va hujum qilişni örganasiz.",
+    "Vazifalar birin-ketin oçiladi. Har bir vazifa ostida nima qiliş kerakligi yozilgan maslahat çiqadi.",
+    "Instruktor Sabo: \"Poligonda xato qiliş mumkin. Jangda esa yöq. Şuning uçun hammasini şu yerda sinab köring.\""
+   ],
+   "player": {
+    "credits": 6000,
+    "base": [],
+    "units": [
+     [
+      "mcv",
+      1
+     ],
+     [
+      "ltank",
+      2
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [
+     [
+      "barracks",
+      3,
+      2
+     ],
+     [
+      "power",
+      6,
+      1
+     ]
+    ],
+    "units": [
+     [
+      "rifle",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "build",
+     "kind": "hq",
+     "text": "Ştabni joylaştiring",
+     "hint": "Köçma ştabni bosib tanlang, keyin D tugmasini yoki pastdagi «Joylaştiriş» tugmasini bosing."
+    },
+    {
+     "type": "build",
+     "kind": "power",
+     "text": "Elektr stansiyasini quring",
+     "hint": "«Binolar» bölimidan Elektr stansiyasini bosing. Tayyor bölgaç, ştab yonidagi böş joyga qöying."
+    },
+    {
+     "type": "build",
+     "kind": "refinery",
+     "text": "Ruda zavodini quring",
+     "hint": "Ruda zavodi bilan birga yiğuvçi maşina keladi. U temir rangli rudani yiğib pulga aylantiradi."
+    },
+    {
+     "type": "build",
+     "kind": "barracks",
+     "text": "Robot zavodi quring",
+     "hint": "Robot zavodi piyoda robotlarni yiğadi. Energiya yetmasa, quriliş sekinlaşadi: paneldagi energiya körsatkiçiga qarang."
+    },
+    {
+     "type": "train",
+     "kind": "rifle",
+     "n": 4,
+     "text": "4 ta android tayyorlang",
+     "hint": "«Piyoda» bölimida Androidni 4 marta bosing. Robotlar zavoddan çiqib keladi."
+    },
+    {
+     "type": "destroyAll",
+     "text": "Duşman postini yöq qiling",
+     "hint": "Askar va tanklarni ramka bilan tanlang, söng duşman binosini öng tugma bilan bosing."
+    }
+   ],
+   "lose": "base",
+   "faction": 0
+  },
+  {
+   "id": "it1",
+   "chapter": "ittifoq",
+   "title": "Birinçi uçqun",
+   "place": "Oqtoş vodiysi, tong",
+   "seed": 4127,
+   "size": 48,
+   "briefing": [
+    "Qömondon, Qizil Qum Legioni Oqtoş vodiysiga oldingi post qurib oldi. Ular bu yerdan şimoldagi ruda konlarini nazorat qilmoqçi.",
+    "Sizga Köçma ştab va kiçik razvedka guruhi berildi. Bazani yoying, iqtisodni yölga qöying va postni yer bilan yakson qiling.",
+    "General Sabo: \"Şoşilmang. Avval ruda, keyin tanklar. Vodiy sabrlilarga böysunadi.\""
+   ],
+   "player": {
+    "credits": 4000,
+    "base": [],
+    "units": [
+     [
+      "mcv",
+      1
+     ],
+     [
+      "ltank",
+      2
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      1
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [
+     [
+      "barracks",
+      3,
+      2
+     ],
+     [
+      "power",
+      6,
+      1
+     ],
+     [
+      "turret",
+      1,
+      5
+     ],
+     [
+      "turret",
+      5,
+      5
+     ],
+     [
+      "cannon",
+      3,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "rifle",
+      5
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "ltank",
+      1
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "build",
+     "kind": "refinery",
+     "text": "Ruda zavodini quring"
+    },
+    {
+     "type": "destroyAll",
+     "text": "Legion postini yöq qiling"
+    }
+   ],
+   "lose": "base",
+   "faction": 0,
+   "theme": "tong"
+  },
+  {
+   "id": "it2",
+   "chapter": "ittifoq",
+   "title": "Dovonni uşlab tur",
+   "place": "Burgut dovoni, keçki payt",
+   "seed": 9021,
+   "size": 64,
+   "briefing": [
+    "Burgut dovonidagi radar minorasi butun şimoliy front bilan boğlanişimizning yagona yöli. Legion uni yöq qiliş uçun katta kuç töplamoqda.",
+    "Qöşimça kuçlar 7 daqiqada yetib keladi. Şu vaqtgaça minorani har qanday narxda saqlab qoling.",
+    "Muhandis Lola: \"Minora yonida mudofaa qurilmalarini quriş uçun joy qoldirdik. Ulardan foydalaning.\""
+   ],
+   "player": {
+    "credits": 3500,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ],
+     [
+      "radar",
+      -3,
+      -3,
+      "protect"
+     ],
+     [
+      "turret",
+      6,
+      3
+     ],
+     [
+      "turret",
+      3,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      3
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 9000,
+    "ai": "waves",
+    "firstWave": 100,
+    "waveEvery": 55,
+    "waveSize": 5,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "refinery",
+      3,
+      -1
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "turret",
+      2,
+      6
+     ],
+     [
+      "turret",
+      6,
+      2
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "rifle",
+      6
+     ],
+     [
+      "rocket",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "survive",
+     "time": 420,
+     "text": "Qöşimça kuçlar kelgunça çidang",
+     "reinforce": [
+      [
+       "htank",
+       3
+      ],
+      [
+       "ltank",
+       3
+      ],
+      [
+       "rocket",
+       4
+      ]
+     ],
+     "arrive": "Qöşimça kuçlar yetib keldi! Dovon saqlab qolindi."
+    },
+    {
+     "type": "protect",
+     "tag": "protect",
+     "text": "Radar minorasini saqlab qoling"
+    }
+   ],
+   "lose": "base",
+   "faction": 0,
+   "theme": "shom"
+  },
+  {
+   "id": "it3",
+   "chapter": "ittifoq",
+   "title": "Temir yurak",
+   "place": "Qorasuv sanoat zonasi, tun",
+   "seed": 3310,
+   "size": 64,
+   "briefing": [
+    "Legion Qorasuvda \"Temir yurak\" deb atalgan texnologiya markazini qurdi. U yerda ularning yangi qurollari loyihalanmoqda.",
+    "Markazni vayron qilmang: uni muhandislar bilan egallab oling, söngra Legion bazasini butunlay yöq qiling.",
+    "General Sabo: \"Bu uruşning buriliş nuqtasi. Markaz biz bilan bölsa, Legion boşsiz qoladi.\""
+   ],
+   "player": {
+    "credits": 5000,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "engineer",
+      3
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 7000,
+    "ai": "waves",
+    "firstWave": 200,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "power",
+      -3,
+      -3
+     ],
+     [
+      "refinery",
+      3,
+      -1
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "tech",
+      0,
+      4,
+      "capture"
+     ],
+     [
+      "cannon",
+      4,
+      7
+     ],
+     [
+      "turret",
+      7,
+      4
+     ],
+     [
+      "turret",
+      1,
+      8
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "flame",
+      1
+     ],
+     [
+      "rifle",
+      5
+     ],
+     [
+      "grenad",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "capture",
+     "tag": "capture",
+     "text": "Texnologiya markazini muhandis bilan egallang"
+    },
+    {
+     "type": "destroyAll",
+     "text": "Legion bazasini yöq qiling"
+    }
+   ],
+   "lose": "base",
+   "faction": 0,
+   "theme": "tun"
+  },
+  {
+   "id": "lg1",
+   "chapter": "legion",
+   "title": "Qum böroni",
+   "place": "Sariqqum çöli, tuş payti",
+   "seed": 5560,
+   "size": 48,
+   "briefing": [
+    "Legioner, Ittifoq çöl çekkasida yangi bazani quvvatlantirmoqda. Elektr stansiyalarisiz ularning mudofaasi kör va kar.",
+    "Bazamiz yöq, qöşimça kuç kelmaydi. Faqat zarba guruhingiz bor. Barça elektr stansiyalarini yöq qiling.",
+    "Polkovnik Tursun: \"Qum böroni 15 daqiqada kötariladi. Undan oldin işni bitiring. Har bir tank hisobda.\""
+   ],
+   "player": {
+    "credits": 0,
+    "base": [],
+    "units": [
+     [
+      "ltank",
+      4
+     ],
+     [
+      "htank",
+      2
+     ],
+     [
+      "grenad",
+      3
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "rifle",
+      3
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "power",
+      3,
+      -3
+     ],
+     [
+      "barracks",
+      3,
+      1
+     ],
+     [
+      "turret",
+      2,
+      5
+     ],
+     [
+      "turret",
+      5,
+      2
+     ],
+     [
+      "cannon",
+      5,
+      5
+     ]
+    ],
+    "units": [
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "ltank",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "destroyKind",
+     "kind": "power",
+     "text": "Barça elektr stansiyalarini yöq qiling"
+    },
+    {
+     "type": "deadline",
+     "time": 900,
+     "text": "Qum böroni kötarilgunça ulguring"
+    }
+   ],
+   "lose": "units",
+   "faction": 1
+  },
+  {
+   "id": "lg2",
+   "chapter": "legion",
+   "title": "Ruda daryosi",
+   "place": "Oltinsoy, yomğirli kun",
+   "seed": 7788,
+   "size": 64,
+   "briefing": [
+    "Legion uruş maşinasi rudaga muhtoj. Oltinsoy konlari mintaqadagi eng boylari, ammo Ittifoq ham ularni közlab turibdi.",
+    "Ruda yiğuvçilarni işga tuşiring va $7000 lik ruda yiğing. Ittifoq hujumlarini qaytarib, bazani saqlang.",
+    "Polkovnik Tursun: \"Ruda bu qon. Har bir ruda yiğuvçi bitta tank qiymatiga teng, ularni asrang.\""
+   ],
+   "player": {
+    "credits": 2500,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      2
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "grenad",
+      2
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 6000,
+    "ai": "waves",
+    "firstWave": 150,
+    "waveEvery": 75,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "refinery",
+      3,
+      -1
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "turret",
+      4,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      2
+     ],
+     [
+      "rifle",
+      4
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "harvest",
+     "amount": 7000,
+     "text": "$7000 lik ruda yiğing"
+    }
+   ],
+   "lose": "base",
+   "faction": 1,
+   "theme": "kuz"
+  },
+  {
+   "id": "lg3",
+   "chapter": "legion",
+   "title": "Sönggi hujum",
+   "place": "Şimoliy qal'a, qiş",
+   "seed": 2468,
+   "size": 80,
+   "briefing": [
+    "Ittifoqning sönggi tayançi Şimoliy qal'a. Ular orbital zarba qurilmasini işga tuşirişga oz qoldi.",
+    "Avval orbital qurilmani yöq qiling, keyin qal'ani yer bilan yakson qiling. Bu uruşning oxirgi jangi.",
+    "Polkovnik Tursun: \"Tarix ğoliblarni eslaydi. Bugun biz tarix yozamiz.\""
+   ],
+   "player": {
+    "credits": 6000,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ],
+     [
+      "radar",
+      -6,
+      1
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "htank",
+      2
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "grenad",
+      2
+     ],
+     [
+      "rocket",
+      2
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 9000,
+    "ai": "waves",
+    "firstWave": 240,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "power",
+      -3,
+      -3
+     ],
+     [
+      "refinery",
+      3,
+      -1
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "tech",
+      -6,
+      0
+     ],
+     [
+      "orbital",
+      -6,
+      -3,
+      "target"
+     ],
+     [
+      "cannon",
+      4,
+      7
+     ],
+     [
+      "cannon",
+      7,
+      4
+     ],
+     [
+      "turret",
+      1,
+      8
+     ],
+     [
+      "turret",
+      8,
+      1
+     ],
+     [
+      "turret",
+      6,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "laser",
+      1
+     ],
+     [
+      "rifle",
+      5
+     ],
+     [
+      "sniper",
+      1
+     ],
+     [
+      "rocket",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "destroyTag",
+     "tag": "target",
+     "text": "Orbital zarba qurilmasini yöq qiling"
+    },
+    {
+     "type": "destroyAll",
+     "text": "Şimoliy qal'ani yöq qiling"
+    }
+   ],
+   "lose": "base",
+   "faction": 1,
+   "theme": "qish"
+  }
+ ]
+}

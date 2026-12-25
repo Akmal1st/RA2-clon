@@ -1,17 +1,16 @@
 {
   "name": "temir-boron",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Temir Vodiy: brauzerda ishlaydigan izometrik RTS (vanilla JS, 2D canvas)",
-  "type": "module",
+  "description": "Temir Vodiy: Godot 4 da yozilgan izometrik RTS",
   "scripts": {
-    "start": "node tools/serve.mjs 8080",
-    "test": "node tests/smoke.mjs && node tests/campaign.mjs && node tests/touch.mjs && node tests/pathfinding.mjs && node tests/techtree.mjs && node tests/layout.mjs && node tests/balance.mjs && node tests/maps.mjs && node tests/shadow.mjs && node tests/dock.mjs && node tests/lift.mjs && node tests/select-move.mjs && node tests/style.mjs",
-    "fetch-assets": "sh tools/fetch-kenney.sh",
-    "build-fx": "python3 tools/build-fx.py",
-    "test:smoke": "node tests/smoke.mjs"
-  },
-  "devDependencies": {
-    "playwright": "^1.49.0"
+    "start": "godot --path godot",
+    "test": "sh tools/godot-test.sh",
+    "godot": "godot --path godot",
+    "godot:test": "sh tools/godot-test.sh",
+    "godot:match": "rm -f godot/tests/output/match=*.log; sh tools/godot-test.sh match=0 match=1 match=2 match=3 match=4 match=5 match=6 match=7 match=8 match=9 match=10 match=11 && python3 tools/godot-match.py",
+    "godot:balance": "rm -f godot/tests/output/matrix=*.log; sh tools/godot-test.sh matrix=0 matrix=1 matrix=2 matrix=3 matrix=4 matrix=5 matrix=6 matrix=7 matrix=8 && python3 tools/godot-balance.py",
+    "godot:shot": "sh tools/godot-shot.sh",
+    "godot:fps": "godot --audio-driver Dummy --resolution 1280x680 --path godot res://tests/fps.tscn --"
   }
 }
