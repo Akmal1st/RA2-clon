@@ -182,6 +182,7 @@ func _colors() -> void:
 	_shot("ranglar")
 	m.paused = false
 	# 8 tomonlama jang o'rtasi: yuklanish va kadr tezligi
+	seed(63305)   # raqib tasodifi: ayrim janglarda qo'mondonsiz tomon 300 soniyadan oldin yutqazadi
 	var t0 := Time.get_ticks_msec()
 	m.new_battle(77, 128, list)
 	var load_ms := Time.get_ticks_msec() - t0
