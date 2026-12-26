@@ -246,6 +246,7 @@ func _draw_roster() -> void:
 var _job := -1
 var _made: Sim
 var _made_land := {}   # yer jadvallari
+var _made_map := {}    # radar rasmi
 var _made_view := {}   # daraxt, qoya va suv ro'yxati
 var _then := Callable()
 var _battle_job := false   # jang tayyorlanyapti (menyu foni emas)
@@ -258,10 +259,18 @@ func _make(make: Callable, then: Callable) -> void:
 		d.path.warm()
 		_made_land = TerrainView.prepare(d)
 		_made_view = WorldView.prepare(d)
+		_made_map = Minimap.paint(d)
 		_made = d, true)
 
-func _check_job() -> void:
-	if _job < 0 or not WorkerThreadPool.is_task_completed(_job): return
+var _dressed := -1
+
+## true — bu kadrda og'ir ish qilindi, chizish keyingisiga qoladi
+func _check_job() -> bool:
+	if _job < 0 or not WorkerThreadPool.is_task_completed(_job): return false
+	if _battle_job and _dressed != _job:   # mavzu rasmlari alohida kadrda ochiladi
+		_dressed = _job
+		Sprites.set_theme(_made.theme)
+		return true
 	WorkerThreadPool.wait_for_task_completion(_job)
 	_job = -1
 	_battle_job = false
@@ -269,9 +278,13 @@ func _check_job() -> void:
 	_made = null
 	world.terrain.ready_ = _made_land
 	world.ready_ = _made_view
+	side.mini.ready_ = _made_map
+	_radar.ready_ = _made_map
 	_made_land = {}
 	_made_view = {}
+	_made_map = {}
 	_then.call(d)
+	return true
 
 func _drop_job() -> void:
 	if _job < 0: return
@@ -282,6 +295,7 @@ func _drop_job() -> void:
 	_made = null
 	_made_land = {}
 	_made_view = {}
+	_made_map = {}
 
 ## Jangni fonda tayyorlab, keyin boshlaydi; shu payt "Xarita tayyorlanmoqda" pardasi turadi
 func launch(make: Callable, then := Callable()) -> void:
@@ -380,6 +394,7 @@ func start_sim(sim: Sim) -> void:
 	_veil.color.a = 1
 	talk.clear()
 	talk.faction = S.faction
+	_share_map()
 	side.start(S)
 	_radar.start(S)
 	_radar.visible = false
@@ -391,6 +406,11 @@ func start_sim(sim: Sim) -> void:
 	home()
 	S.step(U.TICK)
 	_ui_t = 0
+
+## Radar rasmi panel va katta radar uchun bir marta hisoblanadi
+func _share_map() -> void:
+	if side.mini.ready_.get("of") != S or side.mini.ready_.theme != S.theme: side.mini.ready_ = Minimap.paint(S)
+	_radar.ready_ = side.mini.ready_
 
 ## wait: fayl yozilib bo'lguncha kutadi (menyuga chiqish, yopish); o'yin ichida fonda yoziladi
 func autosave(wait := true) -> void:
@@ -532,7 +552,7 @@ func _process(dt: float) -> void:
 	hud.cam = Rect2(cam, _view_size())
 	hud.groups = groups
 	hud.chosen = world.selected
-	_check_job()
+	if _check_job(): return   # ochilish kadri og'ir: birinchi chizish keyingisiga qoladi
 	if S == null:
 		_run_demo(dt)
 		return
@@ -604,6 +624,7 @@ func _scenery(dt: float) -> void:
 		var chosen := world.selected.duplicate()
 		world.start(S)
 		world.selected.assign(chosen)
+		_share_map()
 		side.mini.start(S)
 		_radar.start(S)
 	elif _veil.visible and world.terrain.done():

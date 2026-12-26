@@ -939,26 +939,60 @@ func _fit_slots(units: Array[Ent], goal: Vector2, fwd: Vector2, lat: Vector2, of
 		if mode == Pathfinder.AIR or good.call(p): out[u] = p
 		else: left.append(u)
 	var taken := PackedVector2Array(out.values())
-	var known := {}   # nomzod joy yaroqlimi: bir xil oraliqdagi birliklar uchun bir marta tekshiriladi
+	# nomzod joylar har oraliq uchun bir marta tuziladi; band yoki yaroqsiz bo'lgani ro'yxatdan butunlay chiqadi,
+	# shuning uchun katta guruhda ham har birlik faqat qolgan joylarni ko'radi
+	var spots := {}   # oraliq -> [joylar, halqasi]
+	var known := {}   # joy yaroqlimi: bir marta tekshiriladi
 	for u in left:
+		var g: float = gap[u]
+		var near := g * 0.9 * g * 0.9
+		if not spots.has(g):
+			var at := PackedVector2Array()
+			var rings := PackedInt32Array()
+			for ring in range(1, 15):
+				for k in 12:
+					var c: Vector2 = goal + Vector2.from_angle(k * TAU / 12 + ring * 0.26) * ring * g * 0.5
+					var busy := false
+					for o in taken:
+						if o.distance_squared_to(c) < near:
+							busy = true
+							break
+					if busy: continue
+					at.append(c)
+					rings.append(ring)
+			spots[g] = [at, rings]
 		var p: Vector2 = goal + lat * off[u].x + fwd * off[u].y
 		var best := Vector2.INF
-		for ring in range(1, 15):
-			for k in 12:
-				var c: Vector2 = goal + Vector2.from_angle(k * TAU / 12 + ring * 0.26) * ring * gap[u] * 0.5
-				if best != Vector2.INF and c.distance_squared_to(p) >= best.distance_squared_to(p): continue
-				if known.get(c) == false: continue
-				var near := false
-				for o in taken:
-					if o.distance_to(c) < gap[u] * 0.9:
-						near = true
-						break
-				if near: continue   # arzon tekshiruv avval
-				if not known.has(c): known[c] = good.call(c)
-				if known[c]: best = c
-			if best != Vector2.INF and ring > 4: break
-		out[u] = best if best != Vector2.INF else p
-		taken.append(out[u])
+		var best_d := INF
+		var at: PackedVector2Array = spots[g][0]
+		var rings: PackedInt32Array = spots[g][1]
+		var last := 0
+		for k in at.size():
+			if rings[k] != last:
+				if best_d < INF and rings[k] > 5: break   # 5-halqagacha hammasi ko'riladi, keyin birinchi topilgani yetadi
+				last = rings[k]
+			var c := at[k]
+			var d := c.distance_squared_to(p)
+			if d >= best_d or known.get(c) == false: continue
+			if not known.has(c): known[c] = good.call(c)
+			if known[c]:
+				best = c
+				best_d = d
+		if best_d == INF:   # yaqinda bo'sh joy qolmadi: o'z joyiga boradi, yo'l topish eng yaqin joyga olib boradi
+			out[u] = p
+			best = p
+		out[u] = best
+		taken.append(best)
+		for q: float in spots:
+			var was: Array = spots[q]
+			var keep := PackedVector2Array()
+			var keep_r := PackedInt32Array()
+			var r2 := q * 0.9 * q * 0.9
+			for k in was[0].size():
+				if was[0][k].distance_squared_to(best) < r2 or known.get(was[0][k]) == false: continue
+				keep.append(was[0][k])
+				keep_r.append(was[1][k])
+			if keep.size() < was[0].size(): spots[q] = [keep, keep_r]
 	return out
 
 ## Umumiy yo'l bir marta qidiriladi, har birlik unga o'z yon oralig'ida parallel yuradi. Tor joyda oraliq yarmiga yoki nolga siqiladi (tight: shunday oxirgi nuqta).
@@ -985,7 +1019,11 @@ func _lanes(units: Array[Ent], goal: Vector2, center: Vector2, from: Dictionary,
 	# saf yo'l boshida tuziladi: birinchi bo'lakka qo'shimcha nuqta
 	var first := pts[0].distance_to(pts[1])
 	if first > T * 5: pts.insert(1, pts[0].move_toward(pts[1], minf(first * 0.4, T * 4)))
+	var tried := 0
 	for u in units:
+		# yo'lakka sig'maydigan ulkan guruh: qolganlari ham yo'lni o'zi qidiradi (navbat bilan, qadamlarga bo'lib)
+		tried += 1
+		if tried > 24 and out.size() * 4 < tried: break
 		var lane := PackedVector2Array()
 		var cur: Vector2 = from[u]
 		var fine := true

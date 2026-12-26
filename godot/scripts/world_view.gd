@@ -148,7 +148,9 @@ func start(sim: Sim) -> void:
 	_static_y = got.static_y
 	_water = got.water
 	_water_y = got.water_y
+	_fog_got = got.fog
 
+var _fog_got := []   # ochilmagan tuman va chet kataklar
 var ready_ := {}   # oldindan (boshqa oqimda) hisoblangan `prepare` natijasi
 
 ## Daraxt, qoya va suv kataklari ro'yxati, chuqurlik bo'yicha saralangan. Sahnaga tegmaydi: boshqa oqimda ham ishlaydi (main._make)
@@ -178,7 +180,7 @@ static func prepare(q: Sim) -> Dictionary:
 		var i := k % q.ore.size()
 		water.append(i)
 		wy.append(i % q.W + i / q.W)
-	return {of = q, statics = list, static_y = sy, water = water, water_y = wy}
+	return {of = q, fog = _dark(q), statics = list, static_y = sy, water = water, water_y = wy}
 
 static func _tree_key(q: Sim, pre: String, i: int, k: int) -> String:
 	var x := i % q.W
@@ -452,9 +454,9 @@ func _update_fog() -> void:
 	var expl := S.explored
 	var first := _fog_d.is_empty()
 	if first:
-		_fog_d.resize(fw * (S.H + 4) * 2)
-		for i in range(1, _fog_d.size(), 2): _fog_d[i] = 255
-		_fog_rim = _rim(fw, S.H + 4)
+		if _fog_got.is_empty(): _fog_got = _dark(S)
+		_fog_d = _fog_got[0].duplicate()
+		_fog_rim = _fog_got[1]
 	# avval butun qator, keyin 16 katakli bo'laklar oldingi holat bilan solishtiriladi (slice va == tez)
 	for y in S.H:
 		var a := y * S.W
@@ -510,7 +512,14 @@ func _fog_buffers(sz: Vector2i) -> void:
 
 ## Xarita chetidan tashqaridagi 3 qator katak eng yaqin haqiqiy katak tumanini oladi.
 ## Aks holda silliqlash tashqaridagi qiymatni ichkariga yoyadi: ochilmagan chet ko'rinib qoladi yoki ochilgani qorayadi.
-func _rim(fw: int, fh: int) -> PackedInt32Array:
+## Hech narsa ochilmagan tuman rasmi va xarita chetidagi kataklar
+static func _dark(q: Sim) -> Array:
+	var d := PackedByteArray()
+	d.resize((q.W + 4) * (q.H + 4) * 2)
+	for i in range(1, d.size(), 2): d[i] = 255
+	return [d, _rim(q, q.W + 4, q.H + 4)]
+
+static func _rim(S: Sim, fw: int, fh: int) -> PackedInt32Array:
 	var src := PackedInt32Array()
 	src.resize(fw * fh)
 	src.fill(-1)

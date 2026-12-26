@@ -225,7 +225,7 @@ func _menus() -> void:
 	kinds.select(3)
 	kinds.item_selected.emit(3)
 	await _wait(0.1)
-	ok(lb.land == 3 and not lb._time.disabled and lb._size.is_item_disabled(1), "yarim orol: kun vaqti bor, 3 o'yinchiga kichik xarita yo'q")
+	ok(lb.land == 3 and not lb._time.disabled and lb._size.is_item_disabled(0) and not lb._size.is_item_disabled(1), "yarim orol: kun vaqti bor, 3 o'yinchiga kichik xarita yo'q")
 	ok(m.menu._box.get_parent().size.x <= 960, "yarim orol sahifasi sig'adi: %s" % m.menu._box.get_parent().size)
 	_shot("lobbi_orol")
 	kinds.select(1)
@@ -233,7 +233,7 @@ func _menus() -> void:
 	lb.go()
 	await _wait(0.6)
 	while m._job >= 0: await get_tree().process_frame
-	ok(m.S != null and m.S.sides.size() == 3 and m.S.size == 128 and m.S.gen == 4 and m.S.theme == "chol", "uch tomonli jang cho'lda boshlandi")
+	ok(m.S != null and m.S.sides.size() == 3 and m.S.size == 124 and m.S.gen == 4 and m.S.theme == "chol", "uch tomonli jang cho'lda boshlandi")
 	ok(m.settings.last.players.size() == 3 and m.settings.last.land == 1, "tanlov eslab qolindi")
 	_shot("uch_tomon")
 	for q in ["campaign", "stats", "help", "new", "pause", "settings", "load"]:

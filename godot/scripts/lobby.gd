@@ -7,14 +7,16 @@ extends VBoxContainer
 signal start(seed_: int, size: int, lobby: Array, theme: String, gen: int)
 signal cancel
 
-const SIZES: Array[int] = [48, 64, 96, 128, 160]
-const SIZE_NAMES: Array[String] = ["Kiçik", "Örta", "Katta", "Juda katta", "Ulkan"]
+## Klassik RTS xaritalari hajmida: eng kichigi 74, 2 kishilik odatda 112, 4 kishilik 124, 6-8 kishilik 140-156, eng kattasi 196
+const SIZES: Array[int] = [74, 96, 112, 124, 140, 156, 196]
+const SIZE_NAMES: Array[String] = ["Mitti", "Kiçik", "Örta", "Keng", "Katta", "Juda katta", "Ulkan"]
+const OLD_SIZES: Array[int] = [0, 0, 1, 3, 5]   # 2.5.1 gacha tanlov tartib raqami bilan saqlangan (48..160)
 const MAX := 8
 const GOLD := Color("ffc04a")
 const DIM := Color("978da1")
 
 var rows: Array = []
-var size_i := 1
+var size_i := 0
 var sel := 0              # koloniyasi tanlanayotgan qator
 var time_of := "kun"      # Look.NAMES kaliti yoki "" — tasodifiy
 var land := 0             # Look.LANDS raqami yoki -1 — tasodifiy
@@ -71,7 +73,7 @@ func _init(last: Dictionary) -> void:
 	var opts := VBoxContainer.new()
 	opts.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(opts)
-	for i in SIZES.size(): _size.add_item(SIZE_NAMES[i])
+	for i in SIZES.size(): _size.add_item("%s %d" % [SIZE_NAMES[i], SIZES[i]])
 	_size.tooltip_text = "Xarita ölçami"
 	_size.item_selected.connect(func(i: int) -> void: size_i = i; _refresh())
 	opts.add_child(_size)
@@ -102,7 +104,7 @@ func _init(last: Dictionary) -> void:
 
 ## Oxirgi tanlov; eski ko'rinishi ({faction, colony, difficulty, size}) ham o'qiladi
 func _load(last: Dictionary) -> void:
-	size_i = clampi(int(last.get("size", 1)), 0, SIZES.size() - 1)
+	size_i = saved_size(int(last.get("size", SIZES[0])))
 	for q: Dictionary in last.get("players", []):
 		rows.append({faction = int(q.faction), colony = str(q.colony), difficulty = str(q.difficulty), team = int(q.team), color = int(q.color), pos = int(q.pos)})
 	time_of = str(last.get("theme", "kun"))
@@ -130,10 +132,14 @@ func _btn(t: String, act: Callable, to: Control) -> Button:
 func slots() -> int:
 	return Sim.slots_for(rows.size())
 
+## Saqlangan tanlov (katak soni, eskisida tartib raqami) -> SIZES dagi joyi
+static func saved_size(was: int) -> int:
+	return OLD_SIZES[clampi(was, 0, 4)] if was < 10 else maxi(0, SIZES.find(was))
+
 ## n o'yinchi sig'adigan eng kichik o'lcham
 static func min_size(n: int, kind := 0) -> int:
-	if kind == 3 and n > 2: return 2 if n <= 6 else 3   # yarim orol: yon quruqliklarga joy kerak
-	return 0 if n <= 2 else 1 if n <= 4 else 2 if n <= 6 else 3
+	if n > 6: return 3
+	return 0 if n <= (2 if kind == 3 else 4) else 1   # yarim orol: yon quruqliklarga joy kerak
 
 func add() -> void:
 	if rows.size() >= MAX: return
@@ -404,4 +410,4 @@ func go() -> void:
 	start.emit(int(_seed.text) if _seed.text.is_valid_int() else randi_range(1, 999999), SIZES[size_i], list, time, 3 + l)
 
 func memory() -> Dictionary:
-	return {size = size_i, theme = time_of, land = land, players = rows.duplicate(true), moved = moved}
+	return {size = SIZES[size_i], theme = time_of, land = land, players = rows.duplicate(true), moved = moved}

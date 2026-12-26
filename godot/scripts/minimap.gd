@@ -32,16 +32,13 @@ func ping(p: Vector2) -> void:
 	_ping = U.to_screen(p.x, p.y)
 	_ping_t = Time.get_ticks_msec()
 
-func start(sim: Sim) -> void:
-	S = sim
+var ready_ := {}   # oldindan hisoblangan `paint` natijasi
+
+## Yer rasmi (rudasiz) va ko'prik kataklari. Sahnaga tegmaydi: boshqa oqimda ham ishlaydi (main._make)
+static func paint(S: Sim) -> Dictionary:
 	var mc := Look.map_colors(S.theme)
 	var frost := Color(Look.of(S.theme).water[1])
-	_ore.clear()   # oldingi xaritaning kataklari qolmasin
-	_under.clear()
-	_spans.clear()
-	for r in S.ruins: for i: int in r.tiles: _spans[i] = false
-	_ore_at = 0
-	_ping = Vector2.INF
+	var spans := {}
 	var im := Image.create_empty(S.W, S.H, false, Image.FORMAT_RGB8)
 	for y in S.H:
 		for x in S.W:
@@ -57,8 +54,22 @@ func start(sim: Sim) -> void:
 					if (x + 1 < S.W and S.height[i + 1] < h and not S.ramp[i + 1]) or (y + 1 < S.H and S.height[i + S.W] < h and not S.ramp[i + S.W]): c = c.lerp(Color8(20, 16, 10), 0.5)
 			if S.brg[i]:
 				c = Color("8a6a44")
-				_spans[i] = true
+				spans[i] = true
 			im.set_pixel(x, y, c)
+	return {of = S, theme = S.theme, im = im, spans = spans}
+
+func start(sim: Sim) -> void:
+	S = sim
+	var got := ready_ if ready_.get("of") == S and ready_.theme == S.theme else paint(S)
+	ready_ = {}
+	_ore.clear()   # oldingi xaritaning kataklari qolmasin
+	_under.clear()
+	_spans.clear()
+	for r in S.ruins: for i: int in r.tiles: _spans[i] = false
+	_spans.merge(got.spans, true)
+	_ore_at = 0
+	_ping = Vector2.INF
+	var im: Image = got.im.duplicate()   # rasm ikki radarga umumiy, ustiga har biri o'zi chizadi
 	_im = im
 	_paint_ore(1 << 30)
 	_base = ImageTexture.create_from_image(im)
