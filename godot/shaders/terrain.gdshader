@@ -23,6 +23,7 @@ uniform vec3 lip;
 uniform vec3 rim;
 uniform vec3 foam;
 uniform vec3 cliff_shade;
+uniform vec2 fall;      // 1 piksel balandlikdan tushgan soyaning yerdagi siljishi (Sprites.suns)
 uniform float slab;       // tosh yotqizilgan maydon chegarasi (katta — kam)
 uniform float drip;       // jar labidan osilgan maysa yoki qor
 uniform float grid;
@@ -349,7 +350,9 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 			else if (drip > 0.0 && face < len + 1.0) col = mix(col, ink, 0.6);
 			if (face > FACE - 1.1) col = mix(col, ink, 0.6);
 		} else {
-			if (sl == 0) for (float q = FACE + 1.0; q <= FACE + 14.0; q += 1.5) if (he_at(w - vec2(q)) - h0 >= 0.75) { col *= cliff_shade; if (t != 2 && t != 6 && q < FACE + 9.0 && ch > 0.9) col = mix(wall_l, rock[1], 0.4) * (p.y % 2 == 0 ? 1.0 : 0.6); break; }   // to'kilgan toshlar
+			// jar soyasi: quyosh tomonda, shu nuqtani to'sadigan baland yer bormi (jar ekranda FACE piksel pastga chizilgan)
+			if (sl == 0) for (float z = 1.0; z <= FACE; z += 1.0) if (he_at(w - vec2(FACE) - fall * z) - h0 >= 0.75 || he_at(w - fall * z) - h0 >= 0.75) { col *= cliff_shade; break; }
+			if (sl == 0) for (float q = FACE + 1.0; q <= FACE + 9.0; q += 1.5) if (he_at(w - vec2(q)) - h0 >= 0.75) { if (q < FACE + 3.0) col *= mix(vec3(1.0), cliff_shade, 0.4); if (t != 2 && t != 6 && q < FACE + 9.0 && ch > 0.9) col = mix(wall_l, rock[1], 0.4) * (p.y % 2 == 0 ? 1.0 : 0.6); break; }   // to'kilgan toshlar
 			vec2 sx = vec2(0.7, -0.7);
 			bool edge = abs(he_at(w + vec2(0.7)) - h0) >= 0.75 || abs(he_at(w - vec2(0.7)) - h0) >= 0.75 || abs(he_at(w + sx) - h0) >= 0.75 || abs(he_at(w - sx) - h0) >= 0.75;
 			if (sl == 0 && t != 2) {

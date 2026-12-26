@@ -48,6 +48,12 @@ function load(dir) {
 }
 
 let TB, M, CARS3, DRESS, NEWB, MAIL;   // CARS3 — texnika modellari (godot-vehicles.js), DRESS — binolar jihozi (godot-dress.js)
+// ---------- Quyosh ----------
+// Har mavzuda (look.gd) soyaning ekrandagi yo'nalishi va uzunligi: 1 birlik balandlikka [o'ngga, pastga] siljish. O'yin shu sonlarni sprites.json dan o'qiydi.
+const SUNS = { tong: [1.35, 0.16], kun: [0.814, -0.081], shom: [-1.3, 0.12], tun: [0.55, 0.3], kuz: [0.95, 0.12], qish: [1.15, -0.2] }, SUN = Object.keys(SUNS);
+const world = ([dx, dy]) => [dy + dx / 2, dy - dx / 2];   // yerdagi siljish (dunyo x, y)
+// Obyektning o'zi ikki xil yoritiladi: DAY — quyosh chapda, DUSK — o'ngda (soyasi chapga ketadigan mavzular uchun alohida atlas)
+const DAY = [-0.28 / 0.997, 0.42 / 0.997, 0.86 / 0.997], DUSK = [DAY[1], DAY[0], DAY[2]]; let LIGHT = DAY;
 // ---------- Chizish ----------
 // o: { team, car (harbiy bo'yoq: 1 — texnika, 2 — bino, 3 — robot; bo'lmasa tabiat), cell (kamuflyaj katagi, birlikda), scale, line (kontur), fine (256 lik tasvir: mayda detallar), cast, lift, dark, snow, off (dog'lar surilishi), mud (loy, 0..1), gain, ink (yorqinlik va kontur rangi: ikonkalar qora panelda), noShadow }; m.k — voksel o'lchami, m.ant — antennalar
 function render(m, ang, o = {}) {
@@ -55,8 +61,7 @@ function render(m, ang, o = {}) {
   const W = Math.ceil(rad * 2.9) * 3 + 6, H = Math.ceil(rad * 1.5 + m.sz * s + lift + 22) * 3, ox = Math.ceil(W / 6) * 3, oy = Math.ceil(rad * 0.75 + m.sz * s + lift + 16) * 3, N = W * H;
   const dep = new Float32Array(N).fill(-1e9), mat = new Uint8Array(N), nrm = new Float32Array(N * 3), mod = new Float32Array(N * 3), face = new Uint8Array(N), vox = o.fine || o.deep ? new Int32Array(N) : null;
   const F = [[0, 0, 1, 3]]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const wx = a * ca - b * sa, wy = a * sa + b * ca; if (wx + wy > 0.02) F.push([a, b, 0, wx > wy ? 1 : 2]); }
-  const K = Math.max(2, Math.ceil(s * Z * 1.5)), shp = [];
-  const L = [-0.28 / 0.997, 0.42 / 0.997, 0.86 / 0.997], shx = -L[0] / L[2], shy = -L[1] / L[2];
+  const K = Math.max(2, Math.ceil(s * Z * 1.5)), L = LIGHT, side0 = L === DUSK, shp = SUN.map(() => []), fall = SUN.map((k) => world(SUNS[k]));
   for (let z = 0; z < m.sz; z++) for (let y = 0; y < m.sy; y++) for (let x = 0; x < m.sx; x++) {
     const v = m.get(x, y, z); if (!v) continue; let n = null, open = false;
     for (const [a, b, c, side] of F) {
@@ -74,7 +79,7 @@ function render(m, ang, o = {}) {
         if (d > dep[q]) { dep[q] = d; mat[q] = v; nrm.set(n, q * 3); mod[q * 3] = cx; mod[q * 3 + 1] = cy; mod[q * 3 + 2] = lz * s; face[q] = side; if (vox) vox[q] = m.idx(x, y, z); }
       }
     }
-    if (open && !o.noShadow) { const X = (x + 0.5 - m.ox) * s, Y = (y + 0.5 - m.oy) * s, h = (z + 0.5) * s + lift, wx = X * ca - Y * sa + shx * h, wy = X * sa + Y * ca + shy * h; shp.push(wx - wy, (wx + wy) / 2); }
+    if (open && !o.noShadow) { const X = (x + 0.5 - m.ox) * s, Y = (y + 0.5 - m.oy) * s, h = (z + 0.5) * s + lift; fall.forEach(([a, b], i) => { const wx = X * ca - Y * sa + a * h, wy = X * sa + Y * ca + b * h; shp[i].push(wx - wy, (wx + wy) / 2); }); }
   }
   // 256 lik tasvir: atrofiga qarab silliq normal, burchaklardagi xiralik (ao) va qo'shni qismlardan ham tushadigan soya
   let ao = null, sun = null, wear = null; const soft = o.fine || o.deep;   // deep — xarita sprite'i: shu yorug'lik, lekin tejamliroq hisob
@@ -138,7 +143,7 @@ function render(m, ang, o = {}) {
       }
       if (soft && !g) {   // yorug'lik: quyosh, osmon, soya va metall yaltirashi
         const nl = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), hx = L[0] + 0.62, hy = L[1] + 0.62, hz = L[2] + 0.5, hl = Math.hypot(hx, hy, hz), nh = Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), was = (0.5 + 0.62 * clip(nx * -0.28 + ny * 0.42 + nz * 0.86, -0.2, 1)) * (face[q] === 3 ? 1.08 : face[q] === 1 ? 0.86 : 0.98) * 1.24;
-        k *= (0.5 + 0.12 * nz + 0.14 * ny + 0.82 * nl * (0.22 + 0.78 * sun[q])) * ao[q] * (o.fine ? 1.08 : 1.2) / was;
+        k *= (0.5 + 0.12 * nz + 0.14 * (side0 ? nx : ny) + 0.82 * nl * (0.22 + 0.78 * sun[q])) * ao[q] * (o.fine ? 1.08 : 1.2) / was;
         const metal = (bot && v === 30) || (o.car === 1 && v === 16) || v === 31 || v === 32 ? 0.42 : v === 1 ? (o.car === 3 ? 0.3 : 0.42) : v === 7 ? 0.4 : v === 30 ? 0.16 : v === 2 ? 0.32 : v === 4 || v === 5 || v === 11 ? 0.2 : v === 6 ? 0.9 : 0.06; shine = metal * nh ** (v === 6 ? 40 : 18) * (0.3 + 0.7 * sun[q]) * (o.fine ? 190 : 120);
         if (o.fine && wear[q] && v !== 6 && v !== 3) { const e = wear[q] * (0.35 + 0.65 * clip((n3(mx / zoom * 1.6 + 11, my / zoom * 1.6, mz / zoom * 1.6) - 0.35) * 3, 0, 1)); k *= 1 + 0.26 * e; if (v === 4 || v === 5) { c = c.map((a, i) => a + (BARE[i] - a) * 0.3 * e); w *= 1 - 0.3 * e; } }   // yeyilgan qirra
       }
@@ -176,7 +181,7 @@ function render(m, ang, o = {}) {
   const on = new Uint8Array(N), R = o.line || 2, dot = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H && !on[y * W + x]) { on[y * W + x] = 1; if (!mat[y * W + x]) col.set(o.ink || INK, (y * W + x) * 3); } };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mat[y * W + x]) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (a * a + b * b <= R * R + 1) dot(x + b, y + a);
 for (const [x, y, z, h] of m.ant || []) { const X = (x * ca - y * sa) * zoom, Y = (x * sa + y * ca) * zoom; for (let i = 0; i < h * zoom * Z; i++) for (let j = 0; j < Math.max(2, zoom * 1.4); j++) dot(Math.round(ox + (X - Y) * Z + i * 0.12) + j, Math.round(oy + ((X + Y) / 2 - lift - z * zoom) * Z) - i); }
-  return { ...shrink(W, H, col, on, tw, gl), ox: ox / 3, oy: oy / 3, sh: o.noShadow ? null : shade(shp) };
+  return { ...shrink(W, H, col, on, tw, gl), ox: ox / 3, oy: oy / 3, sh: o.noShadow ? null : shp.map((q) => shade(q)) };
 }
 
 function shrink(W, H, col, on, tw, gl) {
@@ -195,11 +200,10 @@ function shade(pts, r = 2) {
   let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < pts.length; i += 2) { a = Math.min(a, pts[i]); c = Math.max(c, pts[i]); b = Math.min(b, pts[i + 1]); e = Math.max(e, pts[i + 1]); }
   if (c < a) return null; a = Math.floor(a); b = Math.floor(b); const w = Math.ceil(c) - a + 3, h = Math.ceil(e) - b + 3, d = new Uint8Array(w * h * 4);
   for (let i = 0; i < pts.length; i += 2) for (let k = 0; k < 4; k++) d[((Math.floor(pts[i + 1]) - b + (k >> 1)) * w + Math.floor(pts[i]) - a + (k & 1)) * 4 + 3] = 255;
-  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255;   // oq: rangini Look.shadow beradi
   return { w, h, d, ox: -a, oy: -b };
 }
 
-const NAT = require('./godot-nature.js')({ n3, hex, clip, shrink, shade, INK });   // daraxt, qoya, ruda
+const NAT = require('./godot-nature.js')({ n3, hex, clip, shrink, shade, INK, light: () => LIGHT, dusk: () => LIGHT === DUSK, falls: SUN.map((k) => SUNS[k]) });   // daraxt, qoya, ruda
 
 // 256 lik tasvirlar uchun: shu modellarning o'zi 2-4 baravar mayda vokselda quriladi (ingichka qismlar uzilmaydi, doiralar silliq)
 // GRAIN: 0 — kattaligiga qarab (tasvirlar), 1 — asl voksel (texnika, robot), 2 — xaritadagi binolar
@@ -252,7 +256,7 @@ function list(ctx) {
   }
   for (const [kind, make] of Object.entries(CARS3.crews)) { const p = CARS3.get('scout').pivot, m = make(); models[kind] = { ...models.scout, turret: p, muzzle: tip(m) }; for (let q = 0; q < QN; q++) put(`ut|${kind}|0|${q}|1`, () => m, q / QN * TAU, { lift: TB.alt(U.scout) + p[2], car: 1, mud: 0.5 }); }
   for (let f = 0; f < 4; f++) put('rotor|' + f, () => CARS3.rotor(f), 0, { car: 1, lift: TB.alt(U.heli) + CARS3.get('heli').rotors[0][2], noShadow: true });
-  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(ctx.GODOT_KINDS, ['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i));
+  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(ctx.GODOT_KINDS, ['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i), ['wall5p', 'wall10p']);
   for (const kind of kinds) {
     const d = TB.BUILDINGS[kind] || {}, info = B.get(kind, 5, 0, 0, 0); models[kind] = { turret: info.turretM ? info.pivot : null, part: info.part ? info.part.pivot : null }; if (info.turretM) models[kind].muzzle = tip(info.turretM); if (NEWB.FANS[kind]) models[kind].fans = NEWB.FANS[kind];
     for (const team of /^(house|workshop|derrick|watchtower)/.test(kind) ? [0, 2] : [0]) {
@@ -282,10 +286,11 @@ function trim(r) {
 }
 
 const CRC = new Int32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? -306674912 ^ (n >>> 1) : n >>> 1; return n; });
-function png(w, h, d) {
+function png(w, h, d, gray) {   // gray — faqat alfa, bitta kanalda (soyalar)
+  if (gray) { const g = Buffer.alloc((w + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * (w + 1) + 1 + x] = d[(y * w + x) * 4 + 3]; d = g; }
   const part = (t, b) => { const o = Buffer.alloc(b.length + 12); o.writeUInt32BE(b.length, 0); o.write(t, 4, 'latin1'); b.copy(o, 8); let c = -1; for (let i = 4; i < b.length + 8; i++) c = CRC[(c ^ o[i]) & 255] ^ (c >>> 8); o.writeInt32BE(~c, b.length + 8); return o; };
-  const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) Buffer.from(d.buffer, d.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
-  const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 6;
+  const raw = gray ? d : Buffer.alloc((w * 4 + 1) * h); if (!gray) for (let y = 0; y < h; y++) Buffer.from(d.buffer, d.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
+  const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = gray ? 0 : 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', hd), part('IDAT', zlib.deflateSync(raw, { level: 9 })), part('IEND', Buffer.alloc(0))]);
 }
 
@@ -305,8 +310,9 @@ function parts(k) {
   const V = TB.VXM, on = (p) => p || [0, 0, 0];
   if (k === 'well') return [[TB.VXB.part('minerig', 2), 0, { car: 2, team: 2, mud: 0.5, swap: { 8: 7 } }, on()]];
   if (CARS3.crews[k]) return [...parts('scout').slice(0, 1), [CARS3.crews[k](), Math.PI * 0.63, { car: 1, mud: 0.5 }, CARS3.get('scout').pivot]];
+  if (k === 'wall') return [['wall2', -32, -16], ['wall10', 0, -16], ['wall12', 32, -16], ['wall1', 32, 16]].map(([q, x, y]) => [base(q, 5, 0, 1, 0, 0), 0, bldO(k), [x, y, 0]]);   // uchi, o'rtasi va burchagi
   if (TB.VXB.has(k)) {
-    const kk = k === 'wall' ? 'wall10' : k, ch = k === 'missile' ? 1 : 0, f = TB.VXB.get(kk, 5, 0, 1, ch), o = bldO(k, /^(house|workshop|derrick|watchtower)/.test(k) ? 2 : 0), l = [[base(kk, 5, 0, 1, ch, o.team), 0, o, on()]];
+    const kk = k, ch = k === 'missile' ? 1 : 0, f = TB.VXB.get(kk, 5, 0, 1, ch), o = bldO(k, /^(house|workshop|derrick|watchtower)/.test(k) ? 2 : 0), l = [[base(kk, 5, 0, 1, ch, o.team), 0, o, on()]];
     if (f.turretM) l.push([mail('t' + k, NEWB.fresh(k) ? f.turretM : DRESS.turret(k, f.turretM), o.team), -Math.PI * 0.1, { ...o, cell: 2, mud: 0.4 }, f.pivot]); if (f.part) l.push([mail(`p${f.part.kind}|2`, TB.VXB.part(f.part.kind, 2), o.team), 0, { ...o, cell: 2, mud: 0.2 }, f.part.pivot]); return l;
   }
   const u = TB.UNITS[k], a = Math.PI * (u.infantry ? 0.35 : 0.63);
@@ -355,7 +361,7 @@ if (!isMainThread) {
   const ctx = load(workerData.dir); TB = ctx.TB; M = TB.VX.M; NEWB = require('./godot-buildings.js')(TB); CARS3 = require('./godot-vehicles.js')(TB); DRESS = require('./godot-dress.js')(TB); MAIL = require('./godot-armour.js')(TB); require('./godot-robots.js')(TB);
   sharpen(workerData.pics); if (workerData.pics) { const P = portraits(ctx), n = new Int32Array(workerData.next); let i; fs.mkdirSync(OUT + 'portraits', { recursive: true }); while ((i = Atomics.add(n, 0, 1)) < P.length) portrait(P[i], workerData.view); parentPort.postMessage('tasvirlar'); } else if (workerData.icons) { icons(); parentPort.postMessage('ikonkalar'); } else {
     const { J } = list(ctx); let i; const buf = new Int32Array(workerData.next);
-    while ((i = Atomics.add(buf, 0, 8)) < J.length) { const r = []; for (let k = i; k < Math.min(J.length, i + 8); k++) { const p = draw(J[k]); r.push([k, trim(p), trim(p.sh)]); } parentPort.postMessage(r); }
+    while ((i = Atomics.add(buf, 0, 8)) < J.length) { const r = []; for (let k = i; k < Math.min(J.length, i + 8); k++) { LIGHT = DAY; const p = draw(J[k]); LIGHT = DUSK; const e = draw(J[k]); LIGHT = DAY; r.push([k, trim(p), trim(e), p.sh && p.sh.map(trim)]); } parentPort.postMessage(r); }
   }
 } else (async () => {
   let dir = opt('model') || path.join(os.homedir(), 'Downloads/temir-vodiy-brauzer-arxiv.tar.gz'), tmp = null;
@@ -371,17 +377,27 @@ if (!isMainThread) {
     if (!view) await Promise.all([run({ icons: 1 }), ...Array.from({ length: n }, () => run({}))]);
     if (!opt('ikonka')) { const next = new SharedArrayBuffer(4); await Promise.all(Array.from({ length: 4 }, () => run({ pics: 1, next, view, only: opt('faqat') && opt('faqat').split(',') }))); }
     if (n) {
-      got.sort((a, b) => a[0] - b[0]); const uniq = new Map(), imgs = [], sprites = {}, SZ = 2048, PAD = 2;
-      const add = (r) => { if (!r) return null; const h = r.w + 'x' + r.h + require('crypto').createHash('md5').update(r.d).digest('hex'); if (!uniq.has(h)) { uniq.set(h, imgs.length); imgs.push(r); } return [uniq.get(h), r.ox, r.oy]; };
-      for (const [i, a, b] of got) sprites[J[i][0]] = [add(a), add(b)];
-      const pages = []; let x = 0, y = 1e9, row = 0;
-      for (const r of imgs.slice().sort((a, b) => b.h - a.h || b.w - a.w)) {
-        if (x + r.w + PAD > SZ) { x = PAD; y += row + PAD; row = 0; } if (y + r.h + PAD > SZ) { pages.push(new Uint8Array(SZ * SZ * 4)); x = y = PAD; row = 0; }
-        const g = pages[pages.length - 1]; for (let j = 0; j < r.h; j++) g.set(r.d.subarray(j * r.w * 4, (j + 1) * r.w * 4), ((y + j) * SZ + x) * 4); r.r = [pages.length - 1, x, y, r.w, r.h]; x += r.w + PAD; row = Math.max(row, r.h);
-      }
-      for (const f of fs.readdirSync(OUT)) { const q = /^atlas(\d+)\.png/.exec(f); if (q && +q[1] >= pages.length) fs.unlinkSync(OUT + f); }
-      pages.forEach((g, i) => fs.writeFileSync(`${OUT}atlas${i}.png`, png(SZ, SZ, g)));
-      fs.writeFileSync(OUT + 'sprites.json', JSON.stringify({ pages: pages.length, rects: imgs.map((i) => i.r), sprites, models })); console.log(`${got.length} sprite, ${imgs.length} noyob rasm, ${pages.length} atlas`);
+      got.sort((a, b) => a[0] - b[0]); const SZ = 2048, PAD = 2;
+      // rasmlarni takrorsiz yig'ib, sahifalarga joylaydi; bitta rasmning bir nechta ko'rinishi (kunduzgi, shomgi) bir xil joyga tushadi
+      const packer = () => {
+        const uniq = new Map(), imgs = [];
+        return {
+          add(...v) { const r = v[0]; if (!r) return null; if (v.some((q) => q.w !== r.w || q.h !== r.h)) throw new Error('ko\'rinishlar o\'lchami har xil'); const m = require('crypto').createHash('md5'); for (const q of v) m.update(q.d); const h = r.w + 'x' + r.h + m.digest('hex'); if (!uniq.has(h)) { uniq.set(h, imgs.length); imgs.push({ w: r.w, h: r.h, v: v.map((q) => q.d) }); } return [uniq.get(h), r.ox, r.oy]; },
+          write(names, gray) {
+            let n = 0, x = 0, y = 1e9, row = 0;
+            for (const r of imgs.slice().sort((a, b) => b.h - a.h || b.w - a.w)) { if (x + r.w + PAD > SZ) { x = PAD; y += row + PAD; row = 0; } if (y + r.h + PAD > SZ) { n++; x = y = PAD; row = 0; } r.r = [n - 1, x, y, r.w, r.h]; x += r.w + PAD; row = Math.max(row, r.h); }
+            names.forEach((name, i) => {
+              for (let k = 0; k < n; k++) { const g = new Uint8Array(SZ * SZ * 4); for (const { r: [q, X, Y, w, h], v } of imgs) if (q === k) for (let j = 0; j < h; j++) g.set(v[i].subarray(j * w * 4, (j + 1) * w * 4), ((Y + j) * SZ + X) * 4); fs.writeFileSync(`${OUT}${name}${k}.png`, png(SZ, SZ, g, gray)); }
+              for (const f of fs.readdirSync(OUT)) { const q = /^([a-z_]+)(\d+)\.png/.exec(f); if (q && q[1] === name && +q[2] >= n) fs.unlinkSync(OUT + f); }
+            });
+            return { pages: n, rects: imgs.map((i) => i.r) };
+          },
+        };
+      };
+      const body = packer(), sprites = {}; for (const [i, a, e] of got) sprites[J[i][0]] = body.add(a, e);
+      const B = body.write(['atlas', 'dusk']), log = [];
+      SUN.forEach((k, i) => { const q = packer(), at = got.map((g) => g[3] && q.add(g[3][i])), S = q.write(['shade_' + k], true); fs.writeFileSync(`${OUT}shade_${k}.json`, JSON.stringify({ ...S, at })); log.push(`${k} ${S.pages}`); });
+      fs.writeFileSync(OUT + 'sprites.json', JSON.stringify({ ...B, suns: SUNS, sprites, models })); console.log(`${got.length} sprite, ${B.rects.length} noyob rasm, ${B.pages} atlas, soyalar: ${log.join(', ')}`);
     }
   }
   if (tmp) fs.rmSync(tmp, { recursive: true });

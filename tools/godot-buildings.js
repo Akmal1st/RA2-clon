@@ -177,16 +177,47 @@ module.exports = (TB) => {
     },
   };
   const ins = ([x, z], y) => [x, y, z];
-  const wall = (mask) => {
-    const m = VX.model(32, 32, 20), arm = [[1, (a, b, w, z0, z1, q) => m.box(-w, w, -b, -a, z0, z1, q)], [4, (a, b, w, z0, z1, q) => m.box(-w, w, a, b, z0, z1, q)], [2, (a, b, w, z0, z1, q) => m.box(a, b, -w, w, z0, z1, q)], [8, (a, b, w, z0, z1, q) => m.box(-b, -a, -w, w, z0, z1, q)]];
-    for (const [bit, box] of arm) if (mask & bit) { box(4, 16, 5.4, 0, 2.4, M.concrete); box(4, 16, 4, 2.4, 11, M.concrete); box(4, 16, 4.4, 6.6, 8, M.team); box(4, 16, 4.6, 11, 12, M.steel); box(10, 11.6, 5, 0, 11.6, M.steel); if (TB.FINE) { box(10.4, 11.2, 0.4, 12, 16, M.dark); for (const z of [13.4, 15.2]) box(4, 16, 0.2, z, z + 0.4, M.steel); } }
-    m.box(-6.4, 6.4, -6.4, 6.4, 0, 3, M.concrete); m.box(-5.4, 5.4, -5.4, 5.4, 3, 13, M.concrete); m.box(-5.8, 5.8, -5.8, 5.8, 7, 9, M.team); m.box(-6.2, 6.2, -6.2, 6.2, 13, 14.4, M.steel); m.box(-3.4, 3.4, -3.4, 3.4, 14.4, 15.4, M.dark); m.sbox(-5.6, -4, 4, 5.9, 3, 7, M.steel); m.box(5.3, 5.9, -2, 2, 9.8, 11.4, M.dark);
-    for (const [bit, box] of arm) if (mask & bit) { for (const x of [7, 13]) box(x, x + 1.6, 4.5, 3, 5.4, M.dark); box(6, 9, 4.5, 9, 10, M.dark); box(12.4, 15.4, 4.5, 9, 10, M.dark); if (TB.FINE === 2) for (let x = 6.6; x < 16; x += 1.8) box(x, x + 0.4, 4.8, 11.3, 11.7, M.white); }
-    m.box(-2.6, 2.6, 5.4, 6.1, 4, 6.2, M.dark); m.box(-1.8, 1.8, 5.9, 6.4, 10.4, 11.4, M.lightB); m.box(5.9, 6.4, -1.8, 1.8, 10.4, 11.4, M.lightB); for (const [x, y] of [[4.8, 4.8], [-4.8, 4.8], [4.8, -4.8], [-4.8, -4.8]]) m.cylZ(x, y, 0.6, 14.4, 15, M.white); m.cylZ(0, 0, 1.6, 15.4, 16.6, M.steel); m.cylZ(0, 0, 1, 16.6, 17.4, M.lightB);
-    return { body: m, h: 16 };
+  // Devor. mask — ulangan tomonlar (1: -y, 2: +x, 4: +y, 8: -x). To'g'ri bo'lak (5, 10) yaxlit devor, `p` — ustunlisi (uzun devorda har 4-katak);
+  // burchak, uchi va tutashgan joyi — sakkiz qirrali minoracha.
+  const wall = (mask, post) => {
+    const m = VX.model(35, 35, 27), F = TB.FINE, straight = mask === 5 || mask === 10, E = 17;   // E: qo'shni bo'lakka 1 birlik kiradi, orasida tirqish qolmaydi
+    // yo'nalishga qarab qutilar: u — devor bo'ylab (markazdan tashqariga), v — ko'ndalang
+    const dirs = [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]].filter(([bit]) => mask & bit);
+    const run = ([, dx, dy]) => {
+      const box = (u0, u1, v0, v1, z0, z1, q) => { const A = Math.min(u0 * (dx + dy), u1 * (dx + dy)), B2 = Math.max(u0 * (dx + dy), u1 * (dx + dy)); return dx ? m.box(A, B2, v0, v1, z0, z1, q) : m.box(v0, v1, A, B2, z0, z1, q); };
+      const slope = (u0, u1, w0, w1, z0, z1, q) => { const A = Math.min(u0 * (dx + dy), u1 * (dx + dy)), B2 = Math.max(u0 * (dx + dy), u1 * (dx + dy)), ok = (v, z) => Math.abs(v) <= w0 + (w1 - w0) * (z - z0) / (z1 - z0); return dx ? m.fill(A, B2, -w0, w0, z0, z1, q, (x, y, z) => ok(y, z)) : m.fill(-w0, w0, A, B2, z0, z1, q, (x, y, z) => ok(x, z)); };
+      slope(0, E, 6.6, 5.8, 0, 3, M.concrete); slope(0, E, 5.2, 3.8, 3, 12, M.concrete);            // poydevor va qiya tana
+      box(0, E, -4.6, 4.6, 12, 13, M.steel); box(0, E, -2.6, 2.6, 13, 13.4, M.dark);                  // tepasidagi yo'lak
+      for (const s of [1, -1]) {
+        const v = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
+        box(1.6, 6.4, ...v(3, 5.2), 5.6, 9.4, M.dark); box(2.2, 5.8, ...v(3, 5.4), 6.2, 8.8, M.teamB);   // jamoa rangli zirh plitasi
+        box(9.6, 14.4, ...v(3, 5.2), 5.6, 9.4, M.dark); box(10.2, 13.8, ...v(3, 5.4), 6.2, 8.8, M.teamB);
+        box(7, 9, ...v(3, 6), 2.6, 12, M.steel); box(7.4, 8.6, ...v(5.4, 7), 0, 5, M.dark);            // tirgak
+        for (const u of [1, 6.33, 11.66]) box(u, u + 3.3, ...v(3, 4.6), 13, 15.4, M.concrete);              // tishli to'siq
+        if (F) { box(0, E, ...v(4, 4.9), 11.2, 11.8, M.dark); box(7.6, 8.4, ...v(5.6, 6.2), 9.4, 10.6, M.lightB); }
+        if (F === 2) { for (let u = 1; u < 16; u += 2) box(u, u + 0.45, ...v(4.4, 5), 12.3, 12.7, M.white); for (const u of [2, 5.4, 10, 13.4]) box(u, u + 0.4, ...v(5.2, 5.6), 7.3, 7.7, M.steel); for (const u of [0.6, 6, 11.4]) box(u + 0.3, u + 3.1, ...v(4.2, 4.8), 13.8, 14.2, M.dark); }
+      }
+      if (F === 2) { box(0, E, -0.3, 0.3, 13.4, 13.8, M.steel); }
+    };
+    dirs.forEach(run);
+    if (straight && post) {   // ustun: yorug'lik chirog'i bilan
+      m.box(-5.4, 5.4, -6.6, 6.6, 0, 3.4, M.concrete); if (mask === 5) m.box(-6.6, 6.6, -5.4, 5.4, 0, 3.4, M.concrete);
+      const [hx, hy] = mask === 10 ? [3.6, 5.8] : [5.8, 3.6]; m.box(-hx, hx, -hy, hy, 3, 15.6, M.concrete); m.box(-hx - 0.5, hx + 0.5, -hy - 0.5, hy + 0.5, 9.6, 11.2, M.teamB); m.box(-hx - 0.7, hx + 0.7, -hy - 0.7, hy + 0.7, 15.6, 16.8, M.steel); m.box(-hx + 1, hx - 1, -hy + 1, hy - 1, 16.8, 17.6, M.dark);
+      m.cylZ(0, 0, 1.5, 17.6, 19.4, M.lightB); m.cylZ(0, 0, 1.9, 19.4, 20, M.steel);
+      if (F) { if (mask === 10) m.box(-1.6, 1.6, hy, hy + 0.6, 5, 8, M.dark); else m.box(hx, hx + 0.6, -1.6, 1.6, 5, 8, M.dark); }
+    } else if (!straight) {
+      oct(m, 9, 0, 3.4, M.concrete, 8.4); oct(m, 7.6, 3.4, 16.6, M.concrete, 6.4); oct(m, 7.6, 10.4, 12.2, M.teamB); oct(m, 8, 16.6, 18, M.steel); m.cylZ(0, 0, 5.4, 18, 18.4, M.dark);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.cos(a) * 6.6, y = Math.sin(a) * 6.6; m.box(x - 1.5, x + 1.5, y - 1.5, y + 1.5, 18, 20.4, M.concrete); }
+      m.cylZ(0, 0, 2.4, 18.4, 20, M.steel); m.cylZ(0, 0, 1.6, 20, 22.6, M.lightB); m.cylZ(0, 0, 2.2, 22.6, 23.4, M.dark);
+      if (!(mask & 4)) { m.box(-2.4, 2.4, 6, 7.9, 4, 9, M.dark); m.box(-1.6, 1.6, 6, 7.6, 13.2, 14.8, M.lightB); if (F) for (const z of [5, 6.4, 7.8]) m.box(-2, 2, 7.8, 8.2, z, z + 0.5, M.steel); }   // xizmat eshigi va kuzatuv tirqishi
+      if (!(mask & 2)) { m.box(6, 7.9, -2.4, 2.4, 4, 9, M.dark); m.box(6, 7.6, -1.6, 1.6, 13.2, 14.8, M.lightB); if (F) for (const z of [5, 6.4, 7.8]) m.box(7.8, 8.2, -2, 2, z, z + 0.5, M.steel); }
+      if (F === 2) for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; m.cylZ(Math.cos(a) * 7, Math.sin(a) * 7, 0.45, 18, 18.6, M.white); }
+    }
+    return { body: m, h: straight ? 16 : 22 };
   };
   for (let k = 0; k < 16; k++) DEF['wall' + k] = () => wall(k);
-  DEF.wall = () => wall(10);
+  DEF.wall5p = () => wall(5, true); DEF.wall10p = () => wall(10, true);
+  DEF.wall = () => wall(10, true);
 
   // ---------- eski modellarga qo'shimcha qismlar ----------
   const ADD = {

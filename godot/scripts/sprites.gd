@@ -1,5 +1,5 @@
 extends Node
-## Voksel modellardan oldindan chizilgan sprite'lar (data/atlas*.png, sprites.json; tools/godot-sprites.js yasaydi).
+## Voksel modellardan oldindan chizilgan sprite'lar (data/atlas*.png, dusk*.png, shade_*.png, sprites.json; tools/godot-sprites.js yasaydi).
 ## Alfa qiymatida jamoa rangi ulushi yashiringan: team_mat'siz chizmang.
 
 const QN := 32
@@ -9,6 +9,10 @@ var models: Dictionary
 var fx_tex: Texture2D
 var icons: Texture2D
 var ui: Dictionary
+var suns: Dictionary           # mavzu -> soyaning 1 birlik balandlikka siljishi (ekranda)
+var shades: Texture2DArray     # shu mavzuning soyalari (faqat alfa, bitta kanalda)
+var _sun := ""
+var _set := ""                 # hozirgi atlas: atlas (yorug'lik chapdan) yoki dusk (o'ngdan)
 var _s := {}   # kalit -> [Spr, soya Spr yoki null]
 
 class Spr:
@@ -18,11 +22,10 @@ class Spr:
 
 func _ready() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprites.json"))
-	var ims: Array[Image] = []
-	for i in int(d.pages): ims.append(_page(i))
-	pages = Texture2DArray.new()
-	pages.create_from_images(ims)
-	var white := Image.create_empty(ims[0].get_width(), ims[0].get_height(), false, Image.FORMAT_L8)
+	pages = _array("atlas", int(d.pages))
+	_set = "atlas"
+	suns = d.suns
+	var white := Image.create_empty(pages.get_width(), pages.get_height(), false, Image.FORMAT_L8)
 	white.fill(Color.WHITE)
 	sheet = ImageTexture.create_from_image(white)
 	DB.team_mat.set_shader_parameter("pages", pages)
@@ -33,10 +36,38 @@ func _ready() -> void:
 	var rects: Array = d.rects
 	for k: String in d.sprites:
 		var v: Array = d.sprites[k]
-		_s[k] = [_mk(v[0], rects), _mk(v[1], rects)]
+		_s[k] = [_mk(v, rects), null]
+	set_theme("kun")
 
-func _page(i: int) -> Image:
-	return (load("res://data/atlas%d.png" % i) as Texture2D).get_image()
+func _page(i: int, name_ := "atlas") -> Image:
+	return (load("res://data/%s%d.png" % [name_, i]) as Texture2D).get_image()
+
+func _array(name_: String, n: int) -> Texture2DArray:
+	var ims: Array[Image] = []
+	for i in n: ims.append(_page(i, name_))
+	var t := Texture2DArray.new()
+	t.create_from_images(ims)
+	return t
+
+## Kun vaqtiga mos soyalar (yo'nalishi va uzunligi har xil) va yorug'lik tomoni. Xotirada faqat bitta mavzuniki turadi.
+func set_theme(id: String) -> void:
+	if not suns.has(id): id = "kun"
+	if id == _sun: return
+	_sun = id
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/shade_%s.json" % id))
+	shades = _array("shade_" + id, int(d.pages))
+	var i := 0
+	for q: Array in _s.values():
+		q[1] = _mk(d.at[i], d.rects)
+		i += 1
+	var side := "dusk" if suns[id][0] < 0 else "atlas"
+	if side == _set: return
+	_set = side
+	for k in pages.get_layers(): pages.update_layer(_page(k, side), k)
+
+## z balandlikdagi narsa soyasining ekrandagi siljishi
+func fall(z: float) -> Vector2:
+	return Vector2(suns[_sun][0], suns[_sun][1]) * z
 
 func _mk(v: Variant, rects: Array) -> Spr:
 	if v == null: return null

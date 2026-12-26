@@ -29,6 +29,7 @@ var hover := 0
 var ghost := ""             # joylashtirilayotgan bino
 var ghost_tile := Vector2i.ZERO
 var wall_from := Vector2i(-1, -1)
+var all_hp := false         # settings.hp: HP chizig'i hamma obyektda (butun devor va ko'prikdan tashqari)
 var wall_box := false       # Shift: to'rtburchak devor
 var fog_tex: ImageTexture
 var _fog_ver := -1
@@ -89,7 +90,6 @@ func _init() -> void:
 	_upper.material = DB.team_mat
 	var sh := ShaderMaterial.new()
 	sh.shader = preload("res://shaders/shadow.gdshader")
-	sh.set_shader_parameter("pages", Sprites.pages)
 	_shadows.material = sh
 	_still_shadows.material = sh
 	_still_shadows.draw.connect(_draw_still_shadows)
@@ -114,6 +114,8 @@ func start(sim: Sim) -> void:
 	visible = true
 	look = Look.of(S.theme)
 	_sh_group.self_modulate = look.shadow
+	Sprites.set_theme(S.theme)
+	(_shadows.material as ShaderMaterial).set_shader_parameter("pages", Sprites.shades)
 	DB.team_mat.set_shader_parameter("night", look.night)
 	DB.team_mat.set_shader_parameter("dim", look.dim)
 	terrain.build(S)
@@ -191,7 +193,7 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	if S == null: return
 	view = p_view
 	alpha = p_alpha
-	var big := view.grow_individual(110, 180, 110, 140)
+	var big := view.grow_individual(150, 180, 150, 140)   # yonlari keng: ekrandan tashqaridagi obyektning uzun soyasi ham kiradi
 	_air.clear()
 	_yard.clear()
 	_yard_e.clear()
@@ -530,7 +532,7 @@ func _unit_parts(it: Item) -> void:
 		var low: bool = e.is_air() and g[7] <= LOW
 		if e.is_air(): pos.y = roundf(pos.y + (3.0 if low else e.def.get("hover", 40.0)) - g[7])   # uchish va qo'nishda silliq ko'tariladi, tushadi
 		_part(it, Sprites.unit_key(e, S.time, -1.0, e.dir, g[6], low), pos, al)
-		if pos != it.pos: it.parts[0].append((it.pos + Vector2(-0.81, 0.08) * (pos.y - it.pos.y)).round())   # soyasi ham birlikka yaqinlashadi (yorug'lik yo'nalishi bo'yicha)
+		if pos != it.pos: it.parts[0].append((it.pos + Sprites.fall(it.pos.y - pos.y)).round())   # soyasi ham birlikka yaqinlashadi (yorug'lik yo'nalishi bo'yicha)
 		if not low: lean = Vector2(m.tilts[g[6]][0], m.tilts[g[6]][1])
 		if m.has("wake"): _wake(e, g, m.wake)
 	else: _part(it, Sprites.unit_key(e, S.time, _walk(e)[0]), pos, al)
@@ -723,23 +725,25 @@ func _draw_orbs() -> void:
 		var r: float = o[3]
 		_glow.draw_texture_rect(_glow_tex, Rect2(it.pos + U.to_screen(o[0], o[1], o[2]) - Vector2(r, r), Vector2(r, r) * 2), false, Color(o[4], k))
 
-func _wall_kind(e: Ent) -> String:
+## Devor bo'lagining ko'rinishi: qo'shni devor va o'z minoralariga ulanadi. plan — hali qurilmagan (chizilayotgan) kataklar.
+## To'g'ri bo'lak yaxlit, har to'rtinchisida ustun; burchagi, uchi va tutashgan joyi minoracha (tools/godot-buildings.js `wall`)
+func _wall_kind(tx: int, ty: int, side: int, plan := {}) -> String:
 	var m := 0
 	var k := 0
 	for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
-		var x := e.tx + d.x
-		var y := e.ty + d.y
+		var x := tx + d.x
+		var y := ty + d.y
 		if x >= 0 and y >= 0 and x < S.W and y < S.H:
 			var o := S.get_ent(S.bld[y * S.W + x])
-			if o and o.kind == "wall": m |= 1 << k
+			if plan.has(Vector2i(x, y)) or o and (o.kind == "wall" or o.owner == side and o.def.get("defense", false) and int(o.def.w) == 1): m |= 1 << k
 		k += 1
-	return "wall%d" % m
+	return "wall%d%s" % [m, "p" if (m == 5 or m == 10) and posmod(ty if m == 5 else tx, 4) == 0 else ""]
 
 func _building_parts(it: Item) -> void:
 	var e := it.e
 	var kind := e.kind
 	if kind == "house" and e.floors > 1: kind += str(e.floors)
-	elif kind == "wall": kind = _wall_kind(e)
+	elif kind == "wall": kind = _wall_kind(e.tx, e.ty, e.owner)
 	var stage := 5 if e.built >= 1 else mini(4, int(e.built * 5))
 	var f := e.hp / e.max_hp
 	var dmg := 0 if stage < 5 or f >= 0.5 else 1 if f >= 0.25 else 2
@@ -780,6 +784,15 @@ func _draw_shadows() -> void:
 		for it in list:
 			for q: Array in it.parts:
 				if q[1]: _blit(_shadows, q[1], q[4] if q.size() > 4 else q[2])
+	for f in S.effects:   # qulayotgan samolyot soyasi: yerga yaqinlashgan sari unga qo'shiladi
+		if f.type != "crash": continue
+		var k := clampf((f.t + _time_lag()) / f.dur, 0, 1)
+		var s: Sprites.Spr = Sprites.pair(_crash_key(f, k))[1]
+		var hover: float = DB.units[f.kind].get("hover", 40.0)
+		if s: _blit(_shadows, s, (U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k)) + Sprites.fall(f.z * (1 - k * k) - hover)).round())
+
+func _crash_key(f: Dictionary, k: float) -> String:
+	return "u|%s|%d|%d|%d|0|1" % [f.kind, DB.team_id(f.team), Sprites.qdir(f.dir + k * k * 5), (int(k * 9) % 3) * int(Sprites.models[f.kind].spin)]
 
 func _well_key(w: int) -> String:
 	return "well|%d" % ((int(S.time * 8) + w) % 16)
@@ -971,7 +984,7 @@ func _shot_at(p: Dictionary, k: float) -> Array:
 	var z := lerpf(p.z0, p.z1, k)
 	if p.kind == "arty": z += sin(k * PI) * 90
 	elif p.kind == "grenade": z += sin(k * PI) * 35
-	return [U.to_screen(x, y, z), U.to_screen(x, y)]
+	return [U.to_screen(x, y, z), U.to_screen(x, y) + Sprites.fall(z)]
 
 func _draw_shot(p: Dictionary) -> void:
 	var k: float = (p.t + _lag) / p.dur
@@ -1179,10 +1192,8 @@ func _draw_falling() -> void:
 		if f.type != "crash" and f.type != "ruin": continue
 		var k := clampf((f.t + lag) / f.dur, 0, 1)
 		if f.type == "crash":
-			var q := Sprites.qdir(f.dir + k * k * 5)
-			var key := "u|%s|%d|%d|%d|0|1" % [f.kind, DB.team_id(f.team), q, (int(k * 9) % 3) * int(Sprites.models[f.kind].spin)]
 			var at := U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), f.z * (1 - k * k)) + Vector2(0, DB.units[f.kind].get("hover", 40.0))
-			_blit(_upper, Sprites.pair(key)[0], at.round(), 1.0, DB.tint(f.team))
+			_blit(_upper, Sprites.pair(_crash_key(f, k))[0], at.round(), 1.0, DB.tint(f.team))
 			continue
 		var kind: String = f.kind + (str(f.floors) if f.kind == "house" and f.floors > 1 else "")
 		var key := "b|%s|%d|5|2|0|0" % [kind, DB.team_id(f.team)]
@@ -1209,7 +1220,7 @@ func _draw_over() -> void:
 	for list: Array[Item] in [_ground, _air]:
 		for it in list:
 			var e := it.e
-			if e == null: continue
+			if e == null or it.parts.is_empty(): continue   # rasmi yo'q bitta obyekt qolganlarning HP chizig'ini to'xtatmasin
 			var marked := selected.has(e.id) or hover == e.id
 			var top: Vector2 = it.parts[0][2] + Vector2(0, (_unit_top(e) if e.is_unit else it.parts[0][0].off.y) - 6)
 			if not e.is_unit:
@@ -1219,9 +1230,9 @@ func _draw_over() -> void:
 				if not e.garrison.is_empty(): _text(icon, "%d/%d" % [e.garrison.size(), e.gar_cap()], Color(DB.teams[e.owner].light))
 				if e.cap_t > 0: _bar(top + Vector2(-9, 5), 18, e.cap_t / e.def.hold, Color(DB.teams[e.cap_by].light))
 				if e.def.has("income") and e.owner < 2 and e.built >= 1: _bar(top + Vector2(-9, 5), 18, e.inc_t / e.def.income.every, Color("ffc04a"))
-				if marked or e.hp < e.max_hp: _bar(top - Vector2((e.w + e.h) * 7.2, 0), (e.w + e.h) * 14.4, e.hp / e.max_hp)
+				if marked or e.hp < e.max_hp or all_hp and e.kind != "wall" and e.kind != "bridge": _bar(top - Vector2((e.w + e.h) * 7.2, 0), (e.w + e.h) * 14.4, e.hp / e.max_hp)
 				continue
-			if not marked and (e.owner != 0 or e.hp >= e.max_hp * 0.999): continue
+			if not marked and not all_hp and (e.owner != 0 or e.hp >= e.max_hp * 0.999): continue
 			var w := 12.0 if e.infantry else e.radius * 2.4
 			_bar(top - Vector2(w / 2, 0), w, e.hp / e.max_hp)
 			if e.def.has("shield"): _over.draw_rect(Rect2((top - Vector2(w / 2, 3)).round(), Vector2(roundf(w * e.shield / e.def.shield.max), 1)), Color("7fd6ff"))
@@ -1392,11 +1403,18 @@ func _draw_ghost() -> void:
 		var n := 0
 		var cost := Economy.cost_of("wall")
 		var money := S.players[0].credits
-		for c in Economy.wall_line(wall_from if wall_from.x >= 0 else ghost_tile, ghost_tile, wall_box):
-			var fits := S.can_place("wall", c.x, c.y, 0, true)
+		var plan := {}
+		var line := Economy.wall_line(wall_from if wall_from.x >= 0 else ghost_tile, ghost_tile, wall_box)
+		for c in line: if S.can_place("wall", c.x, c.y, 0, true): plan[c] = true
+		for c in line:
+			var fits := plan.has(c)
 			if fits: n += 1
 			# sariq: joyi bor, lekin pul yetmaydi
 			_tile_poly(c.x, c.y, Color(1, 0.24, 0.24, 0.4) if not fits else Color(1, 0.78, 0.3, 0.4) if n * cost > money else Color(0.3, 1, 0.3, 0.35))
+		var show: Array = plan.keys()
+		show.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x + a.y < b.x + b.y)
+		for c: Vector2i in show:   # bo'lajak devorning o'zi, ulanishlari bilan
+			_blit(_over, Sprites.pair("b|%s|0|5|0|0|0" % _wall_kind(c.x, c.y, 0, plan))[0], U.to_screen((c.x + 0.5) * T, (c.y + 0.5) * T).round(), 0.6, DB.tint(0))
 		if n > 0: _text(U.to_screen((ghost_tile.x + 0.5) * T, (ghost_tile.y + 0.5) * T) + Vector2(-90, -20), "%d × $%d = $%d" % [n, cost, n * cost], Color("ffc04a") if n * cost <= money else Color("ff7a5a"), 12, 180)
 		return
 	var d: Dictionary = DB.buildings[ghost]

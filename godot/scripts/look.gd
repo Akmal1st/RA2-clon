@@ -3,6 +3,7 @@ class_name Look
 ## Sim.theme da saqlanadi; yo'q yoki noma'lum bo'lsa — kunduz.
 ## night — obyektlar qanchalik qorong'ilashadi (jamoa rangi va chiroqlar yorug' qoladi), dim — shu qorong'ilikning tusi;
 ## pre — daraxt sprite'lari guruhi, rocks — qoyalarniki (tools/godot-sprites.js).
+## Soya yo'nalishi va uzunligi: tools/godot-sprites.js dagi SUNS (Sprites.suns).
 ## Yangi mavzu: shu ro'yxatga yoziladi, boshqa kodga tegilmaydi. Yer ranglari uchtadan: to'q, o'rta, yorug'.
 
 const NAMES := {tong = "Tong", kun = "Kunduz", shom = "Şom", tun = "Tun", kuz = "Kuz", qish = "Qiş"}

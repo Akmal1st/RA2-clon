@@ -112,6 +112,7 @@ func _ready() -> void:
 	ui.add_child(_radar)
 	ui.add_child(menu)
 	fps.visible = settings.fps
+	world.all_hp = settings.hp
 	ui.add_child(fps)
 	side.visibility_changed.connect(_place_fps)
 	_place_fps()
@@ -128,6 +129,12 @@ func _notification(what: int) -> void:
 
 func _place_fps() -> void:
 	fps.place(SIDE + 10.0 if side.visible else 10.0)
+
+## HP chizig'i hamma obyektda doim (F4 yoki Sozlamalar)
+func show_hp(on: bool) -> void:
+	settings.hp = on
+	world.all_hp = on
+	Store.write("settings", settings)
 
 func show_fps(on: bool) -> void:
 	settings.fps = on
@@ -874,6 +881,10 @@ func _escape() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		_escape()
+		return
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F4:
+		show_hp(not settings.hp)
+		notify("HP çiziği: " + ("hamma obyektda" if settings.hp else "faqat tanlangan va şikastlanganlarda"))
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F3:
 		show_fps(not settings.fps)

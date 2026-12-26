@@ -43,6 +43,7 @@ Hamma qoidalar va tugmalar öyin içidagi **Qöllanma** sahifasida.
 | P / Esc | Pauza / menyu |
 | + / - | Öyin tezligi (0,5× dan 3× gaça) |
 | F3 | FPS hisoblagiçi |
+| F4 | HP çiziği hamma obyektda |
 | F11 | Butun ekran |
 
 ## Işlab çiquvçilar uçun

@@ -1,9 +1,9 @@
 // Tabiat: daraxtlar, qoyalar va ruda. Voksel emas: qavariq ko'pyoqlar (kristall, xarsang, tana) va ellipsoidlar (barg to'plami) nur bilan aniq chiziladi,
 // shuning uchun qirralar 1x sprite'da ham, 256 lik tasvirda ham toza chiqadi. godot-sprites.js chaqiradi.
-// Koordinatalar dunyo birligida: ekran x = X - Y, y = (X + Y) / 2 - Z; tomoshabin (1, 1, 1) tomonda, quyosh L tomonda (boshqa sprite'lar bilan bir xil).
+// Koordinatalar dunyo birligida: ekran x = X - Y, y = (X + Y) / 2 - Z; tomoshabin (1, 1, 1) tomonda, quyosh L tomonda (light(): boshqa sprite'lar bilan bir xil; soyalari har mavzu uchun, falls).
 'use strict';
-module.exports = ({ n3, hex, clip, shrink, shade, INK }) => {
-  const Z = 3, TAU = Math.PI * 2, L = [-0.281, 0.421, 0.8625], VIEW = [1, 1, 1];
+module.exports = ({ n3, hex, clip, shrink, shade, INK, light, dusk, falls }) => {
+  const Z = 3, TAU = Math.PI * 2, VIEW = [1, 1, 1];
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const ramp = (c, t) => { t = clip(t, 0, 0.9999) * (c.length - 1); const i = Math.floor(t); return mix(c[i], c[i + 1], t - i); };
@@ -43,6 +43,7 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK }) => {
   // ---------- Chizish ----------
   // S — jismlar, paint(jism, nuqta, normal, yorug'lik ma'lumoti) -> [r, g, b, yonadimi]
   function draw(S, s, paint, line = 2) {
+    const L = light();
     let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (const q of S) { const x = q.c[0] - q.c[1], y = (q.c[0] + q.c[1]) / 2 - q.c[2], r = q.r * 1.45; a = Math.min(a, x - r); c = Math.max(c, x + r); b = Math.min(b, y - r); e = Math.max(e, y + r); }
     const ox = Math.ceil(-a * s + 3) * 3, oy = Math.ceil(-b * s + 3) * 3, W = ox + Math.ceil(c * s + 3) * 3, H = oy + Math.ceil(Math.max(e, 0) * s + 3) * 3, N = W * H, G = s * Z;
     const dep = new Float32Array(N).fill(-1e9), id = new Int16Array(N).fill(-1), pl = new Uint8Array(N), col = new Float32Array(N * 3), on = new Uint8Array(N), gl = new Uint8Array(N);
@@ -62,7 +63,14 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK }) => {
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (id[y * W + x] >= 0) for (let i = -line; i <= line; i++) for (let j = -line; j <= line; j++) { const X = x + j, Y = y + i, k = Y * W + X; if (i * i + j * j <= line * line + 1 && X >= 0 && Y >= 0 && X < W && Y < H && !on[k]) { on[k] = 1; if (id[k] < 0) col.set(INK, k * 3); } }
     // yerdagi soya: har yer nuqtasidan quyoshga nur
-    let sh = null; if (s < 2) { const pts = [], top = Math.max(...S.map((q) => q.c[2] + q.r)), R = c - a; for (let y = Math.floor((b + 0) * s); y <= e * s + 2; y++) for (let x = Math.floor(a * s); x <= (c + top * 0.82) * s; x++) { const u = (x + 0.5) / s, v = (y + 0.5) / s; if (v < -R || !blocked(S, [v + u / 2, v - u / 2, 0.01], L, 1e9)) continue; pts.push(x, y); } sh = shade(pts); }
+    let sh = null; if (s < 2) {
+      const top = Math.max(...S.map((q) => q.c[2] + q.r)) * s, R = c - a;
+      sh = falls.map(([dx, dy]) => {
+        const pts = [], sun = unit([-(dy + dx / 2), -(dy - dx / 2), 1]);
+        for (let y = Math.floor(b * s + Math.min(0, dy) * top); y <= e * s + 2 + Math.max(0, dy) * top; y++) for (let x = Math.floor(a * s + Math.min(0, dx) * top); x <= c * s + Math.max(0, dx) * top; x++) { const u = (x + 0.5) / s, v = (y + 0.5) / s; if (v >= -R && blocked(S, [v + u / 2, v - u / 2, 0.01], sun, 1e9)) pts.push(x, y); }
+        return shade(pts);
+      });
+    }
     return { ...shrink(W, H, col, on, null, gl), ox: ox / 3, oy: oy / 3, sh };
   }
 
@@ -99,7 +107,7 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK }) => {
     const C = ROCK[v % 2], fine = s > 2;
     return draw(S, s, (q, p, n, i) => {
       const [x, y, z] = p, big = n3(x * 0.35 + v * 3, y * 0.35 + q.f, z * 0.35), grain = n3(x * 1.7 + 5, y * 1.7, z * 1.7 + v), bed = z * 1.05 + x * 0.22 - y * 0.12 + (big - 0.5) * 2.2, b = ((bed % 2.6) + 2.6) % 2.6;
-      let t = 0.1 + 0.62 * i.nl * (0.3 + 0.7 * i.sun) + 0.14 * n[2] + 0.07 * n[1]; t *= 0.62 + 0.38 * i.ao; t += (big - 0.5) * 0.14 + (grain - 0.5) * 0.12 + ((i.pl * 5 + q.f) % 4 - 1.5) * 0.022;
+      let t = 0.1 + 0.62 * i.nl * (0.3 + 0.7 * i.sun) + 0.14 * n[2] + 0.07 * n[dusk() ? 0 : 1]; t *= 0.62 + 0.38 * i.ao; t += (big - 0.5) * 0.14 + (grain - 0.5) * 0.12 + ((i.pl * 5 + q.f) % 4 - 1.5) * 0.022;
       if (q.r > 3 && n[2] < 0.75 && b < 0.3) t -= 0.1;                                                        // qatlam chizig'i
       if (q.r > 3) { const e = x * 0.8 - y * 0.55 + z * 0.35 + (n3(x * 0.6 + 9, y * 0.6, z * 0.6 + q.f) - 0.5) * 3.4 + q.f * 1.7, c = ((e % 6.4) + 6.4) % 6.4; if (c < (fine ? 0.2 : 0.34) && big > 0.42) t -= 0.2; else if (fine && c < 0.4 && big > 0.42) t += 0.08; }   // tik yoriq, cheti yorug'
       if (i.edge < (fine ? 0.18 : 0.26)) t += n[2] > 0.2 ? 0.13 : 0.05; if (z < 1.3) t -= (1.3 - z) * 0.1;
@@ -149,7 +157,7 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK }) => {
       const [x, y, z] = p, g = n3(x * 1.5 + v * 5, y * 1.5, z * 1.5);
       if (q.mat === 'bark') { const B = q.pale ? PALE : BARK; let t = 0.12 + 0.6 * i.nl * (0.35 + 0.65 * i.sun) + 0.22 * i.ao + (n3(x * 2.6, y * 2.6, z * 0.5) - 0.5) * 0.4; if (q.pale && n3(x * 0.8 + 3, y * 0.8, z * 2.4) > 0.63) t = 0; return ramp(B, t); }
       const m = q.needle ? unit([n[0] + p[0] / q.out * 0.5, n[1] + p[1] / q.out * 0.5, n[2] + 0.25]) : q.lobe ? unit([n[0] + (x - q.lobe[0]) * 0.14, n[1] + (y - q.lobe[1]) * 0.14, n[2] + (z - q.lobe[2]) * 0.14]) : n;
-      let t = 0.06 + 0.56 * Math.max(0, dot(m, L)) * (0.42 + 0.58 * i.sun) + 0.1 * Math.max(0, m[2]) + 0.16 * z / top - (q.dark || 0); t *= 0.66 + 0.34 * i.ao;
+      let t = 0.06 + 0.56 * Math.max(0, dot(m, light())) * (0.42 + 0.58 * i.sun) + 0.1 * Math.max(0, m[2]) + 0.16 * z / top - (q.dark || 0); t *= 0.66 + 0.34 * i.ao;
       const w = q.needle ? n3(x * 2.2 + z, y * 2.2 - z, z * 0.9 + 3) : fine ? n3(x * 2.6 + 7, y * 2.6, z * 2.6 + v) : g; t += (w - 0.5) * (fine ? 0.34 : 0.24);   // barg va igna donadorligi
       if (snow && n[2] + (g - 0.5) * 0.8 > (q.needle ? 0.62 : 0.6) && i.ao > 0.45) return ramp(SNOW, 0.2 + 0.7 * i.nl * (0.4 + 0.6 * i.sun));
       return ramp(C, Math.floor(clip(t, 0, 0.99) * 8 + 0.5) / 8);                                              // pog'onali ranglar: piksel-art ko'rinishi

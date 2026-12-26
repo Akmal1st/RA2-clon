@@ -1880,6 +1880,14 @@ func _test_look() -> void:
 	for id: String in Look.ALL:
 		var q := Look.of(id)
 		ok(q.keys() == Look.ALL.kun.keys(), "mavzu maydonlari: " + id)
+		ok(Sprites.suns.has(id), "mavzu quyoshi: " + id)
+		Sprites.set_theme(id)
+		var lone := 0
+		for s: String in Sprites._s: if Sprites.pair(s)[1] == null and not s.begins_with("rotor"): lone += 1
+		ok(lone == 0, "%s: soyasiz sprite'lar %d ta" % [id, lone])
+		# soya aytilgan tomonga tushadi: tank soyasining o'rtasi
+		var tank: Sprites.Spr = Sprites.pair("u|htank|0|4|0|0|1")[1]
+		ok(signf(tank.off.x + tank.src.size.x / 2) == signf(Sprites.fall(1).x), id + ": soya yo'nalishi")
 		for k: String in ["grass", "sand", "forest", "rock", "water", "wood"]: ok(q[k].size() == 3, "mavzu rangi: %s %s" % [id, k])
 		for v in 6: for s in range(6, 11): ok(Sprites.has("%stree|%d|%d" % [q.pre, v, s]), "daraxt sprite'i yo'q: " + id)
 		for v in 6: for s in range(3, 7): ok(Sprites.has("%srock|%d|%d" % [q.rocks, v, s]), "qoya sprite'i yo'q: " + id)

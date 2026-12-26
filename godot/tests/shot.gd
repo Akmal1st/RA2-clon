@@ -240,6 +240,13 @@ func _battle() -> void:
 		await _hit(KEY_F3)
 		ok(m.fps.visible == on and Store.settings().fps == on, "F3: hisoblagich " + ("yoqildi" if on else "o'chdi"))
 
+	# F4: HP chizig'i hamma obyektda, qayta bosilsa odatdagidek
+	for on in [true, false]:
+		await _hit(KEY_F4)
+		ok(m.world.all_hp == on and Store.settings().hp == on, "F4: HP " + ("hammada" if on else "odatdagidek"))
+		await _wait(0.1)
+		if on: _shot("hp")
+
 	# ramka bilan tanlash va yurish
 	await _drag(Vector2(420, 200), Vector2(1000, 640))
 	var units: Array[Ent] = m._own_units()

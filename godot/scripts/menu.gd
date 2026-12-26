@@ -396,12 +396,13 @@ func _apply_settings() -> void:
 	m.apply_sound()
 	Store.write("settings", m.settings)
 
-func _check(t: String, on: bool, act: Callable) -> void:
+func _check(t: String, on: bool, act: Callable) -> CheckBox:
 	var c := CheckBox.new()
 	c.text = t
 	c.button_pressed = on
 	c.toggled.connect(act)
 	_box.add_child(c)
+	return c
 
 func _part(t: String) -> void:
 	_text(t, Color("ffc04a"), 14)
@@ -438,6 +439,7 @@ func _settings_page() -> void:
 	gq.tooltip_text = "Past: soya, nur va izlar yöq, suv harakatsiz, tutun kam. Örta: suv harakatsiz, tutun kam. Yuqori: hammasi."
 	gq.item_selected.connect(func(i: int) -> void: m.set_gfx(i))
 	_check("Butun ekran (F11)", m.settings.full, func(on: bool) -> void: m.set_full(on))
+	_check("HP çiziği doim körinsin (F4)", m.settings.hp, func(on: bool) -> void: m.show_hp(on)).tooltip_text = "Oçiq bölsa, HP çiziği hamma birlik va binoda turadi, raqibnikida ham. Oçirilsa, faqat tanlangan va şikastlanganlarda."
 	_check("FPS hisoblagiçi (F3)", m.settings.fps, func(on: bool) -> void: m.show_fps(on))
 	_button("Orqaga", back)
 
@@ -447,7 +449,7 @@ const HELP: Array[Array] = [
 	["Yangi koloniyalar", "Gumbaz maşinasi yaqinidagi birliklarga zararni kamaytiradi. Geotermal stansiya köp energiya va doimiy pul beradi. Seysmik tank guruhni sekinlaştiradi. Çayon-robot zirhli texnikaga qarşi, nişonini hammaga zaif qiladi."],
 	["Iqtisod", "Elektr stansiyasi, keyin Ruda zavodi quring. Yiğuvçi temir rangli rudani yiğib pulga aylantiradi. Energiya yetmasa, quriliş sekinlaşadi va minoralar sust otadi. Yiğuvçi ham, yangisiga pul ham qolmasa, Ştab 30 soniyadan keyin bitta zaxira yiğuvçi yuboradi: bir öyinda bir marta, raqibga ham şunday."],
 	["Siçqonça", "Çap tugma yoki ramka: tanlaş (Shift: qöşiş, ikki marta bosiş: bir turdagilar). Öng tugma: yuriş, hujum, ruda yiğiş, yiğiliş nuqtasi. Radarda: çap tugma kamerani suradi, öng tugma buyruq beradi. Binoning özini öng tugma bilan bosiş yiğiliş nuqtasini olib taşlaydi. Öng tugmani bosib suriş: tezkor kamera. Örta tugma: xaritani uşlab siljitiş."],
-	["Klaviatura", "A yoki Ctrl+öng tugma: hujumkor yuriş. S: töxtaş. D: ştabni joylaştiriş. Z: patrul. X: joyida tur. C: öt oçma. F: qat'iy saf (birliklar bir xil oraliqda va teng tezlikda yuradi). H: bazaga ötiş. Probel: tanlanganga ötiş. M: katta radar. V: oxirgi voqea joyi. N: bekor turgan yiğuvçi. B: robotni maşinaga çiqariş yoki tuşiriş. Ctrl+A: butun qöşin. Q W E R T: quriş bölimlari (paneldagi tartibda). Ctrl+1..9: guruh saqlaş, Shift+1..9: guruhga qöşiş, 1..9: tanlaş. G: ta'mirlaş, Y: sotiş rejimi. Delete ikki marta: tanlangan binoni sotiş. P: pauza. + va -: öyin tezligi (0,5× dan 3× gaça). F3: FPS hisoblagiçi (soniyadagi kadrlar va eng uzun kadr). F11: butun ekran. Esc: menyu. Menyuda: strelkalar va Enter."],
+	["Klaviatura", "A yoki Ctrl+öng tugma: hujumkor yuriş. S: töxtaş. D: ştabni joylaştiriş. Z: patrul. X: joyida tur. C: öt oçma. F: qat'iy saf (birliklar bir xil oraliqda va teng tezlikda yuradi). H: bazaga ötiş. Probel: tanlanganga ötiş. M: katta radar. V: oxirgi voqea joyi. N: bekor turgan yiğuvçi. B: robotni maşinaga çiqariş yoki tuşiriş. Ctrl+A: butun qöşin. Q W E R T: quriş bölimlari (paneldagi tartibda). Ctrl+1..9: guruh saqlaş, Shift+1..9: guruhga qöşiş, 1..9: tanlaş. G: ta'mirlaş, Y: sotiş rejimi. Delete ikki marta: tanlangan binoni sotiş. P: pauza. + va -: öyin tezligi (0,5× dan 3× gaça). F3: FPS hisoblagiçi (soniyadagi kadrlar va eng uzun kadr). F4: HP çiziği hamma obyektda. F11: butun ekran. Esc: menyu. Menyuda: strelkalar va Enter."],
 	["Buyruqlar navbati", "Shift+öng tugma buyruqni navbatga qöşadi: birlik ularni ketma-ket bajaradi. Patrulda Shift bilan bir neça nuqta qöyiş mumkin."],
 	["Quriş", "Ikonkani bosing (Shift: 5 ta), öng tugma: bekor qiliş. Bino tayyor bölgaç, uni yana bosib yoki oçiq bölimda Q (mudofaada W) ni bosib xaritaga joylang. Zavod tanlansa, uning bölimi özi oçiladi va navbati pastda körinadi."],
 	["Panel oynasi", "Bir neça birlik tanlansa, pastda har turning rasmi, soni va HP çiziği çiqadi: bosilsa faqat şu tur qoladi, Shift bilan bosilsa şu tur çiqariladi. Heç narsa tanlanmasa, qöşin, binolar, yiğuvçilar soni va daqiqalik daromad körinadi; yiğuvçi bosilsa, bekor turgani topiladi."],
