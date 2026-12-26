@@ -1506,12 +1506,17 @@ func finish() -> void:
 func advance(until: int) -> void:
 	while _stage < DONE and Time.get_ticks_usec() < until: _slice()
 
+var _routed := false
 func _slice() -> void:
 	var dt := _dt
 	match _stage:
 		0:
-			time += dt
-			_route_next()
+			if not _routed:   # yo'l qidirish alohida bo'lak: uzun yo'l boshqa ishlar bilan bitta kadrga tushmasin
+				_routed = true
+				time += dt
+				_route_next()
+				return
+			_routed = false
 			_form_t -= dt
 			if _form_t <= 0:
 				_form_t = 0.2

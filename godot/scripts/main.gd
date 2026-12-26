@@ -548,6 +548,8 @@ func _heat() -> float:
 	return 0.0 if n == 0 else clampf(0.3 + n / 14.0, 0, 1)
 
 func _process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_pace(dt)
 	dt = minf(dt, 0.1)
 	_music_scene(dt)
 	hud.cam = Rect2(cam, _view_size())
@@ -585,6 +587,9 @@ func _process(dt: float) -> void:
 		S.shake *= pow(0.05, dt)
 	world.position = -c.round()
 	var v := Rect2(cam, _view_size())
+	# kadr byudjeti: qadam ko'p vaqt olgan kadrda kutib tura oladigan ishlar (yaqin atrof ro'yxati, panel) keyingisiga qoladi
+	var used := Time.get_ticks_usec() - t0
+	world.room = clampi(5000 - used, 150, 1500)
 	world.refresh(v, clampf(_acc / U.TICK, 0, 1))
 	for mm: Minimap in [side.mini, _radar]:
 		mm.cam = v
@@ -593,12 +598,15 @@ func _process(dt: float) -> void:
 	_drag_to = m
 	_box.queue_redraw()
 	_ui_t -= dt
-	if _ui_t <= 0:
-		_ui_t = 0.1
+	if _ui_t <= 0 and (used < 4000 or _ui_t < -0.06):
+		_ui_t = 0.1 if world.ease_ < 2 else 0.2
+		_ui_rest = true
 		side.march = settings.march
 		side.speed = settings.speed
 		side.tool = tool
 		side.refresh(selected())
+	elif _ui_rest:   # ikkinchi yarmi keyingi kadrda
+		_ui_rest = false
 		_radar.enabled = side.mini.enabled
 		_radar.no_radar = side.mini.no_radar
 		_radar.no_power = side.mini.no_power
@@ -607,7 +615,43 @@ func _process(dt: float) -> void:
 		_roster.visible = not menu.visible and S.sides.size() > 2
 		_roster.queue_redraw()
 
+## FPS ni bir me'yorda ushlash: 2 soniyada kadrlarning 8% idan ko'pi kechiksa ko'rinish bir pog'ona yengillashadi,
+## tinchlansa qaytadi. Har qaytib og'irlashganda kutish cho'ziladi: ko'rinish u yoqdan-bu yoqqa sakramasin
+var _late := 0
+var _seen_n := 0
+var _seen_t := 0.0
+var _calm_t := 0.0
+var _calm_need := 6.0
+func _pace(dt: float) -> void:
+	if S == null or paused or _loading or menu.visible or dt > 0.4:
+		_late = 0
+		_seen_n = 0
+		_seen_t = 0
+		return
+	var hz := minf(DisplayServer.screen_get_refresh_rate() if _seen_n == 0 else _hz, 75)
+	_hz = hz if hz > 20 else 60.0
+	_seen_t += dt
+	_seen_n += 1
+	if dt > 1.4 / _hz: _late += 1
+	if _seen_t < 2: return
+	var part := float(_late) / _seen_n
+	if part > 0.08:
+		if world.ease_ < 2:
+			if _calm_t > 0: _calm_need = minf(_calm_need * 2, 60)
+			world.ease_ += 1
+		_calm_t = 0
+	elif part < 0.02:
+		_calm_t += _seen_t
+		if _calm_t >= _calm_need and world.ease_ > 0:
+			world.ease_ -= 1
+			_calm_t = 0.01
+	_late = 0
+	_seen_n = 0
+	_seen_t = 0
+
+var _hz := 60.0
 var _fast_veil := false
+var _ui_rest := false
 var _under: Ent
 var _pick_turn := false
 
@@ -753,9 +797,9 @@ func _advance(q: Sim, dt: float, most: int) -> void:
 		var t := Time.get_ticks_usec()
 		# sekin protsessorda bir kadrda bir necha og'ir qadamni quvish kadrni yana cho'zadi: o'yin biroz sekinlashsin, lekin qotmasin
 		if n > 0 and t - first + _cost > 14000: break
-		# og'ir qadam ulgurmadi: qolgani bitta kadrga tiqilmaydi, natijasi bir-ikki kadr kechikadi (keyingi qadamlar yetib oladi)
-		if n == 0 and _begun and q.pending() and _slip < 3 and _acc < U.TICK * 2.5:
-			q.advance(t + 4000)
+		# og'ir qadam ulgurmadi: qolgani bitta kadrga tiqilmaydi, natijasi bir necha kadr kechikadi (keyingi qadamlar yetib oladi)
+		if n == 0 and _begun and q.pending() and _slip < 6 and _acc < U.TICK * 4:
+			q.advance(t + 4000 + _slip * 1000)
 			if q.pending():
 				_slip += 1
 				_spent += Time.get_ticks_usec() - t
@@ -812,9 +856,11 @@ func pick(m: Vector2) -> Ent:
 	var best: Ent = null
 	var bd := INF
 	# ekrandagi obyektlar ro'yxati tayyor: butun xaritani aylanib chiqish shart emas
-	for it: WorldView.Item in world._ground + world._air:
+	for i in world._ground.size() + world._air.size():
+		var it := world._ground[i] if i < world._ground.size() else world._air[i - world._ground.size()]
+		if absf(it.pos.x - p.x) > 60 or absf(it.pos.y - p.y) > 90: continue
 		var e := it.e
-		if not e.is_unit or e.dead or absf(it.pos.x - p.x) > 60 or absf(it.pos.y - p.y) > 90: continue
+		if not e.is_unit or e.dead: continue
 		var z := e.alt() + 4 if e.is_air() else 9.0 if e.infantry else 7.0
 		var d := ((p - U.to_screen(e.x, e.y, z)) * Vector2(0.8, 1)).length()
 		if d < bd and d < (11.0 if e.infantry else e.radius * 1.4 + 4) and S.visible_to_player(e):
@@ -841,8 +887,12 @@ func pick_tree(m: Vector2) -> Ent:
 func pick_building(m: Vector2) -> Ent:
 	var p := cam + m
 	var best: Ent = null
-	for e in S.entities:
-		if e.is_unit or e.dead or not e.seen or (best and e.x + e.y <= best.x + best.y): continue
+	# faqat ekrandagilari: binolar chizish ro'yxatida, ko'priklar yer qatlamida
+	var near: Array[Ent] = []
+	for it in world._ground: if it.e and not it.e.is_unit and absf(it.pos.x - p.x) < 110 and absf(it.pos.y - p.y) < 90: near.append(it.e)
+	for e in world._yard_e: if e.kind == "bridge": near.append(e)
+	for e in near:
+		if e.dead or not e.seen or (best and e.x + e.y <= best.x + best.y): continue
 		for z: float in ([0.0] if e.kind == "bridge" or e.kind == "wall" else [0.0, 14.0, 28.0]):
 			if Rect2(e.tx, e.ty, e.w, e.h).has_point(U.to_world(p + Vector2(0, z)) / T):
 				best = e

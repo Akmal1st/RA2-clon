@@ -25,6 +25,7 @@ const BLDS = { ...CARS, 1: '#73767a', 2: '#34363c', 3: '#33322e', 6: '#ffc163', 
 const BASE = pal({ ...BLDS, 6: '#86d8ee', 11: '#c2c4c4', 12: '#86878a', 21: '#827a62', 31: '#4e535a', 32: '#6d7279' }, '#3c78da', '#3269cc');   // jamoali bino: 31 — zirh, 32 — devor paneli (godot-armour.js), oynalari havorang
 const BLD = pal(BLDS, '#3c78da', '#4f94ff'), BOT = pal({ ...CARS, 1: '#868a8f', 2: '#2b2d32', 7: '#d09a30', 11: '#c6c8c6', 30: '#4b5057' }, '#3c78da', '#3269cc'), SAND = [hex('#a08a5e'), hex('#6a5f42'), hex('#45463c')];
 // Qum Legioni: bronza zirh, qumtosh devor, jez va zang, qahrabo chiroq va deraza
+const EDGE_N = [206, 222, 236];   // Shimol zirhining qirrasi: sovuq po'lat
 const EDGE = [226, 214, 198];   // Legion zirhining yeyilgan, yaltiroq qirrasi
 const SANDY = { 1: '#85807c', 2: '#1f1d20', 3: '#39373a', 6: '#ffb32c', 7: '#e3a01e', 11: '#8b8379', 12: '#625c59', 13: '#6b5232', 14: '#47423f', 15: '#7a5a30', 16: '#4b4645', 18: '#6a5236', 19: '#ffb84a', 21: '#57504c', 31: '#45434a', 32: '#5f5c5b' };
 const LCAR = pal({ ...CARS, ...SANDY, 13: '#55504b', 15: '#6a625b', 18: '#4f4a47' }, '#3c78da', '#3269cc'), LBOT = pal({ ...CARS, ...SANDY, 30: '#4a4544' }, '#3c78da', '#3269cc'), LBASE = pal({ ...BLDS, ...SANDY }, '#3c78da', '#3269cc');
@@ -159,6 +160,13 @@ function render(m, ang, o = {}) {
         c = c.map((a, i) => a + (EDGE[i] - a) * e * (team ? 0.3 : v === 2 ? 0.3 : o.fine ? 0.7 : 0.5)); w *= 1 - 0.3 * e;
         if (big && (v === 14 || v === 12) && face[q] !== 3 && Math.abs(nz) < 0.45) { const A = X + Y + 200.4, a = ((A % 4.6) + 4.6) % 4.6, b = (((Q + 0.6) % 5.2) + 5.2) % 5.2, id = R3[(Math.floor(A / 4.6) * 197 + Math.floor((Q + 0.6) / 5.2) * 733 + face[q] * 61 + off * 11) & 32767]; if (id < 0.34 && a > 0.7 && a < (id < 0.14 ? 3.6 : 2.2) && b > 1.6 && b < 3) { c = p[6]; k = 0.8 + id; w = 0; lamp = true; } else if (a < 0.55 || b < 0.5) k *= 0.7; }
       }
+      if (!o.leg && soft && !g && v !== 6) {   // Shimol va neytral: chuqurliklar quyuqroq, qirralarda sovuq yaltirash, yuzada yengil qurum
+        const metal = v !== 3 && v !== 21 && v !== 22 && v !== 12 && v !== 18, team = v === 4 || v === 5, e = metal ? clip(wear[q] * 1.5 - 0.35, 0, 1) * (0.5 + 0.5 * n3(X * 0.9 + 5, Y * 0.9, Q * 0.9)) : 0;
+        k *= (0.46 + 0.54 * ao[q] * ao[q]) * (team ? 1.17 : 1.12); if (!team) k *= 0.88 + 0.22 * n3(X / 3.1 + 9, Y / 3.1 + 4, Q / 5 + 2); k += e * 0.12;
+        if (big && !o.fine && (team || v === 1 || v === 31 || v === 32)) { const A = (face[q] === 3 ? X : X + Y) + 200.4, E = (face[q] === 3 ? Y : Q) + 201.4, id = R3[(Math.floor(A / 5.5) * 131 + Math.floor(E / 5.5) * 977 + face[q] * 53 + off * 7) & 32767]; k *= 0.9 + 0.2 * id; if (id > 0.9 && ((E % 5.5) % 1.9) < 0.8) k *= 0.72; }   // har plita o'z tusida, ba'zilari panjarali
+        if (big && face[q] !== 3) k *= 0.86 + 0.14 * clip(Q / 7, 0, 1);   // devor tagidagi qurum
+        c = c.map((a, i) => a + (EDGE_N[i] - a) * e * (team ? 0.24 : o.fine ? 0.5 : 0.38)); w *= 1 - 0.25 * e;
+      }
       if (big && v === 6 && (o.fine || !own)) {   // deraza: rom, xoch va parda soyasi
         const A = (face[q] === 3 ? X : X + Y) + 200, fr = (a, b) => ((a % b) + b) % b, e = o.fine ? Math.max(0.3, 0.8 / zoom) : 0.55; let rim = false;
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 1; i <= (o.fine ? 2 : 1); i++) { const u = mat[(y + b * i) * W + x + a * i]; if (u !== v0) rim = true; }
@@ -189,9 +197,9 @@ function render(m, ang, o = {}) {
     if (line) { const e = o.fine ? 0.6 : o.car ? 0.42 : 0.4; r = r * e + (o.car ? 0 : INK[0] * 0.6); gr = gr * e + (o.car ? 0 : INK[1] * 0.6); b = b * e + (o.car ? 0 : INK[2] * 0.6); } else if (lit && !o.fine) { const e = v === 4 && n3(mx / zoom / 1.3 + 2, my / zoom / 1.3 + 11, mz / zoom + 6) > 0.6 ? 0.6 : 0; if (e) w *= 0.3; r = r * 1.2 + 8; gr = gr * 1.2 + 8; b = b * 1.2 + 8; r += (BARE[0] - r) * e; gr += (BARE[1] - gr) * e; b += (BARE[2] - b) * e; tw[q] = w; }
     col[q * 3] = Math.min(255, r); col[q * 3 + 1] = Math.min(255, gr); col[q * 3 + 2] = Math.min(255, b); tw[q] = w; if ((glows.has(v) || lamp) && !line) gl[q] = 1;
   }
-  if (o.leg && soft) {   // chiroq shu'lasi: yonidagi zirhga qahrabo aks tushadi
-    const R = Math.round(4.2 * Math.max(0.8, Math.min(2.4, zoom))) * 1, H2 = new Float32Array(N); for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) { const q = y * W + x; if (!gl[q] || (gl[q - 1] && gl[q + 1] && gl[q - W] && gl[q + W])) continue; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const e = 1 - Math.hypot(a, b) / (R + 1); if (e > 0 && e * e > H2[q + b * W + a]) H2[q + b * W + a] = e * e; } }
-    for (let q = 0; q < N; q++) if (H2[q] && mat[q] && !gl[q]) { const e = H2[q] * 0.42; col[q * 3] = Math.min(255, col[q * 3] + 235 * e); col[q * 3 + 1] = Math.min(255, col[q * 3 + 1] + 140 * e); col[q * 3 + 2] = Math.min(255, col[q * 3 + 2] + 30 * e); }
+  if (soft && o.car && o.team !== 2) {   // chiroq shu'lasi: yonidagi zirhga aks tushadi (Legionda qahrabo, Shimolda chiroqning o'z rangi)
+    const R = Math.round(4.2 * Math.max(0.8, Math.min(2.4, zoom))) * 1, H2 = new Float32Array(N), src = new Int32Array(N); for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) { const q = y * W + x; if (!gl[q] || (gl[q - 1] && gl[q + 1] && gl[q - W] && gl[q + W])) continue; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const e = 1 - Math.hypot(a, b) / (R + 1); if (e > 0 && e * e > H2[q + b * W + a]) { H2[q + b * W + a] = e * e; src[q + b * W + a] = q; } } }
+    for (let q = 0; q < N; q++) if (H2[q] && mat[q] && !gl[q]) { const e = H2[q] * (o.leg ? 0.42 : 0.26), z = src[q] * 3, lc = o.leg ? [235, 140, 30] : [col[z] * 0.8, col[z + 1], col[z + 2]]; for (let i = 0; i < 3; i++) col[q * 3 + i] = Math.min(255, col[q * 3 + i] + lc[i] * e); }
   }
   // kontur
   const on = new Uint8Array(N), R = o.line || 2, dot = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H && !on[y * W + x]) { on[y * W + x] = 1; if (!mat[y * W + x]) col.set(o.ink || INK, (y * W + x) * 3); } };

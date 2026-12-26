@@ -468,7 +468,7 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 				u.hs = "wait"
 				u.htimer = 4
 				return
-			S.set_path(u, (i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0)
+			S.route(u, (i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0)
 			u.hs = "goto"
 		"goto":
 			var arrived := S.move_along(u, dt)
@@ -517,7 +517,7 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 				u.htimer = 3
 				return
 			u.ref_id = r.id
-			S.set_path(u, (r.tx + 1) * T + T / 2.0, (r.ty + r.h) * T + T / 2.0)
+			S.route(u, (r.tx + 1) * T + T / 2.0, (r.ty + r.h) * T + T / 2.0)
 			u.hs = "toref"
 		"toref":
 			var r := S.get_ent(u.ref_id)

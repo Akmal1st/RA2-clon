@@ -18,6 +18,7 @@ class Item:
 	var tree := -1          # katakdagi daraxt raqami (qoyada -1)
 	var key := ""           # daraxt/qoya sprite'i
 	var e: Ent
+	var mark := -1          # tinch bino holati (_calm_mark)
 	var parts: Array = []   # [[Spr, soya, pos, alpha], ...]
 
 var S: Sim
@@ -41,6 +42,18 @@ var _near_r := Rect2()
 var _near_ver := -1
 var _near_exp := PackedByteArray()     # tanlangan paytdagi ochilgan kataklar
 var _near_wood := 0
+# Ro'yxat ekran atrofidan zaxira bilan (NEAR) tanlanadi va chetiga NEAR_EDGE qolganda kadrlarga bo'lib yangilanadi
+const NEAR := 170.0
+const NEAR_EDGE := 90.0
+var room := 1000          # shu kadrda fon ishlariga beriladigan vaqt, mks (main har kadrda belgilaydi)
+var _job := 0             # 0 — ish yo'q, 1 — daraxtlar, 2 — suv, 3 — bo'laklarni almashtirish
+var _job_r := Rect2()
+var _job_i := 0
+var _job_n := 0
+var _job_still: Array[Item] = []
+var _job_stumps := PackedVector2Array()
+var _job_water := PackedInt32Array()
+var _band_new: Array[Array] = []
 var _stumps := PackedVector2Array()   # yiqilgan daraxtlar o'rni
 var aim_tree := 0                     # hujum rejimida sichqoncha ostidagi daraxt (Sim.tree_id)
 var _fog_vp: Array[SubViewport] = []   # silliqlangan tuman: hozirgisi va oldingisi
@@ -100,7 +113,6 @@ func _init() -> void:
 	_glow.material = add
 	_glow.draw.connect(_draw_glow)
 	_over.material = DB.team_mat
-	_bridges.draw.connect(_draw_bridges)
 	_shadows.draw.connect(_draw_shadows)
 	_decals.draw.connect(_draw_decals)
 	_upper.draw.connect(_draw_upper)
@@ -113,6 +125,7 @@ func _init() -> void:
 func start(sim: Sim) -> void:
 	_ore_got.clear()
 	_built.clear()
+	_calm_it.clear()
 	S = sim
 	selected.clear()
 	visible = true
@@ -128,7 +141,14 @@ func start(sim: Sim) -> void:
 	_fog_d.clear()
 	_near_ver = -1
 	_near_r = Rect2()
+	_job = 0
+	_job_r = Rect2()
+	for i in _band_still.size():
+		_band_still[i] = []
+		_bands[i].queue_redraw()
+	_glints.clear()
 	_yard_was = [-1]
+	_clear_yard()
 	_ore_keys.clear()
 	for i in S.ore.size(): if S.ore[i] > 0: S.ore_seen[i] = true
 	fog_tex = null
@@ -228,6 +248,19 @@ func ent_pos(e: Ent) -> Vector2:
 	return U.to_screen(h[1].x, h[1].y) if h else _raw_pos(e)
 
 ## Birlikning qadamlar orasidagi aniq joyi
+var _calm_it := {}   # bino id -> Item
+var _calm_ok := {}   # ko'rinish -> minorasi, aylanuvchi qismi va quvvat bosqichi yo'qmi
+func _calm_kind(e: Ent) -> bool:
+	if e.kind == "wall": return true
+	var k := Sprites.look(e)
+	if not _calm_ok.has(k): _calm_ok[k] = Sprites.models.has(k) and Sprites.models[k].turret == null and Sprites.models[k].part == null and not e.def.has("superweapon")
+	return _calm_ok[k]
+
+## Tinch binoning ko'rinishini belgilaydigan hamma narsa: shikasti, egasi, chirog'i, devor ulanishi
+func _calm_mark(e: Ent) -> int:
+	var f := e.hp / e.max_hp
+	return (((0 if f >= 0.5 else 1 if f >= 0.25 else 2) * 2 + int(clk * 1.6 + e.id * 0.37) % 2) * 16 + e.owner) * 65536 + (S.bld_ver & 65535 if e.kind == "wall" else 0)
+
 func _raw_pos(e: Ent) -> Vector2:
 	if not e.is_unit: return U.to_screen(e.x, e.y)
 	if S.busy(): return U.to_screen(lerpf(e.lx, e.nx, alpha), lerpf(e.ly, e.ny, alpha))
@@ -253,11 +286,12 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	if _gaits.size() > 500: _gaits.clear()
 	if _anims.size() > 500: _anims.clear()
 	if _built.size() > 700: _built.clear()
+	if _calm_it.size() > 900: _calm_it.clear()
 	if _shown.size() > 900: _shown.clear()
 	var wide := big.grow(120)
 	for e in S.entities:
-		# avval joyi: ko'pchilik obyekt ekrandan tashqarida, qolgan tekshiruvlar qimmatroq
-		var p := _raw_pos(e)
+		# avval joyi (qadamlar orasidagi siljishsiz, `wide` dan zaxira bor): ko'pchilik obyekt ekrandan tashqarida
+		var p := U.to_screen(e.x, e.y)
 		if not wide.has_point(p):
 			if e.is_unit: _shown.erase(e.id)   # ekrandan chiqdi: eski joyi qolib ketmasin
 			continue
@@ -273,7 +307,14 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 			p = ent_pos(e)
 			if not big.has_point(p): continue
 		elif not big.has_point(p) or not S.visible_to_player(e): continue
-		var it := Item.new()
+		var it: Item = null
+		if not e.is_unit:   # tinch bino (minorasi va aylanuvchi qismi yo'q): holati o'zgarmaguncha tayyori olinadi
+			it = _calm_it.get(e.id)
+			if it and it.e == e and it.mark == _calm_mark(e):
+				if e.kind != "wall" or e.afloat: _yard_add(e, 0)
+				dyn.append(it)
+				continue
+		it = Item.new()
 		it.e = e
 		it.d = e.x + e.y
 		it.pos = p.round() if not e.is_unit or _shown[e.id][3] else p
@@ -282,6 +323,9 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 			if not e.infantry and not e.naval and not e.is_air() and e.kind != "arty": _track(e)   # arty oyoqda yuradi
 		else:
 			_building_parts(it)
+			if e.built >= 1 and _calm_kind(e):
+				it.mark = _calm_mark(e)
+				_calm_it[e.id] = it
 			if e.kind != "wall" or e.afloat: _yard_add(e, 0)
 		if e.is_air() and (not e.landed or _gaits.has(e.id) and _gaits[e.id][7] > LOW): _air.append(it)
 		else:
@@ -314,8 +358,12 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	_update_fog()
 	if _yard != _yard_was:
 		_yard_was = _yard.duplicate()
-		_bridges.queue_redraw()
-	for n: Node2D in [_shadows, _decals, _upper, _glow, _fx, _over]: n.queue_redraw()
+		_lay_yard()
+	for n: Node2D in [_shadows, _upper, _fx, _over]: n.queue_redraw()
+	# og'ir jangda yerdagi va nurli qatlam navbat bilan, kadr oralab yangilanadi (tanlov doirasi birlikdan qolmasin)
+	_turn = not _turn
+	if ease_ == 0 or _turn or not selected.is_empty(): _decals.queue_redraw()
+	if ease_ == 0 or not _turn: _glow.queue_redraw()
 
 ## Obyektlar qatlami ekran bo'ylab yupqa bo'laklarga (BAND) bo'lingan: har biri alohida tugun, chuqurlik tartibida.
 ## Faqat jonli obyekt turgan (yoki hozirgina ketgan) bo'laklar qayta chiziladi, qolgan daraxt va qoyalar videokartada tayyor turadi.
@@ -344,20 +392,37 @@ func _spread() -> void:
 	for k in _band_used: _bands[k].queue_redraw()
 
 func _fill_bands() -> void:
-	_band0 = floori(_near_r.position.y * 2 / BAND) - 1
+	var from := floori(_near_r.position.y * 2 / BAND) - 1
 	var need := ceili(_near_r.size.y * 2 / BAND) + 3
 	while _bands.size() < need:
 		var n := Node2D.new()
 		n.use_parent_material = true
-		n.draw.connect(_draw_band.bind(_bands.size()))
+		n.draw.connect(func() -> void: _draw_band(_bands.find(n)))
 		_objects.add_child(n)
 		_bands.append(n)
 		_band_still.append([])
 		_band_live.append([])
-	for q in _band_still: q.clear()
-	for s in _near: _band_still[_band_of(s.d)].append(s)
-	for n in _bands: n.queue_redraw()
-	_still_shadows.queue_redraw()
+	# kamera yuqori-pastga siljidi: ekrandan chiqqan bo'laklar narigi chetga o'tadi, qolganlari chizilganicha joyida qoladi
+	var by := from - _band0
+	if absi(by) < _bands.size():
+		for i in absi(by):
+			if by > 0:
+				_objects.move_child(_bands[0], _objects.get_child_count() - 1)
+				_bands.push_back(_bands.pop_front())
+				_band_still.push_back(_band_still.pop_front())
+				_band_live.push_back(_band_live.pop_front())
+			else:
+				_objects.move_child(_bands[-1], 0)
+				_bands.push_front(_bands.pop_back())
+				_band_still.push_front(_band_still.pop_back())
+				_band_live.push_front(_band_live.pop_back())
+		var used := PackedInt32Array()
+		for k in _band_used: used.append(posmod(k - by, _bands.size()))
+		_band_used = used
+	_band0 = from
+	_band_new.clear()
+	for i in _bands.size(): _band_new.append([])
+	for s in _near: _band_new[_band_of(s.d)].append(s)
 
 func _draw_band(k: int) -> void:
 	if S == null: return
@@ -391,28 +456,66 @@ func _add_ore() -> void:
 var _picked := false   # shu kadrda daraxtlar qayta tanlandi: tuman keyingi kadrga qoladi
 func _pick_near(big: Rect2) -> void:
 	_picked = false
-	if _near_ver == S.vis_ver and _near_wood == S.wood_ver and _near_r.encloses(big): return
-	_near_ver = S.vis_ver
-	# yangi joy ochilmagan bo'lsa ro'yxat ham o'zgarmaydi (ko'rinish 0.2 s da bir yangilanadi, ochilish esa kam)
-	if _near_wood == S.wood_ver and _near_r.encloses(big) and _near_exp == S.explored: return
-	_picked = true
-	_near_exp = S.explored.duplicate()
-	_near_wood = S.wood_ver
-	var moved := not _near_r.encloses(big) or _near_r.size != big.grow(96).size
-	if moved: _near_r = big.grow(96)   # kamera yaqin sohadan chiqmagan bo'lsa, bo'laklar o'z joyida qoladi
-	var was := _near
-	_near = []
-	_stumps.clear()
-	for n in range(_static_y.bsearch(_near_r.position.y - 2), _static_y.bsearch(_near_r.end.y + 2)):
-		var s := _statics[n]
-		if not _near_r.has_point(s.pos) or not S.explored[s.tile]: continue
-		if s.tree < 0 or S.tree_up(s.tile, s.tree): _near.append(s)
-		elif not S.bld[s.tile]: _stumps.append(s.pos)
-	if was != _near or _bands.is_empty() or moved: _fill_bands()
-	_near_water.clear()
-	for j in range(_water_y.bsearch(int(_near_r.position.y * 2 / T) - 1), _water_y.bsearch(int(_near_r.end.y * 2 / T) + 2)):
-		var i := _water[j]
-		if S.explored[i] and _near_r.has_point(U.to_screen(i % S.W * T, i / S.W * T)): _near_water.append(i)
+	var out := not _near_r.encloses(big)   # tayyor sohadan chiqib ketdi (sakrash, birinchi kadr): kutib bo'lmaydi
+	if _job == 0 or out and not _job_r.encloses(big):
+		var fresh := _near_wood != S.wood_ver or _near_ver != S.vis_ver and _near_exp != S.explored
+		_near_ver = S.vis_ver
+		if not fresh and _near_r.encloses(big.grow(NEAR_EDGE)): return
+		_job_r = _near_r if _near_r.encloses(big.grow(NEAR_EDGE)) else big.grow(NEAR)
+		_near_exp = S.explored.duplicate()   # yangi joy ochilmagan bo'lsa ro'yxat ham o'zgarmaydi
+		_near_wood = S.wood_ver
+		_job = 1
+		_job_i = _static_y.bsearch(_job_r.position.y - 2)
+		_job_n = _static_y.bsearch(_job_r.end.y + 2)
+		_job_still = []
+		_job_stumps.clear()
+		_job_water.clear()
+	_picked = out   # og'ir (birdaniga) tanlov bo'lsa tuman keyingi kadrga qoladi
+	var until := Time.get_ticks_usec() + room
+	while _job and (out or Time.get_ticks_usec() < until):
+		_near_step(out)
+		if _job == 3 and not out: break   # bo'laklarni chizishning o'zi ham vaqt oladi: kadrda bittadan ulush
+
+## Yaqin atrof ro'yxatini yangilashning bitta bo'lagi: daraxt va qoyalar, suv, so'ng chizish bo'laklari
+func _near_step(all: bool) -> void:
+	if _job == 1:
+		var stop := mini(_job_i + 60, _job_n)
+		while _job_i < stop:
+			var s := _statics[_job_i]
+			_job_i += 1
+			if not _job_r.has_point(s.pos) or not _near_exp[s.tile]: continue
+			if s.tree < 0 or S.tree_up(s.tile, s.tree): _job_still.append(s)
+			elif not S.bld[s.tile]: _job_stumps.append(s.pos)
+		if _job_i >= _job_n:
+			_job = 2
+			_job_i = _water_y.bsearch(int(_job_r.position.y * 2 / T) - 1)
+			_job_n = _water_y.bsearch(int(_job_r.end.y * 2 / T) + 2)
+	elif _job == 2:
+		var stop := mini(_job_i + 120, _job_n)
+		while _job_i < stop:
+			var i := _water[_job_i]
+			_job_i += 1
+			if _near_exp[i] and _job_r.has_point(U.to_screen(i % S.W * T, i / S.W * T)): _job_water.append(i)
+		if _job_i >= _job_n:
+			_job = 3
+			_job_i = 0
+			_near = _job_still
+			_near_r = _job_r
+			_stumps = _job_stumps.duplicate()
+			_near_water = _job_water.duplicate()
+			_fill_bands()
+	else:
+		# ekrandagi qismi eskisida ham, yangisida ham bir xil: bo'laklar navbat bilan yangilansa ham ko'zga ko'rinmaydi
+		var left := 5
+		while _job_i < _bands.size() and (all or left > 0):
+			if _band_still[_job_i] != _band_new[_job_i]:
+				_band_still[_job_i] = _band_new[_job_i]
+				_bands[_job_i].queue_redraw()
+				left -= 1
+			_job_i += 1
+		if _job_i >= _bands.size() and (all or left == 5):   # soyalar o'z kadrida
+			_still_shadows.queue_redraw()
+			_job = 0
 
 const TRACK_LIFE := 14.0
 const TRACK_MAX := 900
@@ -633,11 +736,11 @@ func _unit_parts(it: Item) -> void:
 	var turn := Sprites.qdir(seen[3]) / 32.0 * TAU
 	if pv != null:
 		var o := Vector2(pv[0], pv[1]).rotated(turn) + _recoil(e, seen[8])
-		_part(it, "ut|%s|%d|%d|1" % [Sprites.look(e), DB.team_id(e.owner), Sprites.qdir(seen[8])], pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1]))).round(), al)
+		_put(it, Sprites.turret_pair(Sprites.look(e), DB.team_id(e.owner), Sprites.qdir(seen[8])), pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1]))).round(), al)
 	var k := 0
 	for r: Array in m.get("rotors", []):
 		var o := Vector2(r[0], r[1]).rotated(turn)
-		_part(it, "rotor|%d" % (posmod(int(clk * 30) + e.id + k, 4)), pos + U.to_screen(o.x, o.y, lean.dot(Vector2(r[0], r[1]))).round(), 0.7)
+		_put(it, Sprites.rotor_pair(posmod(int(clk * 30) + e.id + k, 4)), pos + U.to_screen(o.x, o.y, lean.dot(Vector2(r[0], r[1]))).round(), 0.7)
 		k += 1
 
 const WAKE_LIFE := 2.6
@@ -933,15 +1036,19 @@ func _draw_decals() -> void:
 			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [Sprites.skin(f.kind, f.team), DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1), DB.tint(f.team))
 	for o in _ore: _blit(n, o[0][0], o[1])
 	# suv yuzasidagi yaltirashlar
-	for i in _near_water:
+	for i: int in (_near_water if ease_ < 2 else PackedInt32Array()):
+		var h: PackedFloat32Array = _glints.get(i, PackedFloat32Array())
 		var x := i % S.W
 		var y := i / S.W
-		if not v.has_point(U.to_screen(x * T, y * T)): continue
-		for k in 2:
-			var ph := U.hash2(x, y, 200 + k)
+		if h.is_empty():
+			h = PackedFloat32Array([U.hash2(x, y, 200), U.hash2(x, y, 210), U.hash2(x, y, 201), U.hash2(x, y, 211)])
+			_glints[i] = h
+		for k: int in [0, 2]:
+			var ph := h[k]
 			var life := fmod(clk * (0.6 + ph * 0.8) + ph * 5, 3)
 			if life > 1.2: continue
-			var p := U.to_screen(x * T + fmod(ph * 97 + clk * 6, T), y * T + U.hash2(x, y, 210 + k) * T).round()
+			var p := U.to_screen(x * T + fmod(ph * 97 + clk * 6, T), y * T + h[k + 1] * T).round()
+			if not v.has_point(p): continue
 			var c := Color(look.water[1]) if life < 0.4 or life > 0.8 else Color(look.foam)
 			n.draw_rect(Rect2(p, Vector2(3, 1)), c)
 			n.draw_rect(Rect2(p + Vector2(1, -1), Vector2.ONE), c)
@@ -959,6 +1066,7 @@ func _draw_decals() -> void:
 			var d := U.to_screen(e.tx * T, (e.ty + e.h) * T)
 			for s: Array in [[a, b], [b, c], [c, d], [d, a]]: n.draw_dashed_line(s[0], s[1], col, 1.0, 4.0)
 
+var _glints := {}   # suv katagi -> yaltirashning tasodifiy sonlari
 var _round := PackedVector2Array()
 func _ellipse(n: Node2D, c: Vector2, rx: float, col: Color) -> void:
 	if _round.is_empty(): for k in 25: _round.append(Vector2(cos(k / 24.0 * TAU), sin(k / 24.0 * TAU) / 2))
@@ -987,6 +1095,10 @@ func _draw_upper() -> void:
 	_upper.draw_set_transform(Vector2.ZERO)
 
 ## Bino oynalari va texnika faralarining yerga tushgan iliq yorug'ligi: kunduzi xira, tunda kuchli
+## Chiroqdan yerga tushgan nur
+func _spill(p: Vector2, r: float, a: float) -> void:
+	_glow.draw_texture_rect(_glow_tex, Rect2(p.x - r, p.y - r / 2, r * 2, r), false, Color(1, 0.62, 0.24, a))
+
 func _draw_glow() -> void:
 	if S == null: return
 	if _glow_tex == null:
@@ -1000,7 +1112,6 @@ func _draw_glow() -> void:
 		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
 		_glow_tex.fill_from = Vector2(0.5, 0.5)
 		_glow_tex.fill_to = Vector2(1, 0.5)
-	var put := func(p: Vector2, r: float, a: float) -> void: _glow.draw_texture_rect(_glow_tex, Rect2(p - Vector2(r, r / 2), Vector2(r * 2, r)), false, Color(1, 0.62, 0.24, a))
 	_draw_flames()
 	_draw_orbs()
 	_draw_flares()
@@ -1011,9 +1122,9 @@ func _draw_glow() -> void:
 			# o'zimizda energiya yetmasa chiroqlar o'chadi (raqibniki bu bilan oshkor qilinmaydi)
 			if e.kind == "wall" or e.built < 1 or (e.owner == 0 and e.def.power < 0 and S.players[0].low_power): continue
 			var k := (e.w + e.h) * 9.0
-			for sx: float in [-1, 1]: put.call(it.pos + Vector2(sx * k * 0.75, k * 0.42), k * 1.25, look.glow * 0.8)
+			for sx: float in [-1, 1]: _spill(it.pos + Vector2(sx * k * 0.75, k * 0.42), k * 1.25, look.glow * 0.8)
 		elif look.night > 0.5 and not e.infantry and not e.naval and not e.cloaked:
-			put.call(it.pos + U.to_screen(cos(e.dir) * 26, sin(e.dir) * 26), 24, 0.5)
+			_spill(it.pos + U.to_screen(cos(e.dir) * 26, sin(e.dir) * 26), 24, 0.5)
 
 func _crater(n: Node2D, f: Dictionary) -> void:
 	var r := maxf(3, f.r * 1.4)
@@ -1047,7 +1158,7 @@ static func _crater_tex(r: int, v: int) -> Texture2D:
 
 # ---------- Snaryad va effektlar ----------
 func _spr(group: String, v: int, p: Vector2, size: float, a: float, rot := 0.0) -> void:
-	if a <= 0.01 or size <= 0 or (quality < 2 and v % 2 and group != "flash"): return   # yarim sifatda har ikkinchi bulut
+	if a <= 0.01 or size <= 0 or ((quality < 2 or ease_ > 1) and v % 2 and group != "flash"): return   # yarim sifatda har ikkinchi bulut
 	_fx.draw_set_transform(p, rot)
 	_fx.draw_texture_rect_region(Sprites.fx_tex, Rect2(-size / 2, -size / 2, size, size), Sprites.fx_rect(group, v), Color(1, 1, 1, minf(1, a)))
 	_fx.draw_set_transform(Vector2.ZERO)
@@ -1059,6 +1170,8 @@ func _ring(p: Vector2, r: float, c: Color, w: float, ky := 0.5) -> void:
 
 ## Grafika sifati (settings.gfx): 0 — past (soya, nur, iz va suv harakati yo'q, tutun kam), 1 — o'rta (suv harakatsiz, tutun kam), 2 — yuqori
 var quality := 2
+var ease_ := 0        # kadrlar kechiksa main o'zi oshiradi (0..2): tutun va yaltirash kamayadi, sozlama o'zgarmaydi
+var _turn := false
 func set_quality(q: int) -> void:
 	quality = q
 	_sh_group.visible = q > 0
@@ -1651,24 +1764,83 @@ func _yard_add(e: Ent, state: int) -> void:
 	_yard.append(e.id * 2 + state)
 	_yard_e.append(e)
 
-func _apron(e: Ent) -> void:
-	for g: float in [7.0, 4.0]:
+func _apron(n: Node2D, e: Ent) -> void:
+	var rim := func(g: float, rough: float, salt: int) -> PackedVector2Array:   # notekis chet: har 10 pikselda bir nuqta
+		var pts := PackedVector2Array()
 		var a := Vector2(e.tx, e.ty) * T - Vector2(g, g)
 		var b := Vector2(e.tx + e.w, e.ty + e.h) * T + Vector2(g, g)
-		_bridges.draw_colored_polygon(PackedVector2Array([U.to_screen(a.x, a.y), U.to_screen(b.x, a.y), U.to_screen(b.x, b.y), U.to_screen(a.x, b.y)]), look.dirt)
+		var c := [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]
+		for side in 4:
+			var from: Vector2 = c[side]
+			var to: Vector2 = c[(side + 1) % 4]
+			var out := (to - from).normalized().orthogonal()
+			var cnt := int(from.distance_to(to) / 10)
+			for k in cnt:
+				var q := from.lerp(to, (k + 0.5) / cnt) + out * (U.hash2(e.tx * 7 + k, e.ty * 5 + side, salt) - 0.3) * rough
+				pts.append(U.to_screen(q.x, q.y))
+		return pts
+	n.draw_colored_polygon(rim.call(8.0, 9.0, 401), look.dirt)
+	n.draw_colored_polygon(rim.call(5.0, 5.0, 402), look.dirt)
+	n.draw_colored_polygon(rim.call(2.5, 0.0, 403), Color(0, 0, 0, 0.16))   # poydevor tagidagi soya
+	# chetga sochilgan shag'al (yorug' usti, to'q tagi) va orasidan chiqqan o't
+	var lit := PackedVector2Array()
+	var low := PackedVector2Array()
+	var weed := PackedVector2Array()
+	var around := (e.w + e.h) * 2 * T
+	for k in int(around / 9):
+		var h := U.hash2(e.tx * 11 + k, e.ty * 3, 404)
+		var at := fposmod(k * 9.0 + h * 9, around)
+		var far := 3.0 + U.hash2(e.tx + k, e.ty * 13, 405) * 9
+		var q := Vector2(e.tx, e.ty) * T
+		var w := e.w * T
+		var d := e.h * T
+		if at < w: q += Vector2(at, -far)
+		elif at < w + d: q += Vector2(w + far, at - w)
+		elif at < w * 2 + d: q += Vector2(at - w - d, d + far)
+		else: q += Vector2(-far, at - w * 2 - d)
+		var v := U.to_screen(q.x, q.y).round()
+		if h < 0.3: weed.append_array([v, v + Vector2(0, -3), v + Vector2(2, 0), v + Vector2(3, -2)])
+		else:
+			var wide := 2.0 if h < 0.75 else 3.0
+			lit.append_array([v, v + Vector2(wide, 0)])
+			low.append_array([v + Vector2(0, 1), v + Vector2(wide + 1, 1)])
+	if not low.is_empty(): n.draw_multiline(low, Color(0, 0, 0, 0.38), 1)
+	if not lit.is_empty(): n.draw_multiline(lit, Color(look.rock[2]).lightened(0.1), 1)
+	if not weed.is_empty(): n.draw_multiline(weed, Color(look.grass[2]).lightened(0.12), 1)
 
-func _draw_bridges() -> void:
-	if S == null: return
-	for e in _yard_e:
-		if e.kind == "bridge": continue
-		if e.afloat: _pontoon(_bridges, Vector2i(e.tx, e.ty), Vector2i(e.w, e.h))
-		elif not e.def.get("naval", false): _apron(e)
-	for e in _yard_e: if e.kind == "bridge": _bridge(e)
+## Har obyektning yeri alohida tugunda bir marta chiziladi: kamera siljib yangisi ko'ringanda qolganlari qayta chizilmaydi
+var _yard_nodes := {}   # id * 2 + holat -> tugun
+func _lay_yard() -> void:
+	var on := {}
+	for i in _yard.size():
+		var k := _yard[i]
+		on[k] = true
+		if _yard_nodes.has(k):
+			_yard_nodes[k].visible = true
+			continue
+		var n := Node2D.new()
+		var e := _yard_e[i]
+		n.draw.connect(func() -> void:
+			if e.kind == "bridge": _bridge(n, e)
+			elif e.afloat: _pontoon(n, Vector2i(e.tx, e.ty), Vector2i(e.w, e.h))
+			elif not e.def.get("naval", false): _apron(n, e))
+		_bridges.add_child(n)
+		if e.kind != "bridge": _bridges.move_child(n, 0)   # ko'prik binolar yeridan keyin chiziladi
+		_yard_nodes[k] = n
+	for k: int in _yard_nodes.keys():
+		if on.has(k): continue
+		if _yard_nodes.size() > 300:
+			_yard_nodes[k].queue_free()
+			_yard_nodes.erase(k)
+		else: _yard_nodes[k].visible = false
+
+func _clear_yard() -> void:
+	for n: Node2D in _yard_nodes.values(): n.queue_free()
+	_yard_nodes.clear()
 
 ## Yog'och ko'prik: ikki uchida tosh tayanch, alohida taxtalar, pastida to'sin va ustunlar, yonlarida panjara.
 ## u — ko'prik bo'ylab, v — ko'ndalang (piksel), z — balandlik; v ning katta tomoni tomoshabinga yaqin
-func _bridge(e: Ent) -> void:
-	var n := _bridges
+func _bridge(n: Node2D, e: Ent) -> void:
 	var along := e.w >= e.h
 	var L := maxi(e.w, e.h) * T
 	var B := mini(e.w, e.h) * T

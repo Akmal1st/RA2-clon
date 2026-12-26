@@ -12,6 +12,8 @@ const TESTS := {
 	tasvirlar = KERAK,
 	shriftlar = KERAK,
 	tuman_ruda = KERAK,
+	yaqin_atrof = KERAK,
+	ravonlik = KERAK,
 }
 
 func spritelar() -> void:
@@ -293,6 +295,50 @@ func shriftlar() -> void:
 		for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÖöĞğŞşÇçİı'$%/+-=×·—–•«»°.,:;!?()": ok(UiTheme.font(q[0]).has_char(ch.unicode_at(0)), "%s da '%s' yo'q" % [q[1], ch])
 
 ## Bo'laklab yangilangan tuman, ruda ro'yxati va radar to'liq hisobga teng
+## Daraxt va qoyalar ro'yxati kadrlarga bo'lib yangilanadi: kamera siljiganda ham, sakraganda ham ekrandagisi to'liq bo'lsin
+func yaqin_atrof() -> void:
+	var S := Sim.new(78, 96, 0, "normal")
+	S.show_all = true
+	S.compute_visibility()
+	var view := WorldView.new()
+	view.start(S)
+	view.room = 0   # har kadrda bittadan bo'lak: eng sekin holat
+	var bad := 0
+	var checked := 0
+	var at := U.to_screen(S.starts[0].x * 32, S.starts[0].y * 32) - Vector2(450, 300)
+	for k in 260:
+		at += Vector2(-900, 420) if k == 130 else Vector2(9, 5 if k < 60 else -7)   # 130-kadrda birdan sakraydi
+		var r := Rect2(at, Vector2(900, 600))
+		view.refresh(r, 1.0)
+		if k % 13 and k != 130: continue
+		var have := {}
+		for i in view._bands.size():
+			var last := -INF
+			for s in view._band_still[i]:
+				have[s] = true
+				if s.d < last or s.d < (view._band0 + i) * view.BAND and i > 0: bad += 1
+				last = s.d
+		for s in view._statics:
+			if not r.has_point(s.pos) or not S.explored[s.tile] or s.tree >= 0 and not S.tree_up(s.tile, s.tree): continue
+			checked += 1
+			if not have.has(s): bad += 1
+	ok(checked > 200 and bad == 0, "yaqin atrof: %d tadan %d tasi yo'q yoki o'rnida emas" % [checked, bad])
+	view.free()
+	S.close()
+
+## Kadrlar kechiksa ko'rinish yengillashadi, tinchlansa qaytadi; sozlama o'zgarmaydi
+func ravonlik() -> void:
+	var m := preload("res://scripts/main.gd").new()
+	m.S = Sim.new(79, 64, 0, "normal")
+	m.menu.visible = false
+	m.world.quality = 2
+	for k in 300: m._pace(1 / 25.0)
+	ok(m.world.ease_ == 2, "kechikkan kadrlarda yengillashmadi: %d" % m.world.ease_)
+	for k in 60 * 40: m._pace(1 / 75.0)
+	ok(m.world.ease_ == 0 and m.world.quality == 2, "tinchlangach qaytmadi: %d" % m.world.ease_)
+	m.S.close()
+	m.free()
+
 func tuman_ruda() -> void:
 	var S := Sim.new(77, 160, 0, "normal", "", "", true, true, 3, _lobby(8, range(8)))
 	# tuman: bo'laklab yangilangani to'liq hisoblanganiga teng; ruda ro'yxati ham

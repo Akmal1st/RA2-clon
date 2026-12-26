@@ -187,6 +187,14 @@ vec3 grain(vec3 col, ivec2 p, int t, vec4 a, vec4 b) {
 		if (b.g > 0.6 && (p.x + p.y * 2) % 4 == 0 && k > 0.45) col *= 0.88;                 // beda to'plari
 		float worn = smoothstep(0.7, 0.72, a.g) * smoothstep(0.5, 0.52, a.r);                // siyqalangan yer
 		if (worn > 0.0) col = mix(col, sand[0] * (k > 0.86 ? 1.18 : k < 0.12 ? 0.8 : 1.0), worn * (hash(p.x / 2, p.y, 47) > 0.25 ? 0.42 : 0.12));
+		// o't tutamlari: uch tola, uchi yorug', tagida soya; zichligi joyiga qarab o'zgaradi
+		ivec2 g = p / ivec2(9, 7);
+		if (tufts > 0.0 && worn < 0.5 && hash(g.x, g.y, 121) < 0.08 + 0.62 * smoothstep(0.35, 0.7, b.g)) {
+			ivec2 q = p - g * ivec2(9, 7) - ivec2(2 + int(hash(g.x, g.y, 122) * 5.0), 5);
+			int x = abs(q.x), up = -q.y, tall = 2 + int(hash(g.x, g.y, 123) * 3.0);
+			if (up >= 0 && ((x == 0 && up < tall) || (x == 1 && up < 2) || (x == 2 && up == 2 && tall > 2))) col *= up >= 2 ? 1.2 : 1.07;
+			else if (up == -1 && x < 2) col *= 0.82;
+		}
 	} else if (t == 4) {
 		col *= h > 0.88 ? 1.1 : h < 0.14 ? 0.86 : 1.0;
 		if (k > 0.93) col = mix(col, sand[0], 0.4);                                          // xazon
@@ -270,7 +278,9 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 	else if (t == 1) {
 		// tosh yotqizilgan maydon, orasidan maysa (qishda qor) ko'rinadi
 		paved = smoothstep(0.0, 0.02, n1 + hb * 0.12 - slab);
-		vec3 st = sand[1] * (0.84 + 0.32 * hb);
+		float hu = hash(int(floor(bx)), int(row), 131);
+		vec3 st = sand[1] * (0.84 + 0.32 * hb) * mix(vec3(1.05, 0.98, 0.9), vec3(0.92, 0.99, 1.07), hu);   // har tosh o'z tusida
+		if (hu > 0.93) st *= 0.8;                                                             // cho'kkan tosh
 		vec2 f = vec2(fract(bx) * 16.0, fract(j.y / 11.0) * 11.0);
 		float gap = min(min(f.x, 16.0 - f.x), min(f.y, 11.0 - f.y));
 		// toshning dog'i, yorig'i, uchgan burchagi va pastki soyasi
@@ -279,6 +289,7 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 		if (hc < 0.24 && abs(f.x - 4.0 - hc * 30.0 - (f.y - 5.0) * (hc < 0.12 ? 0.7 : -0.6) - (a.b - 0.5) * 5.0) < 0.5) st = mix(st, ink, 0.5);
 		if (hc > 0.8 && min(f.x, 16.0 - f.x) + min(f.y, 11.0 - f.y) < 3.6) gap = 0.0;
 		vec3 seam = n2 > 0.52 ? mix(grass[0], ink, 0.25) : mix(st, ink, 0.72);                // choklarda mox
+		if (n1 < slab + 0.05 && hash(p.x / 2, p.y / 2, 132) > 0.55 && gap < 4.5) st = mix(st, grass[1] * 0.92, 0.75);   // cheti maysaga singgan
 		if (n2 > 0.6 && gap < 1.9 && hp > 0.45) st = mix(st, grass[1], 0.7);
 		st = mix(seam, mix(st, sand[2], f.y < 2.2 || f.x < 2.2 ? 0.7 : 0.0), smoothstep(0.25, 0.95, gap));
 		col = mix(blot(grass, v - 0.06), st, paved);
@@ -322,7 +333,18 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 	if (t != 2) {
 		sea = 1.0;
 		col *= 0.95 + 0.1 * a.r;
-		if (t != 6) col = grain(col, p, t == 1 && paved < 0.5 ? 0 : t, a, b);
+		if (t != 6) {
+			// yer notekisligi: quyoshga qaragan yon yorug'roq, teskarisi to'qroq (piksel-art pog'onalari bilan)
+			vec2 lean = s - vec2(fall.x - fall.y, (fall.x + fall.y) * 0.5) * 6.0;
+			vec4 a2 = texture(noise_l, vec2(lean.x * 3.0 + lean.y * 2.0, lean.y * 4.0 - lean.x) / 1280.0);
+			float rel = (a.r - a2.r) * 1.5 + (a.g - a2.g) * (t == 1 ? 0.12 : 0.3);
+			col *= 1.0 + clamp(floor(rel / 0.035 + 0.5) * 0.035, -0.14, 0.12);
+			// tuslar: qurigan va serob joylar (qor oqligicha qoladi)
+			float live = clamp((grass[1].g - grass[1].b) * 4.0, 0.0, 1.0);
+			if (t == 0 || t == 4) col = mix(col, col * vec3(1.13, 1.02, 0.78), smoothstep(0.56, 0.72, b.r) * 0.55 * live);
+			if (t == 0 || t == 4) col = mix(col, col * vec3(0.86, 0.98, 1.04), smoothstep(0.56, 0.72, 1.0 - b.r) * 0.6 * live);
+			col = grain(col, p, t == 1 && paved < 0.5 ? 0 : t, a, b);
+		}
 		if (t != t0 || sand_d < 20.0) m = 0;
 		if (m == 1) col = min(vec3(1.0), col * (t == 0 || t == 4 ? 1.2 : 1.12));
 		else if (m == 2) col = mix(col, ink, 0.34);

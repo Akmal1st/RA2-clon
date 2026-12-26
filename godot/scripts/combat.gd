@@ -473,7 +473,7 @@ static func _enter_or_capture(S: Sim, u: Ent, dt: float) -> void:
 		u.repath_t -= dt
 		if u.repath_t <= 0 or not u.moving():
 			u.repath_t = 1
-			S.set_path(u, b.x, b.y)
+			S.route(u, b.x, b.y)
 		S.move_along(u, dt)
 		return
 	u.dead = true   # birlik binoga kiradi (yo'qotish emas)
@@ -625,7 +625,7 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 					S.go_idle(u)
 					return
 				u.tries += 1
-				S.set_path(u, u.ox, u.oy)
+				S.route(u, u.ox, u.oy)
 			if S.move_along(u, dt) and U.hyp(u.x - u.ox, u.y - u.oy) < T * 1.5: S.go_idle(u)
 		_:
 			# qo'riqlash: nishonni quvadi, lekin joyidan juda uzoqlashmaydi
@@ -638,7 +638,7 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 			elif t:
 				if away > (u.sight + 4) * T and not _in_range(S, u, t, w):
 					u.target = 0
-					S.set_path(u, u.gx, u.gy)
+					S.route(u, u.gx, u.gy)
 				else: _engage(S, u, t, dt)
 			elif u.moving(): S.move_along(u, dt)
 			elif away > T * 2:

@@ -154,6 +154,20 @@ func unit_pair(e: Ent, time: float, walk := -1.0, dir := e.dir, tilt := 0, low :
 	if not d.has(code): d[code] = pair(_code_key(e, code))
 	return d[code]
 
+## Minora va parrak sprite'i raqam bo'yicha: har kadrda kalit yozuvi tuzilmaydi
+var _by_turn := {}   # ko'rinish -> {jamoa * 64 + yo'nalish: juftlik}
+func turret_pair(k: String, team: int, q: int) -> Array:
+	if not _by_turn.has(k): _by_turn[k] = {}
+	var d: Dictionary = _by_turn[k]
+	var code := team * 64 + q
+	if not d.has(code): d[code] = pair("ut|%s|%d|%d|1" % [k, team, q])
+	return d[code]
+
+var _rotors: Array = []
+func rotor_pair(i: int) -> Array:
+	if _rotors.is_empty(): for j in 4: _rotors.append(pair("rotor|%d" % j))
+	return _rotors[i]
+
 func _code_key(e: Ent, c: int) -> String:
 	if e.infantry: return "i|%s|%d|%d|%d" % [look(e), c >> 24, c >> 16 & 255, c >> 6 & 1023]
 	return "u|%s|%d|%d|%d|%d|%d" % [skin(e.def.get("hull", e.kind), e.owner), c >> 24, c >> 16 & 255, c >> 6 & 1023, c >> 1 & 31, c & 1]
