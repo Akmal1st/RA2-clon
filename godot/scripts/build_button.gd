@@ -46,7 +46,7 @@ func _draw() -> void:
 	draw_rect(all, Color("211d26") if _over and not locked else Color("121016"))
 	# fon: pastga qarab yorishadigan yer, rasm havoda osilib turmaydi
 	for i in 4: draw_rect(Rect2(2, 14 + i * 10, size.x - 4, size.y - 16 - i * 10), Color(0.42, 0.37, 0.5, 0.05 if locked else 0.1))
-	draw_texture_rect_region(Sprites.icons, pic, Sprites.icon_rect(kind, faction), Color(0.55, 0.53, 0.6) if locked else Color.WHITE)
+	draw_texture_rect_region(Sprites.icons, pic, Sprites.icon_rect(Sprites.skin(kind, 0, faction), DB.icon_row(0)), Color(0.55, 0.53, 0.6) if locked else Color.WHITE)
 	if progress >= 0 and not ready_:
 		var y := roundf(48 * (1 - progress))
 		draw_rect(Rect2(pic.position, Vector2(64, y)), Color(0, 0, 0, 0.6))

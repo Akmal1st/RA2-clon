@@ -4,7 +4,7 @@ extends VBoxContainer
 ## o'ngda tanlangan o'yinchining koloniya kartalari va xarita sxemasi.
 ## Qator: {faction, colony ("" — tasodifiy), difficulty, team, color, pos}; 0-qator — odam
 
-signal start(seed_: int, size: int, lobby: Array, theme: String, gen: int)
+signal start(seed_: int, size: int, lobby: Array, theme: String, gen: int, supers: bool)
 signal cancel
 
 ## Klassik RTS xaritalari hajmida: eng kichigi 74, 2 kishilik odatda 112, 4 kishilik 124, 6-8 kishilik 140-156, eng kattasi 196
@@ -20,6 +20,7 @@ var size_i := 0
 var sel := 0              # koloniyasi tanlanayotgan qator
 var time_of := "kun"      # Look.NAMES kaliti yoki "" — tasodifiy
 var land := 0             # Look.LANDS raqami yoki -1 — tasodifiy
+var supers := true        # superqurol qurish mumkinmi (hamma uchun)
 var _time: OptionButton
 var moved := false        # joylar qo'lda almashtirilgan
 var _list := VBoxContainer.new()
@@ -50,6 +51,13 @@ func _init(last: Dictionary) -> void:
 	_btn("Har kim özi uçun", func() -> void: for i in rows.size(): rows[i].team = i, tools).tooltip_text = "Hamma bir-biriga duşman"
 	_btn("Hamma sizga qarşi", func() -> void: for i in rows.size(): rows[i].team = mini(i, 1), tools).tooltip_text = "Barça raqiblar bitta jamoada"
 	_btn("İkki jamoa", func() -> void: for i in rows.size(): rows[i].team = i % 2, tools).tooltip_text = "Öyinçilar teng ikkiga bölinadi"
+	var sup := CheckBox.new()
+	sup.name = "Super"
+	sup.text = "Superqurollar"
+	sup.tooltip_text = "Orbital zarba stansiyasi va Raketa şaxtasi. Öçirilsa, hamma öyinçi va raqiblar ularni qura olmaydi"
+	sup.button_pressed = supers
+	sup.toggled.connect(func(on: bool) -> void: Snd.play("click"); supers = on)
+	left.add_child(sup)
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 340
 	main.add_child(right)
@@ -107,15 +115,19 @@ func _load(last: Dictionary) -> void:
 	size_i = saved_size(int(last.get("size", SIZES[0])))
 	for q: Dictionary in last.get("players", []):
 		rows.append({faction = int(q.faction), colony = str(q.colony), difficulty = str(q.difficulty), team = int(q.team), color = int(q.color), pos = int(q.pos)})
+	# eski tanlovda Legionning odatdagi rangi qizil edi
+	if not last.has("hues") and not rows.any(func(q: Dictionary) -> bool: return q.color == DB.HOME[1]):
+		for q in rows: if q.faction == 1 and q.color == 1: q.color = DB.HOME[1]
 	time_of = str(last.get("theme", "kun"))
 	land = clampi(int(last.get("land", 0)), -1, Look.LANDS.size() - 1)
 	if time_of != "" and not time_of in Look.times(): time_of = "kun"
+	supers = bool(last.get("supers", true))
 	moved = last.get("moved", false) and not rows.is_empty()
 	if rows.size() < 2:
 		var f := int(last.get("faction", 0))
 		var d: String = last.get("difficulty", "normal")
 		var c: String = last.get("colony", "")
-		rows = [{faction = f, colony = c, difficulty = d, team = 0, color = f, pos = 0}, {faction = 1 - f, colony = "", difficulty = d, team = 1, color = 1 - f, pos = 1}]
+		rows = [{faction = f, colony = c, difficulty = d, team = 0, color = DB.HOME[f], pos = 0}, {faction = 1 - f, colony = "", difficulty = d, team = 1, color = DB.HOME[1 - f], pos = 1}]
 	if rows[0].colony == "": rows[0].colony = DB.colonies_of(rows[0].faction)[0]
 
 func _btn(t: String, act: Callable, to: Control) -> Button:
@@ -145,7 +157,8 @@ func add() -> void:
 	if rows.size() >= MAX: return
 	var used := rows.map(func(q: Dictionary) -> int: return q.color)
 	var teams := rows.map(func(q: Dictionary) -> int: return q.team)
-	var c := 0
+	var c := DB.HOME[rows.size() % 2]
+	if c in used: c = 0
 	while c in used: c += 1
 	var t := 0
 	while t in teams: t += 1
@@ -235,7 +248,7 @@ func _row(i: int) -> void:
 		q.faction = f
 		q.colony = "" if i else DB.colonies_of(f)[0]
 		# rangi fraksiyaniki bo'lsa va narigisi bo'sh bo'lsa, u ham almashadi
-		if q.color == 1 - f and not rows.any(func(o: Dictionary) -> bool: return o.color == f): q.color = f
+		if q.color == DB.HOME[1 - f] and not rows.any(func(o: Dictionary) -> bool: return o.color == DB.HOME[f]): q.color = DB.HOME[f]
 		sel = i, 78, "Fraksiya", r)
 	var k := Button.new()
 	k.custom_minimum_size = Vector2(138, 0)
@@ -316,7 +329,7 @@ func _card(id: String) -> void:
 		var box := Rect2(Vector2.ZERO, c.size)
 		c.draw_rect(box, Color("383241") if on else Color("211d26") if over[0] else Color("121016"))
 		if id == "": c.draw_string(UiTheme.font(30), Vector2(0, 38), "?", HORIZONTAL_ALIGNMENT_CENTER, c.size.x, UiTheme.px(30), DIM)
-		else: c.draw_texture_rect_region(Sprites.icons, Rect2((c.size.x - 64) / 2, 2, 64, 48), Sprites.icon_rect(colony(id).element, rows[sel].faction))
+		else: c.draw_texture_rect_region(Sprites.icons, Rect2((c.size.x - 64) / 2, 2, 64, 48), Sprites.icon_rect(Sprites.skin(colony(id).element, 0, rows[sel].faction), 2 if rows[sel].faction else 0))
 		c.draw_string(UiTheme.font(11), Vector2(2, 64), "Tasodifiy" if id == "" else str(colony(id).name), HORIZONTAL_ALIGNMENT_CENTER, c.size.x - 4, UiTheme.px(11), GOLD if on else Color("f1e7da"))
 		c.draw_rect(box, GOLD if on else Color("b9cf4c") if over[0] else Color("352f3e"), false, 2 if on else 1))
 	c.mouse_entered.connect(func() -> void: over[0] = true; c.queue_redraw(); _describe(id))
@@ -407,7 +420,7 @@ func go() -> void:
 	var l := land if land >= 0 else int(range(Look.LANDS.size()).filter(func(k: int) -> bool: return size_i >= min_size(rows.size(), k)).pick_random())
 	var time := time_of if time_of != "" else str(Look.times().pick_random())
 	if Look.LANDS[l][2] != "": time = Look.LANDS[l][2]
-	start.emit(int(_seed.text) if _seed.text.is_valid_int() else randi_range(1, 999999), SIZES[size_i], list, time, 3 + l)
+	start.emit(int(_seed.text) if _seed.text.is_valid_int() else randi_range(1, 999999), SIZES[size_i], list, time, 3 + l, supers)
 
 func memory() -> Dictionary:
-	return {size = SIZES[size_i], theme = time_of, land = land, players = rows.duplicate(true), moved = moved}
+	return {size = SIZES[size_i], theme = time_of, land = land, players = rows.duplicate(true), moved = moved, supers = supers, hues = 2}

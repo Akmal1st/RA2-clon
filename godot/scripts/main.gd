@@ -309,9 +309,10 @@ func launch(make: Callable, then := Callable()) -> void:
 	_wait_text.visible = true
 	_wait_text.text = "Xarita tayyorlanmoqda"
 
-func make_battle(seed_: int, size: int, list: Array, theme: String, gen: int) -> Sim:
+func make_battle(seed_: int, size: int, list: Array, theme: String, gen: int, supers := true) -> Sim:
 	var sim := Sim.new(seed_, size, int(list[0].faction), "normal", list[0].colony, "", true, true, gen, list)
 	sim.theme = theme
+	sim.supers = supers
 	return sim
 
 func new_battle(seed_: int, size: int, list: Array, theme := "kun", gen := 3) -> void:

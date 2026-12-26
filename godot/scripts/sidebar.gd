@@ -48,6 +48,7 @@ var _sel_key := 0         # tanlov o'zgarganini bilish uchun
 var _cells: Array[Array] = []   # ma'lumot oynasidagi bosiladigan joylar: [Rect2, tur yoki "miner"]
 var _money := 0.0         # ko'rinayotgan pul: haqiqiysiga asta yetadi
 var _earned: Array[Vector2] = []   # oxirgi daqiqa: (vaqt, jami topilgan pul)
+var _seen := {}          # atrofidagi suvi tekshirilgan o'z binolari
 var _hover := ""          # ustida sichqoncha turgan ikonka
 var tool := ""            # yoniq rejim, main.gd beradi
 var _tool_btn := {}
@@ -174,12 +175,15 @@ func start(sim: Sim) -> void:
 	var lists := UNIT_TABS.duplicate()
 	lists.building = DB.c.BUILD_ORDER
 	lists.defense = DB.c.DEFENSE_ORDER
+	_seen.clear()
 	for t: String in lists:
 		for k: String in lists[t]:
 			var d := DB.def_of(k)
 			if (d.has("faction") and int(d.faction) != S.faction) or (d.has("colony") and d.colony != S.players[0].colony): continue
+			if d.has("superweapon") and not S.supers: continue
 			var b := BuildButton.new(k, S.faction)
 			b.set_meta("tab", t)
+			b.set_meta("off", not S.possible(k))
 			b.pressed.connect(func(kind: String, btn: int, shift: bool) -> void:
 				_set_hover(kind)
 				build_clicked.emit(kind, btn, shift))
@@ -196,7 +200,7 @@ func _process(_dt: float) -> void:
 		var at: Control = _btn.get(_hover, _grid)
 		card.point(_hover, 0, Vector2(x, at.get_global_rect().get_center().y))
 	elif _sel.size() == 1 and _info.is_visible_in_tree() and _info.get_global_rect().has_point(get_global_mouse_position()):
-		card.point(_sel[0].kind, _sel[0].owner, Vector2(x, _info.global_position.y))
+		card.point(_sel[0].kind, _sel[0].owner, Vector2(x, _info.global_position.y), _sel[0].side)
 	else: card.point("", 0, Vector2.ZERO)
 
 func _set_hover(k: String) -> void:
@@ -206,8 +210,23 @@ func set_tab(t: String) -> void:
 	tab = t
 	_hover = ""
 	for k: String in _tab_btn: _tab_btn[k].set_pressed_no_signal(k == t)
-	for k: String in _btn: _btn[k].visible = _btn[k].get_meta("tab") == t
+	for k: String in _btn: _btn[k].visible = _btn[k].get_meta("tab") == t and not _btn[k].get_meta("off")
 	_grid.get_parent().queue_redraw()
+
+## Baza kengayib suvga yetsa (yangi yoki egallangan bino orqali), yashirilgan suv inshootlari va kemalar panelga qaytadi
+func _find_water() -> void:
+	var off := _btn.keys().filter(func(k: String) -> bool: return _btn[k].get_meta("off"))
+	if off.is_empty(): return
+	for e in S.entities:
+		if e.is_unit or e.dead or e.owner != 0 or e.built < 1 or _seen.has(e.id): continue
+		_seen[e.id] = true
+		var found := false
+		for k: String in off:
+			if S.possible(k, 0, e) or e.kind == DB.c.PRODUCER.naval:
+				_btn[k].set_meta("off", false)
+				found = true
+		if found: set_tab(tab)
+		return   # bir yangilashda bitta bino: kadr cho'zilmasin
 
 ## Tanlangan zavodning bo'limi ochiladi (faqat tanlov o'zgarganda, keyin o'yinchi boshqasiga o'ta oladi)
 func _follow(sel: Array[Ent]) -> void:
@@ -249,7 +268,7 @@ func _unlocks(kind: String) -> String:
 	for src: Dictionary in [DB.buildings, DB.units]:
 		for k: String in src:
 			var d: Dictionary = src[k]
-			if kind in d.req and _btn.has(k): names.append(d.name)
+			if kind in d.req and _btn.has(k) and not _btn[k].get_meta("off"): names.append(d.name)
 	return "" if names.is_empty() else "\nOçadi: " + ", ".join(names)
 
 func own_super() -> Ent:
@@ -260,6 +279,7 @@ func own_super() -> Ent:
 func refresh(selected: Array[Ent]) -> void:
 	var p := S.players[0]
 	_follow(selected)
+	_find_water()
 	_money = p.credits if absf(p.credits - _money) < 3 else lerpf(_money, p.credits, 0.4)
 	if _earned.is_empty() or S.time - _earned[-1].x >= 5: _earned.append(Vector2(S.time, p.stats.harvested))
 	while _earned.size() > 1 and S.time - _earned[1].x > 60: _earned.pop_front()
@@ -355,24 +375,24 @@ func _draw_bar() -> void:
 	_bar.draw_rect(Rect2(r.position.x + r.size.x * p.power_used / m - 2, 2, 2, 12), Color("ffe09a"))
 	_str(_bar, Vector2(_bar.size.x - 64, 13), "%d/%d" % [p.power, p.power_used], 12, c if p.low_power else TEXT, 64, HORIZONTAL_ALIGNMENT_RIGHT)
 
-func _pic(k: String, owner_id: int, r: Rect2) -> void:
-	picture(_info, k, owner_id, r)
+func _pic(k: String, owner_id: int, r: Rect2, side := -1) -> void:
+	picture(_info, k, owner_id, r, side)
 
 ## Kichik rasm (qurilish ikonkasi); atlasda yo'q obyektlar uchun umumiy belgi
-static func picture(on: CanvasItem, k: String, owner_id: int, r: Rect2) -> void:
+static func picture(on: CanvasItem, k: String, owner_id: int, r: Rect2, side := -1) -> void:
 	on.draw_rect(r.grow(1), Color("40394a"))
 	on.draw_rect(r, Color("121016"))
 	var d := DB.def_of(k)
 	if d.has("pilot"):
 		# robot + mashina: mashina rasmi, burchagida robot
 		var team := DB.icon_row(owner_id)
-		on.draw_texture_rect_region(Sprites.icons, r, Sprites.icon_rect(d.hull, team))
-		on.draw_texture_rect_region(Sprites.icons, Rect2(r.position, r.size * 0.55), Sprites.icon_rect(d.pilot, team))
+		on.draw_texture_rect_region(Sprites.icons, r, Sprites.icon_rect(Sprites.skin(d.hull, owner_id), team))
+		on.draw_texture_rect_region(Sprites.icons, Rect2(r.position, r.size * 0.55), Sprites.icon_rect(Sprites.skin(d.pilot, owner_id), team))
 		return
-	if k in Sprites.ui.icons: on.draw_texture_rect_region(Sprites.icons, r, Sprites.icon_rect(k, DB.icon_row(owner_id)))
+	if k in Sprites.ui.icons: on.draw_texture_rect_region(Sprites.icons, r, Sprites.icon_rect(Sprites.skin(k, owner_id, side), DB.icon_row(owner_id)))
 	else:
 		# qurib bo'lmaydigan obyekt (ştab, neft, fuqaro binosi): dunyodagi rasmining kichigi
-		var t := Sprites.thumb(k, owner_id, Vector2i(r.size))
+		var t := Sprites.thumb(k, owner_id, Vector2i(r.size), side)
 		if t: on.draw_texture(t, (r.get_center() - t.get_size() / 2).round())
 		else: Icons.put(on, "building", r.get_center() - Vector2(12, 12), 24, DIM)
 
@@ -504,7 +524,7 @@ func _draw_info() -> void:
 		return
 	var e := _sel[0]
 	# uzun nomlar ham sig'sin: nom butun enida, rasm uning ostida
-	_pic(e.kind, e.owner, Rect2(4, 19, 64, 48) if _info.size.y > 70 else Rect2(4, 19, 53, 40))
+	_pic(e.kind, e.owner, Rect2(4, 19, 64, 48) if _info.size.y > 70 else Rect2(4, 19, 53, 40), e.side)
 	var x := 74.0
 	_str(_info, Vector2(9, 14), e.def.name, 11, TEXT)
 	var f := clampf(e.hp / e.max_hp, 0, 1)

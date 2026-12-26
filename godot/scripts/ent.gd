@@ -109,6 +109,7 @@ var built := 1.0
 var floors := 1
 var seen := false         # o'yinchi ko'rgan
 var coast := false
+var side := -1            # egallangan binoning asl fraksiyasi: ko'rinishi o'zgarmaydi (-1 — eganiki)
 var afloat := false       # suv ustida, ponton ustiga qurilgan
 var repairing := false
 var rally := Vector2.INF

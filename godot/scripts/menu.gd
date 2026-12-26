@@ -228,10 +228,10 @@ func _new_page() -> void:
 	_title("Tezkor jang")
 	var l := Lobby.new(m.settings.get("last", {}))
 	l.cancel.connect(back)
-	l.start.connect(func(n: int, size_: int, list: Array, theme: String, gen: int) -> void:
+	l.start.connect(func(n: int, size_: int, list: Array, theme: String, gen: int, supers: bool) -> void:
 		m.settings.last = l.memory()
 		Store.write("settings", m.settings)
-		m.launch(m.make_battle.bind(n, size_, list, theme, gen), m.first_tip))
+		m.launch(m.make_battle.bind(n, size_, list, theme, gen, supers), m.first_tip))
 	_box.add_child(l)
 
 func _campaign_page() -> void:
@@ -505,7 +505,7 @@ func _end_page() -> void:
 		_button("Yangi jang", open.bind("new"), r)
 		_button("Şu xaritada qayta", func() -> void: 
 			if S.lobby.is_empty(): m.new_game(S.seed_, S.size, S.faction, S.difficulty, S.players[0].colony)
-			else: m.launch(m.make_battle.bind(S.seed_, S.size, S.lobby, S.theme, S.gen), m.first_tip), r, true)
+			else: m.launch(m.make_battle.bind(S.seed_, S.size, S.lobby, S.theme, S.gen, S.supers), m.first_tip), r, true)
 		return
 	_button("Kampaniya", open.bind("campaign"), r)
 	var nx := Campaign.next(id) if win else {}

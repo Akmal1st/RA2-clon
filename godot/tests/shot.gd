@@ -231,11 +231,17 @@ func _menus() -> void:
 	_shot("lobbi_orol")
 	kinds.select(1)
 	kinds.item_selected.emit(1)
+	var sup: CheckBox = lb.find_child("Super", true, false)
+	await _wait(0.1)
+	await _click(MOUSE_BUTTON_LEFT, sup.global_position + Vector2(12, sup.size.y / 2))
+	ok(not lb.supers, "superqurollar o'chirildi")
 	lb.go()
 	await _wait(0.6)
 	while m._job >= 0: await get_tree().process_frame
 	ok(m.S != null and m.S.sides.size() == 3 and m.S.size == 124 and m.S.gen == 4 and m.S.theme == "chol", "uch tomonli jang cho'lda boshlandi")
 	ok(m.settings.last.players.size() == 3 and m.settings.last.land == 1, "tanlov eslab qolindi")
+	ok(not m.S.supers and not m.settings.last.supers and not m.side._btn.has("orbital") and not m.side._btn.has("missile"), "superqurolsiz jang: panelda ham yo'q")
+	ok(m.side._btn.shipyard.visible == m.S.possible("shipyard") and m.side._btn.factory.visible, "qurib bo'lmaydigan bino panelda yo'q")
 	_shot("uch_tomon")
 	for q in ["campaign", "stats", "help", "new", "pause", "settings", "load"]:
 		m.menu.open(q)

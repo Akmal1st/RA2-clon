@@ -30,6 +30,7 @@ func _ready() -> void:
 	sheet = ImageTexture.create_from_image(white)
 	DB.team_mat.set_shader_parameter("pages", pages)
 	models = d.models
+	for k: String in models: if k.ends_with("_l"): _skins[k.trim_suffix("_l")] = k
 	ui = JSON.parse_string(FileAccess.get_file_as_string("res://data/ui.json"))
 	fx_tex = load("res://data/fx.png")
 	icons = load("res://data/icons.png")
@@ -83,6 +84,14 @@ func _mk(v: Variant, rects: Array) -> Spr:
 	s.off = Vector2(-v[1], -v[2])
 	return s
 
+## Fraksiya ko'rinishi: Legion obyektlarining o'z modeli bor (`<tur>_l`, tools/godot-legion.js); side — egallangan binoning asl fraksiyasi
+var _skins := {}
+func skin(kind: String, owner_id: int, side := -1) -> String:
+	return _skins.get(kind, kind) if (side if side >= 0 else int(DB.styles[owner_id])) == 1 else kind
+
+func look(e: Ent) -> String:
+	return skin(e.kind, e.owner, e.side)
+
 func has(k: String) -> bool:
 	return _s.has(k)
 
@@ -91,7 +100,8 @@ func pair(k: String) -> Array:
 
 var _thumbs := {}
 ## Binoning kichraytirilgan rasmi (aylanadigan qismi bilan); bunday bino bo'lmasa null
-func thumb(kind: String, owner_id: int, box: Vector2i) -> Texture2D:
+func thumb(kind: String, owner_id: int, box: Vector2i, side := -1) -> Texture2D:
+	kind = skin(kind, owner_id, side)
 	var team := DB.team_id(owner_id)
 	var hue := DB.tint(owner_id) - 1 if team == 0 else 0
 	var key := "%s|%d|%d|%s" % [kind, team, hue, box]
@@ -138,14 +148,15 @@ func unit_key(e: Ent, time: float, walk := -1.0, dir := e.dir, tilt := 0, low :=
 var _by_code := {}   # tur -> {kod: [Spr, soya]}
 func unit_pair(e: Ent, time: float, walk := -1.0, dir := e.dir, tilt := 0, low := e.landed) -> Array:
 	var code := _unit_code(e, time, walk, dir, tilt, low)
-	if not _by_code.has(e.kind): _by_code[e.kind] = {}
-	var d: Dictionary = _by_code[e.kind]
+	var k := look(e)
+	if not _by_code.has(k): _by_code[k] = {}
+	var d: Dictionary = _by_code[k]
 	if not d.has(code): d[code] = pair(_code_key(e, code))
 	return d[code]
 
 func _code_key(e: Ent, c: int) -> String:
-	if e.infantry: return "i|%s|%d|%d|%d" % [e.kind, c >> 24, c >> 16 & 255, c >> 6 & 1023]
-	return "u|%s|%d|%d|%d|%d|%d" % [e.def.get("hull", e.kind), c >> 24, c >> 16 & 255, c >> 6 & 1023, c >> 1 & 31, c & 1]
+	if e.infantry: return "i|%s|%d|%d|%d" % [look(e), c >> 24, c >> 16 & 255, c >> 6 & 1023]
+	return "u|%s|%d|%d|%d|%d|%d" % [skin(e.def.get("hull", e.kind), e.owner), c >> 24, c >> 16 & 255, c >> 6 & 1023, c >> 1 & 31, c & 1]
 
 ## Bitlar: jamoa, yo'nalish (8), kadr (10), yuk (5), havoda (1)
 func _unit_code(e: Ent, time: float, walk: float, dir: float, tilt: int, low: bool) -> int:
@@ -155,7 +166,7 @@ func _unit_code(e: Ent, time: float, walk: float, dir: float, tilt: int, low: bo
 		if e.is_air(): pose = 6 + posmod(int(time * 44) + e.id, 16)   # uchar robotning parragi turganda ham aylanadi
 		elif walk < 0 and not e.weapon.is_empty() and e.target and e.cool > e.weapon.rate * 0.78: pose = 4
 		return team | qdir(dir, 16) << 16 | pose << 6
-	var m: Dictionary = models[e.kind]
+	var m: Dictionary = models[look(e)]
 	if m.has("tilts"):
 		var spin := int(m.spin)
 		return team | qdir(dir) << 16 | (0 if low else (tilt * spin + (int(time * 24) + e.id) % spin) << 6 | 1)

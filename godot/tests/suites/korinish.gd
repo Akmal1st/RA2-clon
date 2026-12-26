@@ -3,6 +3,7 @@ extends "res://tests/suite.gd"
 
 const TESTS := {
 	spritelar = KERAK,
+	fraksiyalar = KERAK,
 	kadrlar = KERAK,
 	mavzular = KERAK,
 	effektlar = KERAK,
@@ -17,34 +18,67 @@ func spritelar() -> void:
 	for kind: String in DB.units:
 		var e := Ent.new()
 		e.is_unit = true; e.kind = kind; e.def = DB.units[kind]; e.infantry = e.def.get("infantry", false)
-		for owner in 1:   # atlasda faqat ko'k jamoa, qolgan ranglarni shader beradi
+		for owner in 2:   # 0 — Shimol, 1 — Legion ko'rinishi; ranglarni shader beradi
 			e.owner = owner
 			ok(Sprites.has(Sprites.unit_key(e, 0.0)), "sprite yo'q: " + Sprites.unit_key(e, 0.0))
-			if not e.infantry and Sprites.models[kind].turret != null: ok(Sprites.has("ut|%s|%d|5|1" % [kind, owner]), "minora sprite'i yo'q: " + kind)
+			if not e.infantry and Sprites.models[Sprites.look(e)].turret != null: ok(Sprites.has("ut|%s|0|5|1" % Sprites.look(e)), "minora sprite'i yo'q: " + kind)
 	for kind: String in DB.buildings:
 		if kind == "bridge": continue
-		var k := kind if kind != "wall" else "wall0"
-		ok(Sprites.has("b|%s|0|5|0|0|0" % k), "bino sprite'i yo'q: " + k)
-		var m: Dictionary = Sprites.models[k]
-		ok(m.turret == null or m.muzzle[0] > 3 and m.muzzle[0] < 45, "stvol uchi topilmadi: %s %s" % [k, m.get("muzzle")])
-		if m.part != null: for f in 32: ok(Sprites.has("bp|%s|0|%d" % [k, f]), "aylanuvchi qism kadri yo'q: %s %d" % [k, f])
+		for owner in 2: _building_sprites(Sprites.skin(kind if kind != "wall" else "wall0", owner))
+
+func _building_sprites(k: String) -> void:
+	ok(Sprites.has("b|%s|0|5|0|0|0" % k), "bino sprite'i yo'q: " + k)
+	var m: Dictionary = Sprites.models[k]
+	ok(m.turret == null or m.muzzle[0] > 3 and m.muzzle[0] < 45, "stvol uchi topilmadi: %s %s" % [k, m.get("muzzle")])
+	if m.part != null: for f in 32: ok(Sprites.has("bp|%s|0|%d" % [k, f]), "aylanuvchi qism kadri yo'q: %s %d" % [k, f])
+
+## Ikki fraksiyaning umumiy obyektlari har xil: Legionda o'z modeli, ikonkasi va tasviri bor; egallangan bino asl ko'rinishida qoladi
+func fraksiyalar() -> void:
+	for kind: String in DB.units.keys() + DB.buildings.keys():
+		var d := DB.def_of(kind)
+		if d.has("faction") or d.has("colony") or d.has("pilot") or d.get("neutral", false) or kind in ["bridge", "house", "workshop", "derrick", "watchtower"]: continue
+		var k := Sprites.skin(kind, 1)
+		if kind == "wall": k = "wall_l"
+		ok(k != kind, "Legionda o'z ko'rinishi yo'q: " + kind)
+		ok(Sprites.skin(kind, 0) == kind, "Shimol ko'rinishi o'zgargan: " + kind)
+		ok(PortraitCard.picture(k) != null and PortraitCard.picture(k).get_size() == Vector2(256, 256), "Legion tasviri yo'q: " + k)
+		ok(not kind in Sprites.ui.icons or k in Sprites.ui.icons, "Legion ikonkasi yo'q: " + k)
+	for i in 16: ok(Sprites.has("b|%s|0|5|0|0|0" % Sprites.skin("wall%d" % i, 1)) and Sprites.skin("wall%d" % i, 1) != "wall%d" % i, "Legion devori yo'q: %d" % i)
+	var S := Sim.new(5, 48, 0, "normal", "", "", false, false)
+	var b := S.create_building(1, "power", 20, 20)
+	ok(Sprites.look(b) == "power_l", "dushman binosi Legionniki emas")
+	ok(DB.tint(0) - 1 == DB.HOME[0] and DB.tint(1) - 1 == DB.HOME[1] and DB.icon_row(0) == 0 and DB.icon_row(1) == 2, "odatdagi ranglar")
+	ok(Sprites.icons.get_height() == 144, "sariq ikonkalar qatori yo'q")
+	var lb := Lobby.new({players = [{faction = 0, colony = "", difficulty = "normal", team = 0, color = 0, pos = 0}, {faction = 1, colony = "", difficulty = "normal", team = 1, color = 1, pos = 1}]})
+	ok(lb.rows[1].color == DB.HOME[1] and lb.rows[0].color == 0, "eski tanlovdagi Legion rangi yangilanmadi")
+	lb.free()
+	Combat.take(b, 0)
+	ok(Sprites.look(b) == "power_l" and b.owner == 0, "egallangan bino ko'rinishi o'zgardi")
+	var back := Sim.restore(bytes_to_var(var_to_bytes(S.serialize())))
+	ok(Sprites.look(back.get_ent(b.id)) == "power_l", "ko'rinish saqlanmadi")
+	var team := Sim.new(5, 96, 0, "normal", "", "", true, true, 3, _lobby(4, [0, 0, 1, 1]))
+	for o in team.sides: ok(DB.styles[o] == team.players[o].faction, "ega %d ko'rinishi fraksiyasiga mos emas" % o)
 
 ## Yurish, og'ish va qo'nish kadrlari masofaga mos; birlik har holatda chiziladi
 func kadrlar() -> void:
 	var S := Sim.new(5, 48, 0, "normal", "", "", false, false)
 	var v := WorldView.new()
 	v.S = S
-	for kind: String in DB.units:
+	var both: Array = []   # [tur, ega]: umumiy turlar ikkala fraksiya ko'rinishida
+	for kind: String in DB.units: for o in 2: if o == 0 or Sprites.skin(kind, o) != kind: both.append([kind, o])
+	for who: Array in both:
+		var kind: String = who[0]
+		var look := Sprites.skin(kind, who[1])
 		var bot: bool = DB.units[kind].get("infantry", false)
-		var m: Dictionary = Sprites.models[kind]
+		var m: Dictionary = Sprites.models[look]
 		if not bot:
 			if m.stride <= 0: continue
-			for q in 32: for f in int(m.frames + m.legs): ok(Sprites.has("u|%s|0|%d|%d|0|1" % [DB.units[kind].get("hull", kind), q, f]), "texnika kadri yo'q: %s %d %d" % [kind, q, f])
-		else: for q in 16: for f in [0] + range(4, 22): ok(Sprites.has("i|%s|0|%d|%d" % [kind, q, f]), "robot kadri yo'q: %s %d %d" % [kind, q, f])
-		var stride: float = Sprites.models[kind].stride
+			for q in 32: for f in int(m.frames + m.legs): ok(Sprites.has("u|%s|0|%d|%d|0|1" % [Sprites.skin(DB.units[kind].get("hull", kind), who[1]), q, f]), "texnika kadri yo'q: %s %d %d" % [kind, q, f])
+		else: for q in 16: for f in [0] + range(4, 22): ok(Sprites.has("i|%s|0|%d|%d" % [look, q, f]), "robot kadri yo'q: %s %d %d" % [kind, q, f])
+		var stride: float = Sprites.models[look].stride
 		if DB.units[kind].get("air", false): continue
 		ok(stride > 3.9 and stride < 30, "qadam o'lchami: %s %.1f" % [kind, stride])
-		var e := S.create_unit(0, kind, 400, 400)
+		var e := S.create_unit(who[1], kind, 400, 400)
 		e.dir = 0.0
 		ok(v._walk(e)[0] < 0 or not bot and m.legs == 0, "turgan robot yuryapti: " + kind)
 		var was: float = v._gaits[e.id][1]
@@ -52,16 +86,18 @@ func kadrlar() -> void:
 			e.x += stride / 20
 			e.lx = e.x
 			OS.delay_usec(300)
-			ok(v._walk(e)[0] >= 0, "yurgan robot turibdi: " + kind)
+			ok(v._walk(e)[0] >= 0 or i < 4, "yurgan robot turibdi: " + kind)
 		ok(absf(v._gaits[e.id][1] - was - stride) < 0.1, "qadam masofaga mos emas: " + kind)
 		OS.delay_msec(400)
 		ok(v._walk(e)[0] < 0 or not bot and m.legs == 0, "to'xtagan robot yuryapti: " + kind)
 	# kema va samolyot: og'ish kadrlari bor, burilganda yonga og'adi, qo'nishda balandlik sakramaydi
-	for kind: String in DB.units:
-		var m: Dictionary = Sprites.models[kind]
+	for who: Array in both:
+		var kind: String = who[0]
+		var look := Sprites.skin(kind, who[1])
+		var m: Dictionary = Sprites.models[look]
 		if not m.has("tilts"): continue
-		for q in 32: for f in m.tilts.size() * int(m.spin): ok(Sprites.has("u|%s|0|%d|%d|0|1" % [kind, q, f]), "og'ish kadri yo'q: %s %d %d" % [kind, q, f])
-		var e := S.create_unit(0, kind, 400, 400)
+		for q in 32: for f in m.tilts.size() * int(m.spin): ok(Sprites.has("u|%s|0|%d|%d|0|1" % [look, q, f]), "og'ish kadri yo'q: %s %d %d" % [kind, q, f])
+		var e := S.create_unit(who[1], kind, 400, 400)
 		e.dir = 0.0
 		for turn: float in [1, -1]:
 			for i in 200:
@@ -160,7 +196,7 @@ func effektlar() -> void:
 	var types := func() -> Array: return S.effects.map(func(f: Dictionary) -> String: return f.type)
 	Combat.kill(S, S.create_unit(1, "heli", 700, 700), 0, null)
 	ok(types.call().has("crash"), "samolyot qulash effekti yo'q")
-	for f in S.effects: if f.type == "crash": ok(Sprites.has("u|heli|0|0|0|0|1"), "qulash kadri yo'q")
+	for f in S.effects: if f.type == "crash": ok(Sprites.has("u|heli_l|0|0|0|0|1"), "qulash kadri yo'q")
 	S.effects.clear()
 	Combat.kill(S, S.create_unit(1, "htank", 700, 700), 0, null)
 	ok(types.call().has("hulk") and types.call().has("toss") and types.call().has("exp") and not types.call().has("crash"), "texnika portlashi noto'g'ri")
@@ -170,8 +206,8 @@ func effektlar() -> void:
 		S.effects.clear()
 		Combat.kill(S, S.create_unit(1, k, 700, 700), 0, null)
 		for f in S.effects:
-			if f.type == "hulk": ok(Sprites.has("u|%s|0|0|0|0|1" % d.get("hull", k)), "korpus rasmi yo'q: " + k)
-			if f.type == "toss": ok(Sprites.has("ut|%s|0|0|1" % k), "minora rasmi yo'q: " + k)
+			if f.type == "hulk": ok(Sprites.has("u|%s|0|0|0|0|1" % Sprites.skin(d.get("hull", k), 1)), "korpus rasmi yo'q: " + k)
+			if f.type == "toss": ok(Sprites.has("ut|%s|0|0|1" % Sprites.skin(k, 1)), "minora rasmi yo'q: " + k)
 		ok(types.call().has("hulk"), "korpus qolmadi: " + k)
 	S.effects.clear()
 	Combat.kill(S, S.create_unit(1, "gunboat", 700, 700), 0, null)

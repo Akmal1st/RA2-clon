@@ -24,6 +24,7 @@ var domes: Array[Ent] = [] # Gumbaz mashinalari (har qadamda yangilanadi)
 var rival: AI = null       # sinov: o'yinchi o'rnida o'ynaydigan ikkinchi AI
 var projectiles: Array[Dictionary] = []
 var effects: Array[Dictionary] = []     # {type, x, y, z, t, dur, r, ...}: faqat ko'rinish uchun
+var supers := true                      # superqurollar yoqilgan (Tezkor jang sahifasida tanlanadi)
 var strikes: Array[Dictionary] = []     # superqurol zarbalari
 var ruins: Array[Dictionary] = []       # buzilgan ko'priklar
 var events: Array[Dictionary] = []      # {type, text, x, y}: interfeys o'qib tozalaydi
@@ -112,6 +113,7 @@ func _join_lobby() -> void:
 	sides.clear()
 	team = PackedInt32Array()
 	var tints: Array = []
+	var looks: Array = []
 	var levels: Array = DB.c.DIFFICULTY.keys()
 	difficulty = levels[0]
 	for i in lobby.size():
@@ -120,20 +122,23 @@ func _join_lobby() -> void:
 			players.append(Player.new(2, difficulty, 2, ""))
 			team.append(-1)
 			tints.append(-1)
+			looks.append(-1)
 		var o := owner_at(i)
 		players.append(Player.new(o, q.difficulty, int(q.faction), q.colony))
 		sides.append(o)
 		team.append(int(q.team))
 		tints.append(int(q.color))
+		looks.append(int(q.faction))
 		if i and int(q.team) != int(lobby[0].team) and levels.find(q.difficulty) > levels.find(difficulty): difficulty = q.difficulty
 	if players.size() < 3:
 		players.append(Player.new(2, difficulty, 2, ""))
 		team.append(-1)
 		tints.append(-1)
+		looks.append(-1)
 	players[0].level = difficulty
 	faction = players[0].faction
 	slots = slots_for(lobby.size())
-	DB.set_teams(tints)
+	DB.set_teams(tints, looks)
 
 ## Xarita joylari -> egalar bo'yicha (neytral uchun xaritadan tashqaridagi nuqta)
 func _seats(spots: Array[Vector2i]) -> Array[Vector2i]:
@@ -181,7 +186,7 @@ static func for_mission(m: Dictionary, p_difficulty: String) -> Sim:
 
 # ---------- Saqlash ----------
 const SAVE_V := 1
-const SAVED: Array[String] = ["felled", "wood_hp", "theme", "time", "next_id", "ore", "explored", "mission", "ruins", "strikes", "projectiles", "last_alert", "_rep_t", "_vis_t", "_well_t", "_win_t"]
+const SAVED: Array[String] = ["felled", "wood_hp", "theme", "time", "next_id", "ore", "explored", "mission", "ruins", "strikes", "projectiles", "last_alert", "_rep_t", "_vis_t", "_well_t", "_win_t", "supers"]
 static var _props := {}
 
 static func _prop_names(o: Object, skip: Array) -> Array:
@@ -421,8 +426,33 @@ func why_not(kind: String, tx: int, ty: int, owner := 2, near_base := false, ign
 		if e.is_unit and not e.dead and e.id != ignore_unit and e.mode != Pathfinder.AIR and r.has_point(Vector2(e.x, e.y)): return "Bu yerda birlik turibdi"
 	return ""
 
-## Bino yonidan boshlanadigan yaxlit ochiq suv (YARD_WATER gacha sanaladi)
-func _open_water(tx: int, ty: int, bw: int, bh: int) -> int:
+## Bazadan shuncha katakdagi suv "o'ziniki" hisoblanadi (raqib ham shunday o'ylaydi)
+const HOME_WATER := 14
+
+## Shu jangda qurilishi (yoki chiqarilishi) mumkinmi: superqurol o'chirilgan bo'lsa yoki suv inshooti uchun baza yonida suv bo'lmasa, yo'q.
+## Panel bunday tugmalarni ko'rsatmaydi. b — bazani kengaytirgan bino: suvga shu orqali yetilsa, tugma keyin ham ochiladi
+func possible(kind: String, owner := 0, b: Ent = null) -> bool:
+	var d := DB.def_of(kind)
+	if d.has("superweapon") and not supers: return false
+	if Economy.cat_of(kind) == "naval": return possible(DB.c.PRODUCER.naval, owner, b)
+	var naval: bool = d.get("naval", false)
+	if not naval and not d.get("coastal", false): return true
+	var bw := int(d.w)
+	var bh := int(d.h)
+	var c := starts[0 if owner == 0 else sides.find(owner)] if b == null else Vector2i(tile_of(b.x, b.y) % W, tile_of(b.x, b.y) / W)
+	var r := HOME_WATER
+	for y in range(maxi(0, c.y - r), mini(H - bh, c.y + r) + 1): for x in range(maxi(0, c.x - r), mini(W - bw, c.x + r) + 1):
+		if terrain[y * W + x] != U.Ter.WATER or not _all_water(x, y, bw, bh): continue
+		if b != null and not _near_own_base(owner, x, y, bw, bh, 8): continue
+		if not naval or _open_water(x, y, bw, bh, true) >= YARD_WATER: return true
+	return false
+
+func _all_water(tx: int, ty: int, bw: int, bh: int) -> bool:
+	for y in range(ty, ty + bh): for x in range(tx, tx + bw): if terrain[y * W + x] != U.Ter.WATER: return false
+	return true
+
+## Bino yonidan boshlanadigan yaxlit ochiq suv (YARD_WATER gacha sanaladi); bare — binolar hisobga olinmaydi
+func _open_water(tx: int, ty: int, bw: int, bh: int, bare := false) -> int:
 	var foot := Rect2i(tx, ty, bw, bh)
 	var best := 0
 	var seen := {}
@@ -435,7 +465,7 @@ func _open_water(tx: int, ty: int, bw: int, bh: int) -> int:
 				if c.x < 0 or c.y < 0 or c.x >= W or c.y >= H or foot.has_point(c) or seen.has(c): continue
 				seen[c] = true
 				var i := c.y * W + c.x
-				if terrain[i] != U.Ter.WATER or bld[i]: continue
+				if terrain[i] != U.Ter.WATER or (bld[i] and not bare): continue
 				n += 1
 				for q: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: todo.append(c + q)
 			best = maxi(best, n)

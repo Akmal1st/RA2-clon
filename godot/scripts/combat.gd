@@ -371,7 +371,7 @@ static func kill(S: Sim, e: Ent, killer: int, src: Ent) -> void:
 	if enemy and e.kind != "wall" and e.owner != 2: S.players[killer].stats.buildings_destroyed += 1
 	for k in e.w * e.h + 2: S.fx("exp", (e.tx + randf() * e.w) * T, (e.ty + randf() * e.h) * T, 0.9, 18 + randf() * 14, 0, -randf() * 0.6)
 	if e.kind != "wall" and e.kind != "bridge" and e.built >= 1:
-		S.fx("ruin", e.x, e.y, 1.1).merge({team = e.owner, kind = e.kind, floors = e.floors})
+		S.fx("ruin", e.x, e.y, 1.1).merge({team = e.owner, kind = e.kind, floors = e.floors, side = e.side})
 		S.fx("plume", e.x, e.y, 4, maxi(e.w, e.h) * 9.0)
 	S.fx("scorch", e.x, e.y, 30, maxi(e.w, e.h) * T * 0.6)
 	S.sound("crumble" if e.kind == "wall" else "bigboom", e.x, e.y)
@@ -396,6 +396,7 @@ static func evacuate(S: Sim, b: Ent) -> void:
 
 ## Bino yangi egaga o'tadi
 static func take(b: Ent, owner: int) -> void:
+	if b.side < 0 and b.owner != 2: b.side = DB.styles[b.owner]
 	b.owner = owner
 	b.repairing = false
 	b.target = 0

@@ -76,7 +76,8 @@ module.exports = (TB) => {
   // Yurish: amp — oyoq oldinga/orqaga qancha boradi, duty — siklning yerda turadigan ulushi, lift — ko'tarilishi, hop — gavda tebranishi
   const GAIT = { rifle: [4.4, 0.42, 2.8, 0.7], grenad: [4.2, 0.46, 2.4, 0.6], shadow: [4.7, 0.4, 3, 0.7], guard: [4.1, 0.5, 2.2, 0.6], rocket: [3.3, 0.5, 2, 0.35], sniper: [3.4, 0.58, 2, 0.3], scorpion: [2.9, 0.5, 1.8, 0.2] };
   const ROLL = 3.3;   // muhandis sharining radiusi: bir sikl — bir aylanish
-  V.stride = (kind) => 0.95 * (GAIT[kind] ? 2 * GAIT[kind][0] / GAIT[kind][1] : kind === 'engineer' ? TAU * ROLL : 0);   // 0.95 — bir model birligi o'yinda necha piksel (scale 0.475, ikki voksel yarimtasi)
+  const STRIDE = {};   // zanjirli robotlar (godot-legion.js)
+  V.stride = (kind) => 0.95 * (GAIT[kind] ? 2 * GAIT[kind][0] / GAIT[kind][1] : kind === 'engineer' ? TAU * ROLL : STRIDE[kind] || 0);   // 0.95 — bir model birligi o'yinda necha piksel (scale 0.475, ikki voksel yarimtasi)
   // walk: {p: 0..1} — yurish, son — turgan yoki yiqilgan holat. [x, z] — oyoqning siljishi
   const step = (kind, walk, off) => {
     const [amp, duty, lift] = GAIT[kind], p = (((walk.p + off) % 1) + 1) % 1; if (p < duty) return [amp * (1 - 2 * p / duty), 0];
@@ -319,4 +320,5 @@ module.exports = (TB) => {
   V.inf = (kind, pose) => {
     const key = kind + pose + (TB.FINE || 0); if (!made.has(key)) made.set(key, (pose === 5 ? wreck(kind) : DEF[kind](kind, pose > 5 ? { p: (pose - 6) / 16 } : 0, pose === 4, false, pose)).m); return made.get(key);
   };
+  return { Bot, claw, step, hop, GAIT, STRIDE, FALL, mix, gunFire, DEF };
 };

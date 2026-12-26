@@ -9,6 +9,7 @@ const TESTS := {
 	nuqtalar = KERAK,
 	egallangan_joy = KERAK,
 	aerodrom = KERAK,
+	qurib_bolmaydigan = KERAK,
 	boy_ruda = KERAK,
 	ponton = KERAK,
 	devor = KERAK,
@@ -335,3 +336,48 @@ func aerodrom() -> void:
 		for k: String in ["tech", "htank", "arty"]: ok(Economy.blocked(S, 0, k) == "", "%s ochilmadi (eski: %s)" % [k, old])
 		ok((Economy.blocked(S, 0, "heli") == "") == not old, "vertolyot faqat Aerodromdan")
 		ok(Economy.plane_room(S, 0) == (0 if old else 4), "samolyot joyi")
+
+## Shu xaritada qurib bo'lmaydigan bino paneldan yo'qoladi; superqurollar o'chirilsa hech kim qurolmaydi, tanlov saqlanadi
+func qurib_bolmaydigan() -> void:
+	var hidden := 0
+	for q: Array in [[3, 74], [5, 74], [6, 96], [4, 74], [4, 96]]:
+		for seed_ in [97, 194]:
+			var S := Sim.new(seed_, q[1], 0, "normal", "", "", true, true, q[0])
+			var yes := S.possible("shipyard")
+			ok(S.possible("gunboat") == yes, "kema zavod bilan birga")
+			if q[0] != 4: ok(yes, "suvli xaritada kema bor (tur %d)" % q[0])
+			elif not yes: hidden += 1
+			ok(S.possible("factory") and S.possible("ltank") and S.possible("heli"), "quruqlik va havo doim bor")
+			S.close()
+	ok(hidden >= 2, "cho'lda kemalar yashirilmadi: %d / 4" % hidden)
+	# suvsiz xaritada yo'q; baza suv bo'yiga yetsa ochiladi
+	var S := Sim.new(5, 74)
+	for i in S.terrain.size(): if S.terrain[i] == U.Ter.WATER: S.terrain[i] = U.Ter.GRASS
+	for k: String in ["shipyard", "gunboat", "sub", "seafort"]: ok(not S.possible(k), "suvsiz xaritada chiqdi: " + k)
+	var mid := Vector2i(S.W / 2, S.H / 2)
+	for y in range(mid.y, mid.y + 6): for x in range(mid.x, mid.x + 6): S.terrain[y * S.W + x] = U.Ter.WATER
+	var b := S.create_building(0, "power", mid.x - 4, mid.y)
+	ok(not S.possible("shipyard") and S.possible("shipyard", 0, b) and S.possible("sub", 0, b), "suvga yetgan bino kemalarni ochadi")
+	S.close()
+	for on in [true, false]:
+		S = Sim.new(12345, 74, 0)
+		S.supers = on
+		for o in 2:
+			S.players[o].credits = 90000
+			var at := S.starts[o]
+			var k: String = "orbital" if S.players[o].faction == 0 else "missile"
+			for need: String in ["power", "refinery", "barracks", "factory", "airfield", "tech"]:
+				var spot := Vector2i(-1, -1)
+				for r in range(3, 24):
+					if spot.x >= 0: break
+					for y in range(at.y - r, at.y + r): for x in range(at.x - r, at.x + r): if spot.x < 0 and S.can_place(need, x, y): spot = Vector2i(x, y)
+				S.create_building(o, need, spot.x, spot.y)
+			Economy.count_and_power(S)
+			ok((Economy.blocked(S, o, k) == "") == on and S.possible(k) == on, "superqurol %s, yoqilgan: %s (%s)" % [k, on, Economy.blocked(S, o, k)])
+			if not on:
+				Economy.enqueue(S, o, k)
+				ok(S.players[o].queues.building.list.is_empty(), "o'chirilgan superqurol navbatga tushdi")
+		var back := Sim.restore(S.serialize())
+		ok(back.supers == on, "tanlov saqlanmadi")
+		back.close()
+		S.close()

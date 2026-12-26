@@ -95,7 +95,7 @@ module.exports = (TB) => {
       m.fill(2.5, 4, -7, 7, 3, 11, M.team, (x, y, z) => Math.abs(y) > 1 || z < 6); m.paint(2.5, 4.1, -7, 7, 3, 11, M.teamB, (x, y, z) => z > 9.6); m.box(-7.5, -5, -1.5, 1.5, 3, 3.8, M.wood); m.box(-8, -7.3, -1.5, 1.5, 3, 7, M.wood); m.rod(-4, 0, 2, -6.5, 0, 3, 0.8, M.steel); return m;
     },
     howitzer() {
-      const m = VX.model(64, 64, 18); pad(m, 31, 31, 3);
+      const m = VX.model(64, 64, 18); pad(m, 32, 32, 3);
       m.fill(-23, 23, -23, 23, 3, 10, M.concrete, (x, y, z) => { const r = Math.max(Math.abs(x), Math.abs(y)); return r >= 15.5 && r <= 22.5 - (z - 3) * 0.35; }); m.box(-15.5, 15.5, -15.5, 15.5, 3, 3.6, M.dark); m.paint(-24, 24, -24, 24, 9.2, 10, M.steel, (x, y) => { const r = Math.max(Math.abs(x), Math.abs(y)); return r < 16.6; });
       for (const s of [1, -1]) for (let i = -3; i <= 3; i++) for (let l = 0; l < 2; l++) if (Math.abs(i) < 3 || !l) { const q = i * 6 + l * 3; for (const [x, y, a, b] of [[q, s * 25.5, 2.9, 1.9], [s * 25.5, q, 1.9, 2.9]]) m.fill(x - 3, x + 3, y - 3, y + 3, 3 + l * 2.2, 5.6 + l * 2.2, M.khaki, (X, Y, Z) => ((X - x) / a) ** 2 + ((Y - y) / b) ** 2 + ((Z - 4.2 - l * 2.2) / 1.5) ** 2 <= 1); }
       m.box(7, 14, -14, -9, 3.6, 6, M.wood); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { m.cylX(8, 12, -13 + i * 1.8, 6.9 + j * 1.5, 0.8, M.olive); m.cylX(12, 13.4, -13 + i * 1.8, 6.9 + j * 1.5, 0.6, M.gold); }
@@ -179,42 +179,27 @@ module.exports = (TB) => {
   const ins = ([x, z], y) => [x, y, z];
   // Devor. mask — ulangan tomonlar (1: -y, 2: +x, 4: +y, 8: -x). To'g'ri bo'lak (5, 10) yaxlit devor, `p` — ustunlisi (uzun devorda har 4-katak);
   // burchak, uchi va tutashgan joyi — sakkiz qirrali minoracha.
+  // Devor: ikki yuzi qiya po'lat panel, tepasi silliq qalqon; ustun va tugunlari sakkiz qirrali minoracha, himoya inshootlari bilan bir uslubda
   const wall = (mask, post) => {
-    const m = VX.model(35, 35, 27), F = TB.FINE, straight = mask === 5 || mask === 10, E = 17;   // E: qo'shni bo'lakka 1 birlik kiradi, orasida tirqish qolmaydi
-    // yo'nalishga qarab qutilar: u — devor bo'ylab (markazdan tashqariga), v — ko'ndalang
+    const m = VX.model(35, 35, 28), F = TB.FINE, straight = mask === 5 || mask === 10, E = 17;   // E: qo'shni bo'lakka 1 birlik kiradi, orasida tirqish qolmaydi
     const dirs = [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]].filter(([bit]) => mask & bit);
     const run = ([, dx, dy]) => {
-      const box = (u0, u1, v0, v1, z0, z1, q) => { const A = Math.min(u0 * (dx + dy), u1 * (dx + dy)), B2 = Math.max(u0 * (dx + dy), u1 * (dx + dy)); return dx ? m.box(A, B2, v0, v1, z0, z1, q) : m.box(v0, v1, A, B2, z0, z1, q); };
-      const slope = (u0, u1, w0, w1, z0, z1, q) => { const A = Math.min(u0 * (dx + dy), u1 * (dx + dy)), B2 = Math.max(u0 * (dx + dy), u1 * (dx + dy)), ok = (v, z) => Math.abs(v) <= w0 + (w1 - w0) * (z - z0) / (z1 - z0); return dx ? m.fill(A, B2, -w0, w0, z0, z1, q, (x, y, z) => ok(y, z)) : m.fill(-w0, w0, A, B2, z0, z1, q, (x, y, z) => ok(x, z)); };
-      slope(0, E, 6.6, 5.8, 0, 3, M.concrete); slope(0, E, 5.2, 3.8, 3, 12, M.concrete);            // poydevor va qiya tana
-      box(0, E, -4.6, 4.6, 12, 13, M.steel); box(0, E, -2.6, 2.6, 13, 13.4, M.dark);                  // tepasidagi yo'lak
-      for (const s of [1, -1]) {
-        const v = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
-        box(1.6, 6.4, ...v(3, 5.2), 5.6, 9.4, M.dark); box(2.2, 5.8, ...v(3, 5.4), 6.2, 8.8, M.teamB);   // jamoa rangli zirh plitasi
-        box(9.6, 14.4, ...v(3, 5.2), 5.6, 9.4, M.dark); box(10.2, 13.8, ...v(3, 5.4), 6.2, 8.8, M.teamB);
-        box(7, 9, ...v(3, 6), 2.6, 12, M.steel); box(7.4, 8.6, ...v(5.4, 7), 0, 5, M.dark);            // tirgak
-        for (const u of [1, 6.33, 11.66]) box(u, u + 3.3, ...v(3, 4.6), 13, 15.4, M.concrete);              // tishli to'siq
-        if (F) { box(0, E, ...v(4, 4.9), 11.2, 11.8, M.dark); box(7.6, 8.4, ...v(5.6, 6.2), 9.4, 10.6, M.lightB); }
-        if (F === 2) { for (let u = 1; u < 16; u += 2) box(u, u + 0.45, ...v(4.4, 5), 12.3, 12.7, M.white); for (const u of [2, 5.4, 10, 13.4]) box(u, u + 0.4, ...v(5.2, 5.6), 7.3, 7.7, M.steel); for (const u of [0.6, 6, 11.4]) box(u + 0.3, u + 3.1, ...v(4.2, 4.8), 13.8, 14.2, M.dark); }
-      }
-      if (F === 2) { box(0, E, -0.3, 0.3, 13.4, 13.8, M.steel); }
+      const sg = dx + dy, W = (z) => (z < 3 ? 6.4 : z < 12 ? 5 - (z - 3) * 0.16 : 4.3), put = (u0, u1, z0, z1, mat, fn) => { const A = Math.min(u0 * sg, u1 * sg), Z = Math.max(u0 * sg, u1 * sg), t = (u, v, z) => fn(u * sg, Math.abs(v), z); return dx ? m.fill(A, Z, -8, 8, z0, z1, mat, (x, y, z) => t(x, y, z)) : m.fill(-8, 8, A, Z, z0, z1, mat, (x, y, z) => t(y, x, z)); };
+      put(0, E, 0, 13, M.dark, (u, v, z) => v <= W(z)); put(0, E, 0, 2.4, M.concrete, (u, v) => v <= 6.6);
+      put(0.7, 15.3, 3, 12, M.steel, (u, v, z) => v <= W(z) + 0.8 && v > W(z) - 1 && (u < 7.6 || u > 8.4));                 // katakka ikki yirik panel
+      put(2, 14, 5, 8.6, M.teamB, (u, v, z) => v <= W(z) + 1.3 && v > W(z) - 0.4 && (u < 6.4 || u > 9.6));
+      put(0, E, 12, 14.4, M.steel, (u, v, z) => v <= 5.4 - Math.max(0, z - 13) * 0.9); put(0, E, 14, 15, M.dark, (u, v) => v <= 2.2);
+      put(5.4, 10.6, 12.6, 13.6, M.lightB, (u, v) => v > 4.4 && v <= 5.8);
+      if (F) { put(0, E, 10.4, 11, M.dark, (u, v, z) => v <= W(z) + 0.9 && v > W(z) - 0.4); for (const c of [1.6, 6.6, 9.4, 14.4]) for (const h of [3.8, 9.4]) put(c - 0.3, c + 0.3, h, h + 0.6, M.white, (u, v, z) => v <= W(z) + 1.2 && v > W(z)); } if (F === 2) { put(0, E, 3.2, 4, M.rust, (u, v, z) => v > W(z) + 0.4 && v <= W(z) + 1.4); for (const c of [3, 11.4]) { put(c, c + 2, 2.8, 4.4, M.dark, (u, v, z) => v > W(z) && v <= W(z) + 1.7); for (const h of [5.6, 6.6, 7.6]) put(c - 0.6, c + 2.2, h, h + 0.35, M.dark, (u, v, z) => v > W(z) + 0.6 && v <= W(z) + 1.5); } put(0, E, 15, 15.4, M.steel, (u, v) => v < 0.5); for (const c of [0.8, 4.4, 8, 11.6, 15.2]) { put(c - 0.25, c + 0.25, 14, 16.8, M.steel, (u, v) => v > 3.4 && v < 4); } put(0, E, 16.4, 16.9, M.steel, (u, v) => v > 3.4 && v < 4); }
     };
     dirs.forEach(run);
-    if (straight && post) {   // ustun: yorug'lik chirog'i bilan
-      m.box(-5.4, 5.4, -6.6, 6.6, 0, 3.4, M.concrete); if (mask === 5) m.box(-6.6, 6.6, -5.4, 5.4, 0, 3.4, M.concrete);
-      const [hx, hy] = mask === 10 ? [3.6, 5.8] : [5.8, 3.6]; m.box(-hx, hx, -hy, hy, 3, 15.6, M.concrete); m.box(-hx - 0.5, hx + 0.5, -hy - 0.5, hy + 0.5, 9.6, 11.2, M.teamB); m.box(-hx - 0.7, hx + 0.7, -hy - 0.7, hy + 0.7, 15.6, 16.8, M.steel); m.box(-hx + 1, hx - 1, -hy + 1, hy - 1, 16.8, 17.6, M.dark);
-      m.cylZ(0, 0, 1.5, 17.6, 19.4, M.lightB); m.cylZ(0, 0, 1.9, 19.4, 20, M.steel);
-      if (F) { if (mask === 10) m.box(-1.6, 1.6, hy, hy + 0.6, 5, 8, M.dark); else m.box(hx, hx + 0.6, -1.6, 1.6, 5, 8, M.dark); }
-    } else if (!straight) {
-      oct(m, 9, 0, 3.4, M.concrete, 8.4); oct(m, 7.6, 3.4, 16.6, M.concrete, 6.4); oct(m, 7.6, 10.4, 12.2, M.teamB); oct(m, 8, 16.6, 18, M.steel); m.cylZ(0, 0, 5.4, 18, 18.4, M.dark);
-      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.cos(a) * 6.6, y = Math.sin(a) * 6.6; m.box(x - 1.5, x + 1.5, y - 1.5, y + 1.5, 18, 20.4, M.concrete); }
-      m.cylZ(0, 0, 2.4, 18.4, 20, M.steel); m.cylZ(0, 0, 1.6, 20, 22.6, M.lightB); m.cylZ(0, 0, 2.2, 22.6, 23.4, M.dark);
-      if (!(mask & 4)) { m.box(-2.4, 2.4, 6, 7.9, 4, 9, M.dark); m.box(-1.6, 1.6, 6, 7.6, 13.2, 14.8, M.lightB); if (F) for (const z of [5, 6.4, 7.8]) m.box(-2, 2, 7.8, 8.2, z, z + 0.5, M.steel); }   // xizmat eshigi va kuzatuv tirqishi
-      if (!(mask & 2)) { m.box(6, 7.9, -2.4, 2.4, 4, 9, M.dark); m.box(6, 7.6, -1.6, 1.6, 13.2, 14.8, M.lightB); if (F) for (const z of [5, 6.4, 7.8]) m.box(7.8, 8.2, -2, 2, z, z + 0.5, M.steel); }
-      if (F === 2) for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; m.cylZ(Math.cos(a) * 7, Math.sin(a) * 7, 0.45, 18, 18.6, M.white); }
-    }
+    if (straight && post) {   // ustun
+      const [hx, hy] = mask === 10 ? [3.2, 6.8] : [6.8, 3.2]; m.fill(-8, 8, -8, 8, 0, 16.4, M.dark, (x, y, z) => { const c = z * 0.09; return Math.abs(x) <= hx + 1 - c && Math.abs(y) <= hy + 1 - c; }); m.fill(-8, 8, -8, 8, 2, 16.4, M.steel, (x, y, z) => { const c = z * 0.09; return Math.abs(x) <= (mask === 10 ? 2.2 : hx + 1.5 - c) && Math.abs(y) <= (mask === 10 ? hy + 1.5 - c : 2.2); });
+      m.box(-hx - 0.8, hx + 0.8, -hy + 0.4, hy - 0.4, 16.4, 17.8, M.steel); if (mask === 10) m.box(-1.2, 1.2, -hy - 0.4, hy + 0.4, 9, 13, M.teamB); else m.box(-hx - 0.4, hx + 0.4, -1.2, 1.2, 9, 13, M.teamB); m.box(-1.8, 1.8, -1.8, 1.8, 17.8, 18.8, M.dark); m.box(-1.1, 1.1, -1.1, 1.1, 18.8, 20.2, M.lightB);
+    } else if (!straight) bastion(m, mask);
     return { body: m, h: straight ? 16 : 22 };
   };
+  let bastion = null;
   for (let k = 0; k < 16; k++) DEF['wall' + k] = () => wall(k);
   DEF.wall5p = () => wall(5, true); DEF.wall10p = () => wall(10, true);
   DEF.wall = () => wall(10, true);
@@ -395,12 +380,98 @@ module.exports = (TB) => {
     ironshieldT(m) { m.sbox(-2.4, 2.4, 7.2, 8, 2.4, 3.4, M.steel); for (const z of [4, 9.4]) for (const x of [-2.2, 1.6]) m.sbox(x, x + 0.7, 7.4, 8, z, z + 0.7, M.white); for (const s of [1, -1]) { m.rod(-4, s * 4, 3, 4, s * 4, 9, 0.8, M.steel); m.rod(-4, s * 4, 3, 0, s * 4, 6, 1.2, M.dark); m.rod(-6, s * 5.7, 4.6, 7, s * 5.7, 12.2, 0.6, M.steel); } m.box(1.5, 3.8, -1.6, 1.6, 2, 3.4, M.lightB); m.box(-1.6, 1.6, 7.6, 8.1, 5.4, 6.2, M.lightB); m.cylZ(-4, 0, 1.4, 12, 14.6, M.steel); m.box(-5, -3, -2, 2, 14.6, 16.4, M.dark); m.box(-3.2, -2.6, -1.4, 1.4, 15, 16, M.lightB); },
     flak(m, on) { ring(10, (a, b) => m.box(a * 6 - 0.5, a * 6 + 0.5, b * 6 - 0.5, b * 6 + 0.5, 3.4, 4.2, M.dark)); ring(8, (a, b) => { m.box(a * 9 - 0.6, a * 9 + 0.6, b * 9 - 0.6, b * 9 + 0.6, 2.2, 2.7, lit(1, M.lightB)); }, 0.5); for (let i = 0; i < 5; i++) m.cylX(-3 + i * 0.01, 0.6, 8 + (i % 3) * 0.9, 2.9 + (i > 2 ? 0.8 : 0), 0.4, M.gold); m.box(-6, -3.6, 7.4, 10.4, 2.4, 4.6, M.steel); if (F2()) for (const [x, y] of [[7, -7], [8, -5.4], [6, -8.4], [8.6, -6.6]]) m.cylX(x, x + 1.4, y, 2.7, 0.3, M.gold); },
     flakT(m) { for (const s of [1, -1]) { m.box(-1.6, 1.6, s * 5.3 - 0.4, s * 5.3 + 0.4, 2, 3, M.lightB); for (const z of [4.6, 8]) m.box(-1.8, -1.2, s * 5.4 - 0.4, s * 5.4 + 0.4, z, z + 0.6, M.white); m.rod(2, s * 2.2, 5, 9, s * 2.2, 10, 0.5, M.steel); if (F2()) for (const u of [0.55, 0.68, 0.8]) m.rod(14 * u, s * 2.2, 7 + 7 * u, 14 * u + 0.5, s * 2.2, 7.2 + 7 * u, 1.1, M.dark); m.fill(3, 4.4, s > 0 ? 3 : -5, s > 0 ? 5 : -3, 4, 5, M.dark); } m.box(-2, 1, -0.8, 0.8, 9, 11.4, M.steel); m.box(1, 1.6, -0.6, 0.6, 9.8, 11, M.lightB); m.cylY(-5, 9, 1.4, -1.4, 1.4, M.dark); m.box(3.8, 4.4, -6, 6, 5.4, 6, M.steel); },
-    howitzer(m, on) { slab(m, 30, 30, 3, on); for (let u = -12; u <= 12; u += 6) { m.box(u - 0.6, u + 0.6, 15, 16, 3.4, 9.6, M.steel); m.box(u - 0.6, u + 0.6, -16, -15, 3.4, 9.6, M.steel); m.box(-16, -15, u - 0.6, u + 0.6, 3.4, 9.6, M.steel); } ring(12, (a, b) => m.box(a * 9.6 - 0.8, a * 9.6 + 0.8, b * 9.6 - 0.8, b * 9.6 + 0.8, 3.5, 4.1, M.gold)); for (let i = 0; i < 5; i++) { m.cylZ(-13 + i * 1.9, -12.6, 0.8, 3.6, 7.4, M.dark); m.cylZ(-13 + i * 1.9, -12.6, 0.6, 7.4, 8.8, M.gold); } m.box(-14, -10, 8, 13, 3.6, 7, M.steel); m.box(-13.4, -10.6, 12.6, 13.4, 4.2, 6.4, lit(on, M.lightG)); m.box(17.6, 21, 17.6, 21, 9.6, 13, M.steel); m.box(17.2, 21.4, 17.2, 21.4, 13, 13.8, M.teamB); m.box(20.6, 21.4, 18.2, 20.4, 10.8, 12.4, M.glass); m.paint(-24, 24, -24, 24, 5.6, 6.6, M.teamB, (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 21 && Math.max(Math.abs(x), Math.abs(y)) < 23); },
+    howitzer(m, on) { slab(m, 31, 31, 3, on); for (let u = -12; u <= 12; u += 6) { m.box(u - 0.6, u + 0.6, 15, 16, 3.4, 9.6, M.steel); m.box(u - 0.6, u + 0.6, -16, -15, 3.4, 9.6, M.steel); m.box(-16, -15, u - 0.6, u + 0.6, 3.4, 9.6, M.steel); } ring(12, (a, b) => m.box(a * 9.6 - 0.8, a * 9.6 + 0.8, b * 9.6 - 0.8, b * 9.6 + 0.8, 3.5, 4.1, M.gold)); for (let i = 0; i < 5; i++) { m.cylZ(-13 + i * 1.9, -12.6, 0.8, 3.6, 7.4, M.dark); m.cylZ(-13 + i * 1.9, -12.6, 0.6, 7.4, 8.8, M.gold); } m.box(-14, -10, 8, 13, 3.6, 7, M.steel); m.box(-13.4, -10.6, 12.6, 13.4, 4.2, 6.4, lit(on, M.lightG)); m.box(17.6, 21, 17.6, 21, 9.6, 13, M.steel); m.box(17.2, 21.4, 17.2, 21.4, 13, 13.8, M.teamB); m.box(20.6, 21.4, 18.2, 20.4, 10.8, 12.4, M.glass); m.paint(-24, 24, -24, 24, 5.6, 6.6, M.teamB, (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 21 && Math.max(Math.abs(x), Math.abs(y)) < 23); },
     howitzerT(m) { for (const s of [1, -1]) { m.rod(-6, s * 4.6, 3, 5, s * 3, 9, 1, M.steel); m.box(-3, 3, s * 7.8 - 0.4, s * 7.8 + 0.4, 3, 4, M.lightB); for (const x of [-4, 3.4]) for (const z of [2.4, 10]) m.box(x, x + 0.8, s * 8 - 0.4, s * 8 + 0.4, z, z + 0.8, M.white); m.box(6.8, 7.6, s * 6 - 1, s * 6 + 1, 8, 9, M.dark); } const q = (u) => [u * 0.93, 0, 9 + u * 0.36]; for (const u of [17, 20, 23]) m.rod(...q(u), ...q(u + 0.6), 2.2, M.dark); m.box(-10, -6, 3, 6, 2, 5.4, M.steel); m.cylY(-8, 6.6, 1.6, 7, 8, M.gold); m.box(-4, -1, -1.2, 1.2, 11.6, 14, M.dark); m.box(-1.2, -0.6, -0.8, 0.8, 12.2, 13.4, M.lightB); },
     seafort(m, on) { slab(m, 31, 31, 2, on); ring(16, (a, b, q, i) => { m.box(a * 24.6 - 1, a * 24.6 + 1, b * 24.6 - 1, b * 24.6 + 1, 6, 12, i % 2 ? M.steel : M.dark); }); ring(16, (a, b) => m.box(a * 23.4 - 0.7, a * 23.4 + 0.7, b * 23.4 - 0.7, b * 23.4 + 0.7, 13.2, 14, lit(on, M.lightB)), 0.5); ring(20, (a, b) => m.cylZ(a * 13.2, b * 13.2, 0.6, 17.4, 18.4, M.dark)); for (const [x, y] of [[-27, 27], [27, 27], [27, -27]]) { m.cylZ(x, y, 2, 2, 5, M.dark); m.cylZ(x, y, 2.6, 5, 6, M.steel); } m.box(-4, 4, 24.6, 28, 2, 5, M.steel); m.box(-4, 4, 28, 30, 2, 3.4, M.steel); m.box(-18, -15, 14, 17, 16, 19, M.steel); for (const y of [-6, 6]) { m.box(24, 27.6, y - 2.6, y + 2.6, 2, 6, M.steel); m.box(27.2, 28, y - 2, y + 2, 3, 5, M.dark); } },
     seafortT(m) { m.sbox(-10, 2, 9.6, 11.4, 2.4, 3.6, M.steel); for (const x of [-8, -5, -2, 1]) m.sbox(x, x + 0.8, 9.4, 10.4, 7, 7.8, M.white); vent(m, -9, -3, 9.6, 2, 3, 1.2); m.box(12.4, 13.4, -1, 1, 6, 8, M.lightB); for (const y of [-3.6, 3.6]) { m.box(12, 15, y - 2.6, y + 2.6, 2.8, 8, M.dark); for (const x of [18, 20, 22]) m.cylX(x, x + 0.7, y, 5.4, 2.3, M.steel); m.rod(6, y, 9, 15, y, 7.8, 0.7, M.steel); } for (const y of [-5, 0, 5]) m.box(-17, -16.4, y - 1.4, y + 1.4, 3.6, 6.8, M.steel); m.cylZ(5, 3.4, 1.8, 8.6, 10, M.steel); m.box(3, 5, -2, 1, 9, 10.4, M.dark); m.box(5, 5.5, -1.6, 0.6, 9.3, 10.1, M.lightB); },
     vortex(m, on) { ring(16, (a, b) => { m.cylZ(a * 14, b * 14, 0.6, 2.6, 3.4, M.white); }, 0.5); ring(8, (a, b) => { m.rod(a * 10.6, b * 10.6, 4, a * 6, b * 6, 12.4, 0.7, M.dark); m.box(a * 12.2 - 0.9, a * 12.2 + 0.9, b * 12.2 - 0.9, b * 12.2 + 0.9, 3.4, 4.6, lit(on, M.fire)); }); m.fill(-13, 13, -13, 13, 22.8, 24.8, M.dark, (x, y) => { const d = Math.hypot(x, y); return d < 12.2 && d > 11.2; }); ring(16, (a, b, q, i) => m.box(a * 10.6 - 0.6, a * 10.6 + 0.6, b * 10.6 - 0.6, b * 10.6 + 0.6, 24, 24.7, i % 2 ? lit(on, M.fire) : M.dark)); for (const z of [15.6, 19]) m.fill(-12, 12, -12, 12, z, z + 0.8, M.steel, (x, y) => { const d = Math.hypot(x, y), R = 4.6 + ((z - 13) / 10) ** 1.5 * 6.4; return d < R + 0.9 && d > R - 0.6; }); for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * TAU, x = X(a), y = Y(a); tube(m, 0.5, M.rust, [x * 15, y * 15, 5], [x * 14.6, y * 14.6, 13], [x * 11.8, y * 11.8, 21]); m.cylZ(x * 13.2, y * 13.2, 1.6, 8, 9, M.dark); } },
   };
+  // Bir katakli himoya inshooti ham o'z katagini to'liq egallab tursin: sakkiz qirrali tagining ostida to'rtburchak maydoncha, burchaklarida yo'l to'sig'i va jihoz
+  const plinth = (m) => {
+    m.box(-15.5, 15.5, -15.5, 15.5, 0, 1.6, M.concrete); m.paint(-15.5, 15.5, -15.5, 15.5, 0.8, 1.6, M.steel, (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 14.4); m.paint(-14.4, 14.4, -14.4, 14.4, 0.8, 1.6, M.gold, (x, y) => { const d = 30 - Math.abs(x) - Math.abs(y); return d > 5.4 && d < 6.6; });
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { m.box(a * 13.4 - 1, a * 13.4 + 1, b * 13.4 - 1, b * 13.4 + 1, 1.6, 3.6, M.dark); m.box(a * 13.4 - 0.6, a * 13.4 + 0.6, b * 13.4 - 0.6, b * 13.4 + 0.6, 3.6, 4.4, M.lightB); }
+  };
+  // ---------- mayda jihoz: modelning haqiqiy yuzasini topib o'rnatadi, shuning uchun qiya zirhda ham havoda qolmaydi ----------
+  const at3 = (m, x, y, z) => { const k = m.k || 1; return m.get(Math.floor(x / k + m.ox), Math.floor(y / k + m.oy), Math.floor(z / k)); };
+  const sideOf = (m, q, u, z, s, lim) => { for (let v = lim; v > 1; v -= 0.25) if (q ? at3(m, s * v, u, z) : at3(m, u, s * v, z)) return s * v; return null; };   // q: 1 — x yuzasi, 0 — y yuzasi
+  const topOf = (m, x, y, z1) => { for (let z = z1; z > 0; z -= 0.25) if (at3(m, x, y, z)) return z + 0.25; return 0; };
+  const cube = (m, x, y, z, e, mat) => m.box(x - e, x + e, y - e, y + e, z - e, z + e, mat);
+  const rivets = (m, q, s, u0, u1, du, z, lim, e, mat = M.white) => { for (let u = u0; u <= u1; u += du) { const v = sideOf(m, q, u, z, s, lim); if (v !== null) cube(m, q ? v : u, q ? u : v, z, e, mat); } };
+  const rungs = (m, q, s, u, z0, z1, lim) => { for (let z = z0; z < z1; z += 1.5) { const v = sideOf(m, q, u, z, s, lim); if (v === null) continue; const w = v + s * 0.5; q ? m.box(w - 0.35, w + 0.35, u - 1.3, u + 1.3, z, z + 0.45, M.white) : m.box(u - 1.3, u + 1.3, w - 0.35, w + 0.35, z, z + 0.45, M.white); } for (const d of [-1.3, 1.3]) for (let z = z0; z < z1; z += 0.4) { const v = sideOf(m, q, u, z, s, lim); if (v !== null) cube(m, q ? v + s * 0.5 : u + d, q ? u + d : v + s * 0.5, z, 0.3, M.steel); } };
+  // minora jihozi: yon parchinlar, chok, tutqich, tutun otgich, qutilar; tomida lyuk, panjara, kabel
+  const gearT = (m, x0, x1, z0, z1, lim) => {
+    const F2 = TB.FINE === 2, L = x1 - x0;
+    for (const s of [1, -1]) {
+      if (F2) { for (const f of [0.34, 0.7]) { const x = x0 + L * f; for (let z = z0; z < z1; z += 0.25) { const v = sideOf(m, 0, x, z, s, lim); if (v !== null) m.box(x - 0.18, x + 0.18, v - 0.35, v + 0.35, z, z + 0.25, M.dark); } } rivets(m, 0, s, x0 + L * 0.12, x0 + L * 0.8, L * 0.085, z1 - 1, lim, 0.24); rivets(m, 0, s, x0 + L * 0.12, x0 + L * 0.8, L * 0.085, z0 + 1, lim, 0.24);
+        const xa = x0 + L * 0.4, xb = x0 + L * 0.62, zc = z0 + (z1 - z0) * 0.62, va = sideOf(m, 0, xa, zc, s, lim), vb = sideOf(m, 0, xb, zc, s, lim); if (va !== null && vb !== null) { m.rod(xa, va + s * 0.8, zc, xb, vb + s * 0.8, zc, 0.24, M.white); m.rod(xa, va, zc, xa, va + s * 0.8, zc, 0.24, M.white); m.rod(xb, vb, zc, xb, vb + s * 0.8, zc, 0.24, M.white); } }
+      const xs = x0 + L * 0.78, zs = z0 + (z1 - z0) * 0.72, vs = sideOf(m, 0, xs, zs, s, lim); if (vs !== null) for (let i = 0; i < 3; i++) { const x = xs - i * 1.5; m.rod(x, vs, zs, x + 1, vs + s * 1.5, zs + 1.1, 0.6, M.dark); if (F2) cube(m, x + 1.2, vs + s * 1.8, zs + 1.3, 0.3, M.lightR); }   // tutun otgichlar
+      const xk = x0 + L * 0.16, vk = sideOf(m, 0, xk, z0 + 1.4, s, lim); if (vk !== null) { m.box(xk - 1.5, xk + 1.5, vk - 0.4, vk + 1.3 * (s > 0) + 0.4 * (s < 0), z0 + 0.5, z0 + 2.6, M.khaki); if (F2) for (const d of [-0.8, 0.8]) m.box(xk + d - 0.2, xk + d + 0.2, vk - 1.5, vk + 1.5, z0 + 0.4, z0 + 2.8, M.dark); }
+    }
+    if (!F2) return; for (const [f, y] of [[0.2, -2], [0.2, 0], [0.2, 2]]) { const x = x0 + L * f, z = topOf(m, x, y, z1 + 1); if (z) for (let i = 0; i < 3; i++) m.box(x + i * 0.8 - 0.2, x + i * 0.8 + 0.2, y - 0.7, y + 0.7, z - 0.3, z + 0.25, M.dark); }
+    for (let f = 0.2; f < 0.66; f += 0.06) for (const y of [-lim * 0.36, lim * 0.36]) { const x = x0 + L * f, z = topOf(m, x, y, z1 + 0.6); if (z > z1 - 1.5) cube(m, x, y, z, 0.24, M.white); }
+  };
+
+  // ---------- himoya inshootlari: sakkiz qirrali zirhli bunker, old yuzalarida och plitalar, jamoa rangi va havorang tirqish ----------
+  // side8 — sakkiz qirraning biriga (a burchak) yopishgan plita; r(z) — qirra masofasi
+  const side8 = (m, a, r, hw, z0, z1, d0, d1, mat, fn) => { const c = Math.cos(a), s = Math.sin(a), R = Math.max(r(z0), r(z1)) + d1 + 2; m.fill(-R - 2, R + 2, -R - 2, R + 2, z0, z1, mat, (x, y, z) => { const u = y * c - x * s, v = x * c + y * s, q = r(z); return Math.abs(u) <= hw && v <= q + d1 && v > q + d0 && (!fn || fn(u, z)); }); };
+  const bunker = (m, R0, R1, z0, z1, on, o = {}) => {
+    const r = (z) => R0 + (R1 - R0) * Math.max(0, z - z0) / (z1 - z0), h = z1 - z0, k = o.k || 1; oct(m, R0 + 0.6 * k, z0, z0 + 1.6 * k, M.dark); oct(m, R0, z0, z1, M.dark, R1);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, hw = R0 * 0.34, ax = i % 2 === 0; side8(m, a, r, hw, z0 + k, z1, -1.6 * k, 0.7 * k, M.steel, (u, z) => Math.abs(u) <= hw - Math.max(0, (z - z0) / h - 0.5) * hw * 0.3);
+      if (ax) { side8(m, a, r, hw * 0.72, z0 + h * 0.44, z0 + h * 0.72, 0, 1.1 * k, M.dark); side8(m, a, r, hw * 0.56, z0 + h * 0.52, z0 + h * 0.64, 0.4, 1.5 * k, lit(on, M.lightB)); side8(m, a, r, hw * 0.8, z0 + h * 0.12, z0 + h * 0.3, 0, 1.1 * k, M.concrete); }
+      else { side8(m, a, r, hw * 0.74, z0 + h * 0.3, z0 + h * 0.86, 0, 1.3 * k, M.teamB); if (TB.FINE) side8(m, a, r, hw * 0.4, z0 + h * 0.5, z0 + h * 0.62, 0.6, 1.7 * k, M.white); } }
+    oct(m, R1 + 0.9 * k, z1 - 0.2, z1 + 1.1 * k, M.steel); oct(m, R1 - 1.6 * k, z1 + 0.6 * k, z1 + 1.2 * k, M.dark); if (TB.FINE) for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; m.box(Math.cos(a) * R1 * 0.96 - 0.35 * k, Math.cos(a) * R1 * 0.96 + 0.35 * k, Math.sin(a) * R1 * 0.96 - 0.35 * k, Math.sin(a) * R1 * 0.96 + 0.35 * k, z1 + k, z1 + 1.6 * k, M.white); }
+    if (TB.FINE !== 2 || h < 5) return; const e = 0.26 * k;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, c = Math.cos(a), t = Math.sin(a), hw = R0 * 0.34, dot = (u, z, d, w, zz, mat) => side8(m, a, r, 99, z - zz, z + zz, 0.2, d, mat, (q) => Math.abs(q - u) <= w);
+      for (const u of [-hw * 0.86, hw * 0.86]) for (const f of [0.2, 0.42]) dot(u, z0 + h * f, 1.2 * k, e, e, M.white);
+      if (i % 2) { dot(0, z0 + h * 0.22, 1.1 * k, hw * 0.6, 0.2 * k, M.dark); for (const u of [-hw * 0.6, hw * 0.6]) dot(u, z0 + h * 0.76, 1.7 * k, e, e, M.white); side8(m, a, r, hw * 0.5, z0 + h * 0.36, z0 + h * 0.42, 0.6, 1.6 * k, M.gold, (u) => (((u * 2) % 2) + 2) % 2 < 1); }
+      else { for (const u of [-1, 0, 1]) dot(u * hw * 0.36, z0 + h * 0.21, 1.5 * k, 0.24 * k, h * 0.07, M.dark); side8(m, a, r, hw * 0.8, z0 + h * 0.74, z0 + h * 0.8, 0, 1.7 * k, M.steel); dot(hw * 0.5, z0 + h * 0.88, 1.6 * k, 0.5 * k, 0.4 * k, i === 2 ? M.lightR : M.lightY); }
+      const b = a + TAU / 16, x = Math.cos(b) * (r(z0) * 1.06), y = Math.sin(b) * (r(z0) * 1.06), X1 = Math.cos(b) * (R1 * 1.06), Y1 = Math.sin(b) * (R1 * 1.06); m.rod(x, y, z0 + 0.6, X1, Y1, z1, 0.34 * k, i % 3 ? M.steel : M.rust); m.sphere((x + X1) / 2, (y + Y1) / 2, (z0 + z1) / 2, 0.6 * k, M.dark); }
+  };
+  // zirhli kallak: past, ponasimon tumshuqli; ikki yonida jamoa rangli plita, orqasida quti
+  const prow = (m, a, b, w, z0, z1) => { const f = (d) => (x, y, z) => { const t = (z - z0) / (z1 - z0), Y = Math.abs(y); return Y <= w - d - t * w * 0.26 && x >= a + d + t * 1.4 && x <= b - d - Math.max(0, Y - w * 0.3) * 0.9 - Math.abs(t - 0.3) * (b - a) * 0.26; }; m.fill(a, b, -w, w, z0, z1, M.steel, f(0)); m.paint(a, b, -w, w, z0, z0 + (z1 - z0) * 0.16, M.dark, f(-1)); m.paint(a, b, -w - 1, w + 1, z0 + (z1 - z0) * 0.24, z1 - (z1 - z0) * 0.14, M.teamB, (x, y, z) => { const t = (z - z0) / (z1 - z0); return Math.abs(y) > w - t * w * 0.26 - 1.2 && x > a + (b - a) * 0.2 && x < a + (b - a) * 0.72; }); m.paint(a, b, -w * 0.34, w * 0.34, z1 - 1, z1, M.teamB, (x) => x < a + (b - a) * 0.66 && x > a + (b - a) * 0.3); gearT(m, a, b, z0, z1, w + 1); };
+  const optic = (m, x, y, z, k = 1) => { m.cylZ(x, y, 0.8 * k, z, z + 1.6 * k, M.dark); m.box(x - 1.5 * k, x + 1.5 * k, y - 1.5 * k, y + 1.5 * k, z + 1.4 * k, z + 3.8 * k, M.dark); m.box(x + 1.4 * k, x + 2 * k, y - k, y + k, z + 1.9 * k, z + 3.3 * k, M.lightB); };
+  const barrel = (m, a, b, y, z, r) => { m.cylX(a, b, y, z, r, M.steel); m.cylX(a, a + (b - a) * 0.34, y, z, r * 1.5, M.dark); m.cylX(a + (b - a) * 0.34, a + (b - a) * 0.4, y, z, r * 1.7, M.white); m.box(b - 3.6 * Math.min(1, r), b, y - r * 1.6, y + r * 1.6, z - r * 1.2, z + r * 1.2, M.dark); m.box(b - 2.2 * Math.min(1, r), b - 1.4 * Math.min(1, r), y - r * 1.7, y + r * 1.7, z - r * 0.7, z + r * 0.7, M.white); };
+  Object.assign(DEF, {
+    turret(on = 1) { const m = VX.model(34, 34, 24); bunker(m, 13.6, 10.6, 1.6, 12.4, on); m.cylZ(0, 0, 7, 13, 14.4, M.dark); return { body: m, h: 22, turretM: DEF.turretT(), pivot: [0, 0, 14] }; },
+    turretT() {   // tez otar: olti stvolli ikki blok
+      const m = VX.model(38, 24, 18); m.cylZ(0, 0, 6, 0, 1.2, M.steel); prow(m, -7.6, 6, 5, 1.2, 7);
+      for (const s of [1, -1]) { const y = s * 6.4; m.box(-3.4, 4.6, y - 1.9, y + 1.9, 1.8, 6.4, M.dark); m.box(-2.6, 2.6, y - 2.1, y + 2.1, 4.4, 6.9, M.teamB); m.cylX(4, 6, y, 4, 2, M.steel); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; m.cylX(6, 14.4, y + Math.cos(a) * 1.05, 4 + Math.sin(a) * 1.05, 0.5, M.steel); } m.cylX(9, 9.9, y, 4, 1.9, M.dark); m.cylX(13, 14.2, y, 4, 1.9, M.dark); }
+      m.box(-9.6, -6.8, -3.4, 3.4, 1.8, 5.8, M.dark); optic(m, -1.4, 0, 6.6, 0.8); ant(m, -6, 2.6, 6, 8); return m;
+    },
+    cannon(on = 1) { const m = VX.model(34, 34, 20); bunker(m, 14.6, 12.4, 1.6, 9, on); m.cylZ(0, 0, 8.8, 9.6, 11, M.dark); return { body: m, h: 20, turretM: DEF.cannonT(), pivot: [0, 0, 10.6] }; },
+    cannonT() {   // bitta og'ir to'p, keng ponasimon minora
+      const m = VX.model(54, 28, 22); m.cylZ(0, 0, 8.6, 0, 1.2, M.steel); prow(m, -11, 10, 9, 1.2, 8.8); m.box(-14, -9.6, -6, 6, 1.8, 7, M.dark); m.box(-14.4, -13.6, -4.6, 4.6, 2.8, 5.8, M.concrete); m.box(4, 11, -3.4, 3.4, 2, 7.6, M.dark); barrel(m, 10, 25, 0, 4.8, 1.8); for (const s of [1, -1]) { m.cylX(5, 14, s * 2.6, 7.4, 0.7, M.steel); for (const x of [-7, -3.4]) if (TB.FINE) m.box(x, x + 0.6, s * 8.4 - 0.4, s * 8.4 + 0.4, 6, 6.6, M.white); }
+      m.cylZ(-4, 3.4, 2.3, 8.6, 9.8, M.steel); m.cylZ(-4, 3.4, 1.5, 9.8, 10.3, M.dark); optic(m, 0, -3.6, 8.6); ant(m, -9, -5, 8, 11); return m;
+    },
+    railgun(on = 1) {
+      const m = VX.model(34, 34, 24); bunker(m, 11.6, 9.2, 1.6, 10.8, on); m.cylZ(0, 0, 6.8, 11.4, 12.6, M.dark);
+      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { m.fill(-17, 17, -17, 17, 1.6, 12.6, M.dark, (x, y, z) => { const c = 12.6 - (z - 1.6) * 0.16; return Math.abs(x - a * c) + Math.abs(y - b * c) < 3.4 && Math.abs(x - a * c) < 2.4 && Math.abs(y - b * c) < 2.4; }); for (const z of [4, 7, 10]) { const c = 12.6 - (z - 1.6) * 0.16; m.box(a * c - 2.8, a * c + 2.8, b * c - 2.8, b * c + 2.8, z, z + 1.3, M.violet); } m.sphere(a * 10.8, b * 10.8, 13.4, 1.6, lit(on, M.lightB)); }
+      return { body: m, h: 24, turretM: DEF.railgunT(), pivot: [0, 0, 12.4] };
+    },
+    railgunT() {   // ikki uzun parallel rels, orasida nur chizig'i
+      const m = VX.model(62, 24, 20); m.cylZ(0, 0, 6.6, 0, 1.2, M.steel); prow(m, -10, 6.4, 7, 1.2, 7.4); m.box(-13.6, -9, -5, 5, 1.6, 6.8, M.dark); for (const y of [-3, 0, 3]) m.cylX(-14.2, -13.2, y, 4.2, 1, M.lightB);
+      for (const s of [1, -1]) { m.box(3, 28, s * 2.3 - 1, s * 2.3 + 1, 2.2, 6.4, M.steel); m.box(3, 13, s * 3.4 - 0.6, s * 3.4 + 0.6, 2.8, 5.8, M.teamB); m.box(24.6, 28.6, s * 2.5 - 1.3, s * 2.5 + 1.3, 1.8, 6.8, M.dark); } m.box(4, 27, -0.6, 0.6, 3.6, 5, M.lightB); for (const x of [14.4, 18, 21.6]) { m.box(x, x + 1.6, -4.1, 4.1, 1.5, 7.1, M.violet); m.box(x + 0.5, x + 1.1, -4.4, 4.4, 1.2, 7.4, M.dark); } optic(m, -2, 0, 7.2, 0.9); ant(m, -8, 4, 7, 10); return m;
+    },
+    ironshield(on = 1) {
+      const m = VX.model(34, 34, 24); bunker(m, 14.2, 12, 1.6, 7, on); m.cylZ(0, 0, 7.4, 7.6, 10, M.steel); m.cylZ(0, 0, 6, 10, 11, M.dark); return { body: m, h: 22, turretM: DEF.ironshieldT(), pivot: [0, 0, 10.6] };
+    },
+    ironshieldT() {   // o'rtada radar panelli ustun, ikki yonda olti quvurli raketa bloki (30 daraja)
+      const m = VX.model(44, 34, 32), P = (u, v) => [u * 0.86 - v * 0.5, u * 0.5 + v * 0.86 + 9]; m.cylZ(0, 0, 5.8, 0, 1.6, M.steel); m.box(-5, 4, -4, 4, 1.6, 11, M.dark); m.box(-5.4, 2, -3.2, 3.2, 10, 15, M.steel); m.box(1.6, 3, -3.6, 3.6, 9, 16.6, M.dark); m.box(2.8, 3.5, -2.8, 2.8, 10, 15.6, M.lightB); if (TB.FINE) { for (const z of [11.8, 13.6]) m.box(3.3, 3.7, -2.8, 2.8, z, z + 0.4, M.dark); for (const y of [-1, 0.8]) m.box(3.3, 3.7, y, y + 0.4, 10, 15.6, M.dark); } m.cylY(0, 9, 1.8, -6, 6, M.steel);
+      for (const s of [1, -1]) { const y0 = s > 0 ? 4.6 : -11.4, y1 = y0 + 6.8, q = (x, z) => [x * 0.86 + (z - 9) * 0.5, -x * 0.5 + (z - 9) * 0.86]; m.fill(-16, 18, y0, y1, 0, 28, M.steel, (x, y, z) => { const [u, v] = q(x, z); return u > -8.6 && u < 8.6 && Math.abs(v) < 4.6; }); m.paint(-16, 18, y0 - 0.5, y1 + 0.5, 0, 28, M.teamB, (x, y, z) => { const [u, v] = q(x, z); return u > -5 && u < 3.6 && Math.abs(v) < 3 && (y < y0 + 1 || y > y1 - 1); }); m.paint(-16, 18, y0, y1, 0, 28, M.dark, (x, y, z) => { const [u, v] = q(x, z); return u > 7.6 || (v > 4 && (Math.abs(u + 6) < 0.6 || Math.abs(u - 5) < 0.6)); });
+        for (const dy of [1.9, 4.9]) for (const v of [-3, 0, 3]) { const a = P(7.8, v), b = P(9.4, v), c = P(10.2, v); m.rod(a[0], y0 + dy, a[1], b[0], y0 + dy, b[1], 1.2, M.white); m.sphere(c[0], y0 + dy, c[1], 0.9, M.lightR); } }
+      return m;
+    },
+    seafort(on) {
+      const m = VX.model(64, 64, 40); m.box(-31, 31, -31, 31, 0, 2, M.concrete); m.paint(-31, 31, -31, 31, 1, 2, M.gold, (x, y) => { const e = 31 - Math.max(Math.abs(x), Math.abs(y)); return e > 1.4 && e < 2.4 && (((x + y) % 6) + 6) % 6 < 3; }); bunker(m, 27, 23.4, 2, 12, on, { k: 1.5 }); bunker(m, 18, 14.6, 13, 20, on, { k: 1.3 }); m.cylZ(0, 0, 10.6, 20.6, 22.4, M.dark);
+      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { m.cylZ(a * 25, b * 25, 4.4, 2, 11, M.dark); m.cylZ(a * 25, b * 25, 4.9, 3, 5, M.steel); m.cylZ(a * 25, b * 25, 4.9, 9.6, 11.4, M.steel); m.cylZ(a * 25, b * 25, 4.6, 6.4, 8, M.teamB); m.cylZ(a * 25, b * 25, 1.8, 11.4, 13.6, lit(on, M.lightB)); }
+      return { body: m, h: 40, turretM: DEF.seafortT(), pivot: [0, 0, 22] };
+    },
+    seafortT() { const m = VX.model(78, 40, 30); m.cylZ(0, 0, 11, 0, 1.6, M.steel); prow(m, -15, 14, 12.6, 1.6, 11.6); m.box(-19, -13, -8.6, 8.6, 2.4, 9, M.dark); m.box(7, 15, -8, 8, 2.6, 9, M.dark); for (const y of [-4.2, 4.2]) barrel(m, 14, 35, y, 6, 2); m.cylZ(-6, 5, 3, 11.4, 13, M.steel); m.cylZ(-6, 5, 2, 13, 13.6, M.dark); optic(m, -1, -4.6, 11.4, 1.5); ant(m, -12, 6, 11, 14); return m; },
+  });
+  bastion = (m) => { bunker(m, 9, 7.2, 0, 17, 1, { k: 0.8 }); m.cylZ(0, 0, 4.6, 17.6, 19, M.dark); m.cylZ(0, 0, 3.8, 19, 20, M.steel); m.cylZ(0, 0, 2, 20, 22.4, M.lightB); m.cylZ(0, 0, 2.6, 22.4, 23.2, M.dark); if (TB.FINE === 2) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; m.rod(Math.cos(a) * 2.3, Math.sin(a) * 2.3, 20, Math.cos(a) * 2.3, Math.sin(a) * 2.3, 22.6, 0.25, M.steel); } m.cylZ(-4.6, -4.6, 0.3, 17, 25, M.dark); } };
+  for (const k of ['turret', 'cannon', 'railgun', 'ironshield', 'seafort', 'flak', 'howitzer', 'vortex', 'missile']) { delete ADD[k]; delete ADD[k + 'T']; } for (const k of ['turret', 'cannon', 'railgun', 'ironshield']) ADD[k] = (m) => { plinth(m); if (TB.FINE < 1 || !TB.FINE) return;
+    for (const s of [1, -1]) { const X0 = s * 8.6, Y0 = 14.3; m.box(X0 - 1.6, X0 + 1.6, Y0 - 1, Y0 + 1, 1.6, 3.4, s > 0 ? M.olive : M.khaki); m.box(Y0 - 1, Y0 + 1, X0 - 1.6, X0 + 1.6, 1.6, 3.4, s > 0 ? M.khaki : M.olive); if (TB.FINE === 2) { m.box(X0 - 1.7, X0 + 1.7, Y0 - 0.25, Y0 + 0.25, 1.6, 3.7, M.dark); m.box(Y0 - 0.25, Y0 + 0.25, X0 - 1.7, X0 + 1.7, 1.6, 3.7, M.dark); } }
+    if (TB.FINE !== 2) return; for (const [a, b] of [[1, 1], [1, -1], [-1, 1]]) m.rod(a * 13.4, b * 13.4, 1.9, a * 9, b * 9, 1.9, 0.32, M.dark); for (let u = -12; u <= 12; u += 4) for (const v of [-15, 15]) { m.box(u - 0.25, u + 0.25, v - 0.25, v + 0.25, 1.6, 2, M.white); m.box(v - 0.25, v + 0.25, u - 0.25, u + 0.25, 1.6, 2, M.white); } for (let i = 0; i < 5; i++) { m.cylZ(-5 + i * 0.9, 14.6, 0.35, 1.6, 3, M.gold); m.box(-5 + i * 0.9 - 0.2, -5 + i * 0.9 + 0.2, 14.4, 14.8, 3, 3.5, M.rust); } };
   const X0 = 22;   // dok krani o'rni
 
   // ---------- qurilish, shikast va o'ram ----------
@@ -449,5 +520,5 @@ module.exports = (TB) => {
     const c = charge > 0.99 ? 1 : charge > 0.5 ? 0.6 : 0, w = whole(k, on, c); if (!w || (stage >= 5 && !dmg)) return w;
     const key = [k, stage, dmg, on ? 1 : 0, c].join('|'); if (!cache.has(key)) cache.set(key, { ...w, body: stage < 5 ? scaffold(w.body, (stage + 1) / 6) : damaged(w.body, dmg, k.length * 7 + dmg) }); return cache.get(key);
   };
-  return { FANS, fresh: (k) => k in DEF };
+  return { surf: { at3, sideOf, topOf, cube, rivets, rungs, gearT }, FANS, DEF, fresh: (k) => k in DEF };
 };

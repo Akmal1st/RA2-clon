@@ -130,6 +130,13 @@ module.exports = (TB) => {
     return q;
   };
 
+  // Qum Legioni korpusi: qayiqsimon, ochiq zanjir, burni o'tkir, orqasi qiya; bortida jamoa rangi
+  const dune = (f, L, w, h, sz = 12) => {
+    const q = kit(L * 2 + 14, w * 2 + 8, sz); q.tracks(-L, L, w - 4, w, h, f, 6, false); q.box(-L + 1, L - 1, -w + 4, w - 4, 1.5, h - 1, M.dark);
+    q.fill(-L, L + 3, -w, w, h - 2, h + 2.6, G, (x, y, z) => { const t = (z - h + 2) / 4.6, a = Math.abs(y); return a <= w - 1.2 - t * 2.4 - Math.max(0, x - L * 0.35) * 0.62 && x <= L + 3 - t * 5 && x >= -L + t * 3.4; });
+    q.sbox(-L + 2, L * 0.4, w - 3.6, w + 0.4, h, h + 0.6, M.rust); for (let x = -L + 4; x < L * 0.3; x += 5) q.sbox(x, x + 3.6, w - 0.6, w + 0.5, h - 1.6, h + 0.4, M.teamB); q.dye(L * 0.4, L + 3, -w, w, h - 1, h + 3); q.sbox(L * 0.62, L * 0.62 + 1, 2, 3.2, h + 0.6, h + 1.6, M.lightB); q.rod(L, 0, h - 1, L + 4.6, 0, h - 1.4, 0.7, M.steel); return q;
+  };
+
   const DEF = {
     // Shar robot (3-namuna): zirhli shar, o'rtasida protektorli halqa, yonlarida qopqoq, oldida kamera
     scout(f) {
@@ -202,7 +209,7 @@ module.exports = (TB) => {
     },
     // Taran tank: og'ir tishli pona, orqada ikki yonilg'i baki
     flame(f) {
-      const q = chassis(f, 13, 9, 5, 14);
+      const q = dune(f, 13, 9, 5, 14);
       for (const y of [-3.2, 3.2]) { q.cylX(-12, -2, y, 9, 2.3, M.rust); q.cylX(-9.5, -8.5, y, 9, 2.6, M.dark); q.cylX(-5, -4, y, 9, 2.6, M.dark); }
       q.fill(13, 18.5, -9, 9, 0.5, 7, M.steel, (x, y, z) => Math.abs(y) <= 9 - (x - 13) * 1.3 && z < 7 - (x - 13) * 0.4); q.paint(13, 18.5, -9, 9, 5, 7, M.gold, (x, y) => (((x + Math.abs(y)) % 3) + 3) % 3 < 1.5);
       for (const y of [-6, -2.5, 2.5, 6]) q.rod(14, y, 2.5, 20 - Math.abs(y) * 0.5, y, 2.5, 0.8, M.dark);
@@ -238,7 +245,7 @@ module.exports = (TB) => {
     },
     // Seysmik tank: tebranish barabanlari va halqali kalta to'p
     seismic(f) {
-      const q = chassis(f, 14, 10.5, 6, 14); for (const x of [-12, -7.5]) { q.cylY(x, 9.5, 2.3, -6.5, 6.5, M.rust); for (const y of [-4, 0, 4]) q.cylY(x, 9.5, 2.7, y - 0.5, y + 0.5, M.dark); }
+      const q = dune(f, 14, 10.5, 6, 14); for (const x of [-12, -7.5]) { q.cylY(x, 9.5, 2.3, -6.5, 6.5, M.rust); for (const y of [-4, 0, 4]) q.cylY(x, 9.5, 2.7, y - 0.5, y + 0.5, M.dark); }
       const t = kit(40, 18, 15); t.cylZ(0, 0, 5.5, 0, 1, M.dark); t.hullbox(-6, 6, 6, 1, 6, G, 3, 1, 1.5); t.cylX(4, 14, 0, 3.6, 2.2, M.dark); for (const x of [5.5, 8.5, 11.5]) t.cylX(x, x + 1.2, 0, 3.6, 3.1, M.gold); t.cylX(14, 17, 0, 3.6, 3.4, M.steel); t.cylX(16.5, 17.5, 0, 3.6, 2.2, M.fire);
       t.sbox(-4, 1, 4.5, 5.5, 4, 5, M.teamB); t.mast(-3, 0, 6, 1.5); t.antenna(-5, 4, 5, 11);
       return { hull: q, turret: t, pivot: [0, 0, 8] };
@@ -444,5 +451,5 @@ module.exports = (TB) => {
     for (let y = 0; y < m.sy; y++) for (let x = 0; x < m.sx; x++) { const d = at(x, y); for (let z = 0; z < m.sz; z++) { const v = m.get(x, y, z); if (v && !(sea && z + d < D)) n.v[n.idx(x, y, z + d)] = v; } }
     n.k = m.k; n.ant = (m.ant || []).map(([x, y, z, h]) => [x, y, z + x * p + y * b + D * m.k, h]); return [n, D * m.k];
   };
-  return { get, crews, rotor, drive, LEAN, JETS, WAKE, lean };
+  return { get, crews, rotor, drive, LEAN, JETS, WAKE, lean, kits: { kit, dune, crew, DEF, DRIVE, roll } };
 };

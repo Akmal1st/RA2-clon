@@ -43,6 +43,7 @@ static func blocked(S: Sim, owner: int, kind: String, producing := false) -> Str
 	var cat := cat_of(kind)
 	if is_struct(cat) and not d.get("buildable", true): return "-"
 	if d.has("faction") and int(d.faction) != p.faction: return "Boşqa fraksiyaniki"
+	if d.has("superweapon") and not S.supers: return "Superqurollar öçirilgan"
 	if d.has("superweapon") and p.counts.has(kind): return "Faqat bitta superqurol"
 	if d.has("colony") and d.colony != p.colony: return "Boşqa koloniyaniki"
 	var prod: String = DB.c.PRODUCER[cat]

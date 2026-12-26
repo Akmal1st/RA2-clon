@@ -24,6 +24,11 @@ const PAL = [pal(MATS, '#2f6fd0', '#4f9af0'), null, pal(MATS, '#e8a24a', '#d0693
 const BLDS = { ...CARS, 1: '#73767a', 2: '#34363c', 3: '#33322e', 6: '#ffc163', 8: '#ffe08a', 11: '#c4c1b4', 12: '#98948a', 13: '#8a5232', 15: '#8c5440', 16: '#55504e', 18: '#7c5e3e', 21: '#998a62', 22: '#2f688f', 27: '#77736c', 30: '#7086bd' };
 const BASE = pal({ ...BLDS, 6: '#86d8ee', 11: '#c2c4c4', 12: '#86878a', 21: '#827a62', 31: '#4e535a', 32: '#6d7279' }, '#3c78da', '#3269cc');   // jamoali bino: 31 — zirh, 32 — devor paneli (godot-armour.js), oynalari havorang
 const BLD = pal(BLDS, '#3c78da', '#4f94ff'), BOT = pal({ ...CARS, 1: '#868a8f', 2: '#2b2d32', 7: '#d09a30', 11: '#c6c8c6', 30: '#4b5057' }, '#3c78da', '#3269cc'), SAND = [hex('#a08a5e'), hex('#6a5f42'), hex('#45463c')];
+// Qum Legioni: bronza zirh, qumtosh devor, jez va zang, qahrabo chiroq va deraza
+const EDGE = [226, 214, 198];   // Legion zirhining yeyilgan, yaltiroq qirrasi
+const SANDY = { 1: '#85807c', 2: '#1f1d20', 3: '#39373a', 6: '#ffb32c', 7: '#e3a01e', 11: '#8b8379', 12: '#625c59', 13: '#6b5232', 14: '#47423f', 15: '#7a5a30', 16: '#4b4645', 18: '#6a5236', 19: '#ffb84a', 21: '#57504c', 31: '#45434a', 32: '#5f5c5b' };
+const LCAR = pal({ ...CARS, ...SANDY, 13: '#55504b', 15: '#6a625b', 18: '#4f4a47' }, '#3c78da', '#3269cc'), LBOT = pal({ ...CARS, ...SANDY, 30: '#4a4544' }, '#3c78da', '#3269cc'), LBASE = pal({ ...BLDS, ...SANDY }, '#3c78da', '#3269cc');
+const ONLY = new Set(['grenad', 'flame', 'guard', 'bomber', 'medic', 'rtruck', 'sub', 'seismic', 'scorpion', 'scout_grenad', 'scout_guard', 'vortex', 'missile', 'howitzer', 'flak', 'bazaar']), legion = (k) => ONLY.has(k) || k.endsWith('_l');   // faqat Legionda bor turlar
 const CAMO = [hex('#4474c4'), hex('#223f78'), hex('#34383a')], MUD = hex('#6b5338'), BARE = hex('#c4bdae');   // och, to'q, metall; loy; qirilgan joy
 const GLOW = new Set([8, 9, 10, 19, 20]);
 const clip = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,7 +52,7 @@ function load(dir) {
   return c;
 }
 
-let TB, M, CARS3, DRESS, NEWB, MAIL;   // CARS3 — texnika modellari (godot-vehicles.js), DRESS — binolar jihozi (godot-dress.js)
+let TB, M, CARS3, DRESS, NEWB, MAIL, LEG;   // CARS3 — texnika modellari (godot-vehicles.js), DRESS — binolar jihozi (godot-dress.js)
 // ---------- Quyosh ----------
 // Har mavzuda (look.gd) soyaning ekrandagi yo'nalishi va uzunligi: 1 birlik balandlikka [o'ngga, pastga] siljish. O'yin shu sonlarni sprites.json dan o'qiydi.
 const SUNS = { tong: [1.35, 0.16], kun: [0.814, -0.081], shom: [-1.3, 0.12], tun: [0.55, 0.3], kuz: [0.95, 0.12], qish: [1.15, -0.2] }, SUN = Object.keys(SUNS);
@@ -100,11 +105,12 @@ function render(m, ang, o = {}) {
     }
   }
   // bo'yash
-  const col = new Float32Array(N * 3), tw = new Float32Array(N), gl = new Uint8Array(N), p = o.car === 2 ? (o.team === 2 ? BLD : BASE) : o.car === 3 ? BOT : o.car ? CAR : PAL[o.team || 0], glows = (o.car && o.car !== 2) ? GLOW : new Set([...GLOW, 6]), off = o.off || 0;
+  const col = new Float32Array(N * 3), tw = new Float32Array(N), gl = new Uint8Array(N), p = o.car === 2 ? (o.team === 2 ? BLD : o.leg ? LBASE : BASE) : o.car === 3 ? (o.leg ? LBOT : BOT) : o.car ? (o.leg ? LCAR : CAR) : PAL[o.team || 0], glows = (o.car && o.car !== 2) ? GLOW : new Set([...GLOW, 6]), off = o.off || 0;
   const th = 3.4 * Math.max(0.6, s), near = [[0, 1], [1, 0], [0, -1], [-1, 0], [0, 2], [2, 0], [0, -2], [-2, 0]];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const q = y * W + x, v0 = mat[q]; if (!v0) continue; const bot = o.car === 3, v = o.swap && o.swap[v0] || v0;
-    const nx = nrm[q * 3], ny = nrm[q * 3 + 1], nz = nrm[q * 3 + 2], mx = mod[q * 3], my = mod[q * 3 + 1], mz = mod[q * 3 + 2], g = GLOW.has(v); let c = p[v], k, line = false, w = 0, shine = 0;
+    const nx = nrm[q * 3], ny = nrm[q * 3 + 1], nz = nrm[q * 3 + 2], mx = mod[q * 3], my = mod[q * 3 + 1], mz = mod[q * 3 + 2], g = GLOW.has(v); let c = p[v], k, line = false, w = 0, shine = 0, lamp = false;
+    if (o.leg && face[q] === 3 && nz < 0.62) face[q] = nx > ny ? 1 : 2;   // qiya devor voksel zinapoyasi bo'lib ko'rinmasin
     if (!c) throw new Error('material yo\'q: ' + v);
     if (!o.car && o.team !== 2 && (v === 4 || v === 5)) w = 1;
     if (o.car) {
@@ -136,7 +142,7 @@ function render(m, ang, o = {}) {
           if (v === 12) { const st2 = n3(A / 9 + 7, E / 9 + 2, off + 1); if (st2 > 0.62) k *= 1 - Math.min(0.2, (st2 - 0.62) * 1.6); if (face[q] === 3 && Q < 6 && (fr(X + 200.4, 11) < 1.5 || fr(Y + 200.4, 11) < 1.5) && n3(X * 0.5 + 3, Y * 0.5, 9) > 0.66) c = c.map((a, i) => a + ([86, 112, 58][i] - a) * 0.75); }   // dog' va chokdagi o't
           if (v === 12 || v === 27) { if (Math.abs(n3(A / 5 + 3, E / 5 + 9, 4) - 0.5) < 0.012) k *= 0.72; }                                                        // betondagi yoriq
           if (v === 15) { const h = 1.7, row = Math.floor(Q / h); if (fr(Q, h) < 0.34 || fr(A + row % 2 * 1.7, 3.4) < 0.34) k *= 0.74; else k *= 0.9 + 0.2 * R3[(row * 37 + Math.floor((A + row % 2 * 1.7) / 3.4) * 11) & 32767]; }   // g'isht terimi
-          if (big && v === 16) { const row = Math.floor(E / 1.6); if (fr(E, 1.6) < 0.4) k *= 0.7; else if (fr(X + row % 2 * 1.3, 2.6) < 0.3) k *= 0.8; }                    // cherepitsa
+          if (big && v === 16 && !o.leg) { const row = Math.floor(E / 1.6); if (fr(E, 1.6) < 0.4) k *= 0.7; else if (fr(X + row % 2 * 1.3, 2.6) < 0.3) k *= 0.8; }                    // cherepitsa
           if (v === 18 && fr(A, 1.6) < 0.3) k *= 0.72;                                                                                                          // yog'och taxta
           if (arm && n3(X * 1.1 + 40, Y * 0.35 + 6, Q * 1.4 + 3) > 0.86) { c = c.map((a, i) => a + (BARE[i] - a) * 0.4); w *= 0.6; }               // qirilgan bo'yoq
         }
@@ -146,6 +152,12 @@ function render(m, ang, o = {}) {
         k *= (0.5 + 0.12 * nz + 0.14 * (side0 ? nx : ny) + 0.82 * nl * (0.22 + 0.78 * sun[q])) * ao[q] * (o.fine ? 1.08 : 1.2) / was;
         const metal = (bot && v === 30) || (o.car === 1 && v === 16) || v === 31 || v === 32 ? 0.42 : v === 1 ? (o.car === 3 ? 0.3 : 0.42) : v === 7 ? 0.4 : v === 30 ? 0.16 : v === 2 ? 0.32 : v === 4 || v === 5 || v === 11 ? 0.2 : v === 6 ? 0.9 : 0.06; shine = metal * nh ** (v === 6 ? 40 : 18) * (0.3 + 0.7 * sun[q]) * (o.fine ? 190 : 120);
         if (o.fine && wear[q] && v !== 6 && v !== 3) { const e = wear[q] * (0.35 + 0.65 * clip((n3(mx / zoom * 1.6 + 11, my / zoom * 1.6, mz / zoom * 1.6) - 0.35) * 3, 0, 1)); k *= 1 + 0.26 * e; if (v === 4 || v === 5) { c = c.map((a, i) => a + (BARE[i] - a) * 0.3 * e); w *= 1 - 0.3 * e; } }   // yeyilgan qirra
+      }
+      if (o.leg && soft && !g && v !== 6) {   // Legion: chuqurliklar qora, qirralar ingichka yaltiraydi, yuzada qurum va mayda qahrabo chiroqlar
+        const metal = v !== 3 && v !== 21 && v !== 22, e = metal ? clip(wear[q] * 1.5 - 0.4, 0, 1) * (0.45 + 0.55 * n3(mx / zoom * 0.9 + 5, my / zoom * 0.9, mz / zoom * 0.9)) : 0, team = v === 4 || v === 5;
+        k *= (0.5 + 0.5 * ao[q] * ao[q]) * (team ? 1.12 : 1.02); if (metal) k *= 0.82 + 0.3 * n3(X / 3.1 + 9, Y / 3.1 + 4, Q / 5 + 2); k += e * (team ? 0.16 : 0.1);
+        c = c.map((a, i) => a + (EDGE[i] - a) * e * (team ? 0.3 : v === 2 ? 0.3 : o.fine ? 0.7 : 0.5)); w *= 1 - 0.3 * e;
+        if (big && (v === 14 || v === 12) && face[q] !== 3 && Math.abs(nz) < 0.45) { const A = X + Y + 200.4, a = ((A % 4.6) + 4.6) % 4.6, b = (((Q + 0.6) % 5.2) + 5.2) % 5.2, id = R3[(Math.floor(A / 4.6) * 197 + Math.floor((Q + 0.6) / 5.2) * 733 + face[q] * 61 + off * 11) & 32767]; if (id < 0.34 && a > 0.7 && a < (id < 0.14 ? 3.6 : 2.2) && b > 1.6 && b < 3) { c = p[6]; k = 0.8 + id; w = 0; lamp = true; } else if (a < 0.55 || b < 0.5) k *= 0.7; }
       }
       if (big && v === 6 && (o.fine || !own)) {   // deraza: rom, xoch va parda soyasi
         const A = (face[q] === 3 ? X : X + Y) + 200, fr = (a, b) => ((a % b) + b) % b, e = o.fine ? Math.max(0.3, 0.8 / zoom) : 0.55; let rim = false;
@@ -175,7 +187,11 @@ function render(m, ang, o = {}) {
       }
     }
     if (line) { const e = o.fine ? 0.6 : o.car ? 0.42 : 0.4; r = r * e + (o.car ? 0 : INK[0] * 0.6); gr = gr * e + (o.car ? 0 : INK[1] * 0.6); b = b * e + (o.car ? 0 : INK[2] * 0.6); } else if (lit && !o.fine) { const e = v === 4 && n3(mx / zoom / 1.3 + 2, my / zoom / 1.3 + 11, mz / zoom + 6) > 0.6 ? 0.6 : 0; if (e) w *= 0.3; r = r * 1.2 + 8; gr = gr * 1.2 + 8; b = b * 1.2 + 8; r += (BARE[0] - r) * e; gr += (BARE[1] - gr) * e; b += (BARE[2] - b) * e; tw[q] = w; }
-    col[q * 3] = Math.min(255, r); col[q * 3 + 1] = Math.min(255, gr); col[q * 3 + 2] = Math.min(255, b); tw[q] = w; if (glows.has(v) && !line) gl[q] = 1;
+    col[q * 3] = Math.min(255, r); col[q * 3 + 1] = Math.min(255, gr); col[q * 3 + 2] = Math.min(255, b); tw[q] = w; if ((glows.has(v) || lamp) && !line) gl[q] = 1;
+  }
+  if (o.leg && soft) {   // chiroq shu'lasi: yonidagi zirhga qahrabo aks tushadi
+    const R = Math.round(4.2 * Math.max(0.8, Math.min(2.4, zoom))) * 1, H2 = new Float32Array(N); for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) { const q = y * W + x; if (!gl[q] || (gl[q - 1] && gl[q + 1] && gl[q - W] && gl[q + W])) continue; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const e = 1 - Math.hypot(a, b) / (R + 1); if (e > 0 && e * e > H2[q + b * W + a]) H2[q + b * W + a] = e * e; } }
+    for (let q = 0; q < N; q++) if (H2[q] && mat[q] && !gl[q]) { const e = H2[q] * 0.42; col[q * 3] = Math.min(255, col[q * 3] + 235 * e); col[q * 3 + 1] = Math.min(255, col[q * 3 + 1] + 140 * e); col[q * 3 + 2] = Math.min(255, col[q * 3 + 2] + 30 * e); }
   }
   // kontur
   const on = new Uint8Array(N), R = o.line || 2, dot = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H && !on[y * W + x]) { on[y * W + x] = 1; if (!mat[y * W + x]) col.set(o.ink || INK, (y * W + x) * 3); } };
@@ -222,12 +238,12 @@ function sharpen(pics) {
 // Bino holati jihozi bilan; robot va bino bo'yog'i sozlamalari (sprite, ikonka va 256 lik tasvirda bir xil)
 const house = (k, st, dm, on, ch) => { const b = TB.VXB.get(k, st, dm, on, ch).body; return st < 5 ? b : DRESS.body(`${k}|${dm}|${on}|${ch}`, k, b, TB.VXB.get(k, 5, 0, on, ch).body); };
 // Jamoali binoga zirh; minora boshi va aylanadigan qismga ham
-const base = (k, st, dm, on, ch, team) => { const m = house(k, st, dm, on, ch); return team === 2 ? m : MAIL(`${k}|${on}|${ch}`, `${st}|${dm}`, m, house(k, 5, 0, on, ch), st === 5 && !small(k)); };
+const base = (k, st, dm, on, ch, team) => { const m = house(k, st, dm, on, ch); return team === 2 ? m : MAIL(`${k}|${on}|${ch}`, `${st}|${dm}`, m, house(k, 5, 0, on, ch), st === 5 && !small(k) && !legion(k)); };
 const mail = (key, m, team) => (team === 2 ? m : MAIL(key, 0, m, m, false));
 const small = (k) => /^wall|^turret|^cannon|^railgun|^ironshield|^flak|^vortex/.test(k);
 const hues = (k) => [...k].reduce((a, c) => a + c.charCodeAt(0), 0) % 9;
-const botO = (k) => ({ car: 3, cell: 2.4, gain: 1.2, off: hues(k), mud: k === 'medic' ? 0.1 : 0.5, swap: k === 'engineer' ? { 8: 7 } : null });   // robotlar kamuflyajsiz: to'q zirh, yelka, ko'krak yoni va boldir toza jamoa rangida (kichik sprite'da rang ko'rinib tursin)
-const bldO = (k, team = 0) => ({ car: 2, team, cell: small(k) ? 2 : 3, off: hues(k), mud: 0.4, swap: team === 2 ? null : { 8: 19 } });
+const botO = (k) => ({ car: 3, leg: legion(k), cell: 2.4, gain: 1.2, off: hues(k), mud: k === 'medic' ? 0.1 : 0.5, swap: k.startsWith('engineer') ? { 8: 7 } : null });   // robotlar kamuflyajsiz: to'q zirh, yelka, ko'krak yoni va boldir toza jamoa rangida (kichik sprite'da rang ko'rinib tursin)
+const bldO = (k, team = 0) => ({ car: 2, team, leg: legion(k), cell: small(k) ? 2 : 3, off: hues(k), mud: 0.4, swap: team === 2 ? null : { 8: 19 } });
 
 // Stvol uchi (minora o'qiga nisbatan): alanga shu yerdan chiqadi. [uzunligi, balandligi]
 function tip(m) {
@@ -246,7 +262,7 @@ function list(ctx) {
     const land = !d.air && !d.naval, m0 = CARS3.get(kind), [stride, frames] = land ? CARS3.drive(kind) : [0, 1], legs = kind === 'arty' ? 1 : 0; models[kind] = { frames, stride, legs, turret: m0.turret ? m0.pivot : null }; if (m0.turret) models[kind].muzzle = tip(m0.turret); if (m0.rotors) models[kind].rotors = m0.rotors;
     const tilts = CARS3.LEAN[kind], spin = kind === 'drone' ? 4 : 1; if (tilts) Object.assign(models[kind], { tilts, spin }); if (CARS3.JETS[kind]) models[kind].jets = CARS3.JETS[kind]; if (CARS3.WAKE[kind]) models[kind].wake = CARS3.WAKE[kind];
     for (const [fly, lift] of d.plane ? [[1, TB.alt(d)], [0, 3]] : [[1, TB.alt(d)]]) for (let q = 0; q < QN; q++) {
-      const a = q / QN * TAU, o = { car: 1, off: hue(kind), mud: land ? 1 : d.naval ? 0 : 0.35 };
+      const a = q / QN * TAU, o = { car: 1, leg: legion(kind), off: hue(kind), mud: land ? 1 : d.naval ? 0 : 0.35 };
       if (tilts) for (let i = 0; i < (fly ? tilts.length : 1); i++) for (let s = 0; s < (fly ? spin : 1); s++) {   // kadr = og'ish * spin + parrak
         const make = () => CARS3.lean(CARS3.get(kind, s).hull, tilts[i], d.naval), D = make()[1]; put(`u|${kind}|0|${q}|${i * spin + s}|0|${fly}`, () => make()[0], a, { ...o, lift: lift - D, z0: D });
       }
@@ -254,9 +270,9 @@ function list(ctx) {
       if (m0.turret) put(`ut|${kind}|0|${q}|${fly}`, () => m0.turret, a, { ...o, lift: lift + m0.pivot[2] });
     }
   }
-  for (const [kind, make] of Object.entries(CARS3.crews)) { const p = CARS3.get('scout').pivot, m = make(); models[kind] = { ...models.scout, turret: p, muzzle: tip(m) }; for (let q = 0; q < QN; q++) put(`ut|${kind}|0|${q}|1`, () => m, q / QN * TAU, { lift: TB.alt(U.scout) + p[2], car: 1, mud: 0.5 }); }
+  for (const [kind, make] of Object.entries(CARS3.crews)) { const leg = legion(kind), hull = leg ? 'scout_l' : 'scout', p = CARS3.get(hull).pivot, m = make(); models[kind] = { ...models[hull], turret: p, muzzle: tip(m) }; for (let q = 0; q < QN; q++) put(`ut|${kind}|0|${q}|1`, () => m, q / QN * TAU, { lift: TB.alt(U.scout) + p[2], car: 1, leg, mud: 0.5 }); }
   for (let f = 0; f < 4; f++) put('rotor|' + f, () => CARS3.rotor(f), 0, { car: 1, lift: TB.alt(U.heli) + CARS3.get('heli').rotors[0][2], noShadow: true });
-  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(ctx.GODOT_KINDS, ['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i), ['wall5p', 'wall10p']);
+  const kinds = Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge' && k !== 'wall').concat(ctx.GODOT_KINDS, ['house2', 'house3'], Array.from({ length: 16 }, (_, i) => 'wall' + i), ['wall5p', 'wall10p'], LEG.WALLS);
   for (const kind of kinds) {
     const d = TB.BUILDINGS[kind] || {}, info = B.get(kind, 5, 0, 0, 0); models[kind] = { turret: info.turretM ? info.pivot : null, part: info.part ? info.part.pivot : null }; if (info.turretM) models[kind].muzzle = tip(info.turretM); if (NEWB.FANS[kind]) models[kind].fans = NEWB.FANS[kind];
     for (const team of /^(house|workshop|derrick|watchtower)/.test(kind) ? [0, 2] : [0]) {
@@ -296,6 +312,7 @@ function png(w, h, d, gray) {   // gray — faqat alfa, bitta kanalda (soyalar)
 
 // Jamoa rangi: ko'k ulushni boshqa tusga o'tkazish (team.gdshader dagi bilan bir xil formula)
 const RED = [1, 0.1, 0.05];
+const GOLD = [1.15, 0.86, 0.02];   // DB.HUES[3]
 function over(dst, W, H, r, X, Y, dir) {   // r ni alfa ma'nosini yechib rasmga qo'yadi
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
     const i = (y * r.w + x) * 4, A = r.d[i + 3], px = X - r.ox + x, py = Y - r.oy + y; if (!A || px < 0 || py < 0 || px >= W || py >= H) continue;
@@ -309,15 +326,15 @@ function over(dst, W, H, r, X, Y, dir) {   // r ni alfa ma'nosini yechib rasmga 
 function parts(k) {
   const V = TB.VXM, on = (p) => p || [0, 0, 0];
   if (k === 'well') return [[TB.VXB.part('minerig', 2), 0, { car: 2, team: 2, mud: 0.5, swap: { 8: 7 } }, on()]];
-  if (CARS3.crews[k]) return [...parts('scout').slice(0, 1), [CARS3.crews[k](), Math.PI * 0.63, { car: 1, mud: 0.5 }, CARS3.get('scout').pivot]];
-  if (k === 'wall') return [['wall2', -32, -16], ['wall10', 0, -16], ['wall12', 32, -16], ['wall1', 32, 16]].map(([q, x, y]) => [base(q, 5, 0, 1, 0, 0), 0, bldO(k), [x, y, 0]]);   // uchi, o'rtasi va burchagi
+  if (CARS3.crews[k]) { const leg = legion(k), hull = leg ? 'scout_l' : 'scout'; return [...parts(hull).slice(0, 1), [CARS3.crews[k](), Math.PI * 0.63, { car: 1, leg, mud: 0.5 }, CARS3.get(hull).pivot]]; }
+  if (/^wall(_l)?$/.test(k)) return [['wall2', -32, -16], ['wall10', 0, -16], ['wall12', 32, -16], ['wall1', 32, 16]].map(([q, x, y]) => [base(q + k.slice(4), 5, 0, 1, 0, 0), 0, bldO(k), [x, y, 0]]);   // uchi, o'rtasi va burchagi
   if (TB.VXB.has(k)) {
     const kk = k, ch = k === 'missile' ? 1 : 0, f = TB.VXB.get(kk, 5, 0, 1, ch), o = bldO(k, /^(house|workshop|derrick|watchtower)/.test(k) ? 2 : 0), l = [[base(kk, 5, 0, 1, ch, o.team), 0, o, on()]];
     if (f.turretM) l.push([mail('t' + k, NEWB.fresh(k) ? f.turretM : DRESS.turret(k, f.turretM), o.team), -Math.PI * 0.1, { ...o, cell: 2, mud: 0.4 }, f.pivot]); if (f.part) l.push([mail(`p${f.part.kind}|2`, TB.VXB.part(f.part.kind, 2), o.team), 0, { ...o, cell: 2, mud: 0.2 }, f.part.pivot]); return l;
   }
   const u = TB.UNITS[k], a = Math.PI * (u.infantry ? 0.35 : 0.63);
   if (u.infantry) return [[V.inf(k, 0), a, { ...botO(k) }, on()]];
-  const m = CARS3.get(k, 0, 3), o = { car: 1, off: hues(k), mud: u.naval ? 0 : 0.5 }, l = [[m.hull, a, o, on()]]; if (m.turret) l.push([m.turret, a, o, m.pivot]); for (const p of m.rotors || []) l.push([CARS3.rotor(1), a, { car: 1 }, p]); return l;
+  const m = CARS3.get(k, 0, 3), o = { car: 1, leg: legion(k), off: hues(k), mud: u.naval ? 0 : 0.5 }, l = [[m.hull, a, o, on()]]; if (m.turret) l.push([m.turret, a, o, m.pivot]); for (const p of m.rotors || []) l.push([CARS3.rotor(1), a, { car: 1, leg: legion(k) }, p]); return l;
 }
 // Qismlarni s kattalikda chizadi: [rasm, x, y] ro'yxati va umumiy chegara
 function build(k, s, extra) {
@@ -330,17 +347,17 @@ function build(k, s, extra) {
   return { im, b };
 }
 function icons() {
-  const kinds = JSON.parse(fs.readFileSync(OUT + 'ui.json')).icons, W = kinds.length * 64, d = new Uint8Array(W * 96 * 4);
+  const kinds = JSON.parse(fs.readFileSync(OUT + 'ui.json')).icons, W = kinds.length * 64, d = new Uint8Array(W * 144 * 4);
   kinds.forEach((k, i) => {
     const bld = TB.VXB.has(k), e = { deep: 1, gain: bld ? 1.12 : 1.35, ink: bld ? null : [84, 90, 116] }, t0 = build(k, 1, e).b, s = Math.min(1.6, 60 / (t0[2] - t0[0]), 45 / (t0[3] - t0[1])), { im, b } = build(k, s, e), x = Math.round(32 - (b[0] + b[2]) / 2), y = Math.round(24 - (b[1] + b[3]) / 2);
-    for (let f = 0; f < 2; f++) { const t = new Uint8Array(64 * 48 * 4); for (const [r, X, Y] of im) over(t, 64, 48, r, x + X, y + Y, f && RED); for (let y = 0; y < 48; y++) d.set(t.subarray(y * 256, y * 256 + 256), ((f * 48 + y) * W + i * 64) * 4); }
+    for (let f = 0; f < 3; f++) { const t = new Uint8Array(64 * 48 * 4); for (const [r, X, Y] of im) over(t, 64, 48, r, x + X, y + Y, [0, RED, GOLD][f]); for (let y = 0; y < 48; y++) d.set(t.subarray(y * 256, y * 256 + 256), ((f * 48 + y) * W + i * 64) * 4); }
   });
-  fs.writeFileSync(OUT + 'icons.png', png(W, 96, d));
+  fs.writeFileSync(OUT + 'icons.png', png(W, 144, d));
 }
 
 // ---------- 256x256 tasvirlar ----------
 // data/portraits/<tur>.png — sprite'lardagi alfa ma'nosi bilan (team.gdshader yechadi); --tasvir=papka berilsa, u yerga oddiy shaffof PNG ham yoziladi
-const portraits = (ctx) => workerData.only || [...new Set([...Object.keys(TB.UNITS), ...Object.keys(CARS3.crews), ...Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge'), ...ctx.GODOT_KINDS, 'house2', 'house3', 'tree', 'rock', 'ore', 'well'])];
+const portraits = (ctx) => workerData.only || [...new Set([...Object.keys(TB.UNITS), ...Object.keys(CARS3.crews), ...Object.keys(TB.BUILDINGS).filter((k) => k !== 'bridge'), ...ctx.GODOT_KINDS, 'wall_l', 'house2', 'house3', 'tree', 'rock', 'ore', 'well'])];
 function portrait(k, dir) {
   const N = 256, FIT = 240; let im, b;
   if (/^(tree|rock|ore)$/.test(k)) { const t = trim(NAT.one(k, 1)), r = trim(NAT.one(k, FIT / Math.max(t.w, t.h))); im = [[r, 0, 0]]; b = [-r.ox, -r.oy, r.w - r.ox, r.h - r.oy]; }
@@ -358,7 +375,7 @@ function portrait(k, dir) {
 }
 
 if (!isMainThread) {
-  const ctx = load(workerData.dir); TB = ctx.TB; M = TB.VX.M; NEWB = require('./godot-buildings.js')(TB); CARS3 = require('./godot-vehicles.js')(TB); DRESS = require('./godot-dress.js')(TB); MAIL = require('./godot-armour.js')(TB); require('./godot-robots.js')(TB);
+  const ctx = load(workerData.dir); TB = ctx.TB; M = TB.VX.M; NEWB = require('./godot-buildings.js')(TB); CARS3 = require('./godot-vehicles.js')(TB); DRESS = require('./godot-dress.js')(TB); MAIL = require('./godot-armour.js')(TB); LEG = require('./godot-legion.js')(TB, CARS3, NEWB, require('./godot-robots.js')(TB));
   sharpen(workerData.pics); if (workerData.pics) { const P = portraits(ctx), n = new Int32Array(workerData.next); let i; fs.mkdirSync(OUT + 'portraits', { recursive: true }); while ((i = Atomics.add(n, 0, 1)) < P.length) portrait(P[i], workerData.view); parentPort.postMessage('tasvirlar'); } else if (workerData.icons) { icons(); parentPort.postMessage('ikonkalar'); } else {
     const { J } = list(ctx); let i; const buf = new Int32Array(workerData.next);
     while ((i = Atomics.add(buf, 0, 8)) < J.length) { const r = []; for (let k = i; k < Math.min(J.length, i + 8); k++) { LIGHT = DAY; const p = draw(J[k]); LIGHT = DUSK; const e = draw(J[k]); LIGHT = DAY; r.push([k, trim(p), trim(e), p.sh && p.sh.map(trim)]); } parentPort.postMessage(r); }
@@ -366,7 +383,7 @@ if (!isMainThread) {
 } else (async () => {
   let dir = opt('model') || path.join(os.homedir(), 'Downloads/temir-vodiy-brauzer-arxiv.tar.gz'), tmp = null;
   if (fs.statSync(dir).isFile()) { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-')); require('child_process').execFileSync('tar', ['xzf', dir, '-C', tmp]); dir = path.join(tmp, fs.readdirSync(tmp)[0]); }
-  const ctx = load(dir); TB = ctx.TB; M = TB.VX.M; NEWB = require('./godot-buildings.js')(TB); CARS3 = require('./godot-vehicles.js')(TB); DRESS = require('./godot-dress.js')(TB); MAIL = require('./godot-armour.js')(TB); require('./godot-robots.js')(TB); sharpen(false); const { J, models } = list(ctx);
+  const ctx = load(dir); TB = ctx.TB; M = TB.VX.M; NEWB = require('./godot-buildings.js')(TB); CARS3 = require('./godot-vehicles.js')(TB); DRESS = require('./godot-dress.js')(TB); MAIL = require('./godot-armour.js')(TB); LEG = require('./godot-legion.js')(TB, CARS3, NEWB, require('./godot-robots.js')(TB)); sharpen(false); const { J, models } = list(ctx);
   if (opt('korish')) {
     const want = args.filter((a) => !a.startsWith('--')), W = 900, im = new Uint8Array(W * 600 * 4); for (let i = 0; i < W * 600; i++) im.set([91, 158, 60, 255], i * 4); let x = 0, y = 0;
     for (const k of want) { const j = J.find((q) => q[0] === k.replace('!', '')); if (!j) { console.log('yo\'q', k); continue; } const r = draw(j); over(im, W, 600, r, x + 55, y + 75, k.endsWith('!') && RED); x += 110; if (x > W - 110) { x = 0; y += 110; } }

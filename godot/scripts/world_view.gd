@@ -573,9 +573,9 @@ func _gait(e: Ent) -> Array:
 		g[0] = at
 		g[5] = lerpf(g[5], turn / dt, 1 - exp(-dt * 10))
 		g[7] = move_toward(g[7], e.alt(), 90 * dt)
-		if not e.infantry and Sprites.models[e.kind].has("tilts"):
+		if not e.infantry and Sprites.models[Sprites.look(e)].has("tilts"):
 			# og'ish silliq o'zgaradi, eng yaqin kadri chiziladi
-			var tilts: Array = Sprites.models[e.kind].tilts
+			var tilts: Array = Sprites.models[Sprites.look(e)].tilts
 			g[10] = _tilt(e, g)
 			g[9] = (g[9] as Vector2).lerp(Vector2(tilts[g[10]][0], tilts[g[10]][1]), 1 - exp(-dt * 11))
 			var near := INF
@@ -593,12 +593,12 @@ func _tilt(e: Ent, g: Array) -> int:
 	if e.naval:
 		var w := sin(g[1] / 9.0) if g[2] > 10 else 0.0
 		return 3 if w < -0.5 else 4 if w > 0.5 else 0
-	return 3 if g[2] > 40 and Sprites.models[e.kind].tilts[3][1] == 0 else 0
+	return 3 if g[2] > 40 and Sprites.models[Sprites.look(e)].tilts[3][1] == 0 else 0
 
 ## [yurish siklining qismi yoki -1 (oyoqli birlik turibdi), yo'nalish]; to'silib qolgan birlik joyida yugurmaydi
 func _walk(e: Ent) -> Array:
 	var g := _gait(e)
-	var m: Dictionary = Sprites.models[e.kind]
+	var m: Dictionary = Sprites.models[Sprites.look(e)]
 	# zanjir va g'ildirak to'xtagan holatida qoladi, oyoqli birlik esa tik turadi
 	var stand: bool = g[2] <= 6 and (e.infantry or m.legs > 0)
 	return [fposmod(g[1] / m.stride, 1.0) if m.stride > 0 and not stand else -1.0, g[3]]
@@ -614,7 +614,7 @@ func _unit_parts(it: Item) -> void:
 		var w := _walk(e)
 		_put(it, Sprites.unit_pair(e, clk, w[0], w[1]), it.pos, al)
 		return
-	var m: Dictionary = Sprites.models[e.kind]
+	var m: Dictionary = Sprites.models[Sprites.look(e)]
 	var pos := it.pos
 	var lean := Vector2.ZERO
 	if m.has("tilts"):
@@ -633,7 +633,7 @@ func _unit_parts(it: Item) -> void:
 	var turn := Sprites.qdir(seen[3]) / 32.0 * TAU
 	if pv != null:
 		var o := Vector2(pv[0], pv[1]).rotated(turn) + _recoil(e, seen[8])
-		_part(it, "ut|%s|%d|%d|1" % [e.kind, DB.team_id(e.owner), Sprites.qdir(seen[8])], pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1]))).round(), al)
+		_part(it, "ut|%s|%d|%d|1" % [Sprites.look(e), DB.team_id(e.owner), Sprites.qdir(seen[8])], pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1]))).round(), al)
 	var k := 0
 	for r: Array in m.get("rotors", []):
 		var o := Vector2(r[0], r[1]).rotated(turn)
@@ -689,7 +689,7 @@ func _draw_wakes(n: Node2D) -> void:
 		if it.e == null or not it.e.naval or not it.e.is_unit: continue
 		var g: Array = _gaits.get(it.e.id, [])
 		if g.is_empty() or g[2] < 8: continue
-		var size: Array = Sprites.models[it.e.kind].wake
+		var size: Array = Sprites.models[Sprites.look(it.e)].wake
 		var f := Vector2.from_angle(it.e.dir)
 		var tip: Vector2 = g[0] + f * (size[0] + 1.5)
 		var k: float = clampf(g[2] / it.e.def.speed, 0, 1) * (0.35 if it.e.cloaked else 1.0)
@@ -704,7 +704,7 @@ func _draw_wakes(n: Node2D) -> void:
 ## Dvigatel alangasi: uzunligi tezlikka qarab, sal titraydi
 func _draw_flames() -> void:
 	for it in _air:
-		var m: Dictionary = Sprites.models[it.e.kind]
+		var m: Dictionary = Sprites.models[Sprites.look(it.e)]
 		if not m.has("jets"): continue
 		var g: Array = _gaits.get(it.e.id, [])
 		if g.is_empty() or g[7] <= LOW: continue
@@ -722,7 +722,7 @@ func _draw_flames() -> void:
 static var _tops := {}
 ## HP chizig'i balandligi tur bo'yicha o'zgarmas: qadam kadrlari bilan sakramasin
 func _unit_top(e: Ent) -> float:
-	var key := e.kind + ("|" if e.landed else "")
+	var key := Sprites.look(e) + ("|" if e.landed else "")
 	if not _tops.has(key): _tops[key] = Sprites.pair(Sprites.unit_key(e, 0.0, -1.0, 0.0))[0].off.y
 	return _tops[key]
 
@@ -760,7 +760,7 @@ func _anim(e: Ent) -> Array:
 func _muzzle(id: int) -> Array:
 	var e: Ent = S.by_id.get(id)
 	if e == null or not Sprites.models.has(e.kind): return []
-	var m: Dictionary = Sprites.models[e.kind]
+	var m: Dictionary = Sprites.models[Sprites.look(e)]
 	if not m.has("muzzle"): return []
 	var dir: float = _gaits[id][8] if e.is_unit and _gaits.has(id) else e.tdir if e.is_unit else _anims[id][0] if _anims.has(id) else e.tdir
 	var o := Vector2(m.turret[0], m.turret[1])
@@ -768,8 +768,9 @@ func _muzzle(id: int) -> Array:
 	return [U.to_world(ent_pos(e)) + o + Vector2.from_angle(dir) * m.muzzle[0], m.turret[2] + m.muzzle[1], dir]
 
 # Mo'rilar (tutun yoki bug'): [x, y, balandligi, kengligi]; nurlanadigan qismlar: [x, y, balandligi, radiusi, rangi]
-const VENTS := {refinery = [-30, -30, 47, 1.0], geotherm = [-13, -12, 36, 1.8], factory = [0, -18, 46, 1.2]}
-const ORBS := {tech = [-2, -2, 26, 24, Color(0.35, 0.85, 1)], forcegen = [0, 0, 21, 16, Color(0.4, 0.9, 1)], vortex = [0, 0, 19, 11, Color(1, 0.5, 0.2)], orbital = [0, 0, 50, 12, Color(0.6, 0.6, 1)]}
+const VENTS := {refinery = [-30, -30, 47, 1.0], geotherm = [-13, -12, 36, 1.8], factory = [0, -18, 46, 1.2],
+	refinery_l = [33, -34, 60, 1.1], factory_l = [33, -36, 54, 1.3], power_l = [-17, -19, 51, 0.9]}
+const ORBS := {tech_l = [0, 0, 40, 20, Color(1, 0.65, 0.25)], tech = [-2, -2, 26, 24, Color(0.35, 0.85, 1)], forcegen = [0, 0, 21, 16, Color(0.4, 0.9, 1)], vortex = [0, 0, 23, 13, Color(1, 0.5, 0.2)], orbital = [0, 0, 50, 12, Color(0.6, 0.6, 1)]}
 
 ## Qurilayotgan binoda chang va payvand uchqunlari, ishlayotganida mo'ri tutuni. Holatsiz: hammasi vaqtdan hisoblanadi
 func _draw_works() -> void:
@@ -788,10 +789,11 @@ func _draw_works() -> void:
 				_spr("flash", n, p, 13, 1, n)
 				_fx.draw_rect(Rect2((p + Vector2(n % 5 - 2, n % 4)).round(), Vector2.ONE), Color(1, 0.9, 0.6))
 			continue
-		if not VENTS.has(e.kind) or _idle(e) or e.hp < e.max_hp * 0.25: continue
+		var look_ := Sprites.look(e)
+		if not VENTS.has(look_) or _idle(e) or e.hp < e.max_hp * 0.25: continue
 		# zavod faqat texnika yasalayotganda tutaydi (raqibniki ko'rsatilmaydi)
 		if e.kind == "factory" and (not S.friends(e.owner, 0) or S.players[e.owner].queues.vehicle.list.is_empty()): continue
-		var v: Array = VENTS[e.kind]
+		var v: Array = VENTS[look_]
 		for i in 4:
 			var k := fmod(clk * 0.32 + i / 4.0 + e.id * 0.37, 1)
 			_spr("puff", e.id + i, it.pos + U.to_screen(v[0], v[1], v[2] + k * 24) + Vector2(k * k * 12, 0), (11 + k * 26) * v[3], 0.8 * (1 - k) * minf(1, k * 6), e.id + i + k)
@@ -800,7 +802,7 @@ func _draw_fans(n: Node2D, it: Item) -> void:
 	var e := it.e
 	if e.built < 1 or not Sprites.models.has(e.kind): return
 	var turn := e.id * 0.7 if _idle(e) else clk * 9 + e.id
-	for f: Array in Sprites.models[e.kind].get("fans", []):
+	for f: Array in Sprites.models[Sprites.look(e)].get("fans", []):
 		var c := it.pos + U.to_screen(f[0], f[1], f[2])
 		for i in 2:
 			var d: Vector2 = Vector2.from_angle(turn + i * PI / 2) * f[3]
@@ -811,8 +813,8 @@ func _draw_fans(n: Node2D, it: Item) -> void:
 
 func _draw_orbs() -> void:
 	for it in _ground:
-		if it.e == null or it.e.is_unit or it.e.built < 1 or not ORBS.has(it.e.kind) or _idle(it.e): continue
-		var o: Array = ORBS[it.e.kind]
+		if it.e == null or it.e.is_unit or it.e.built < 1 or not ORBS.has(Sprites.look(it.e)) or _idle(it.e): continue
+		var o: Array = ORBS[Sprites.look(it.e)]
 		var k := 0.26 + 0.14 * sin(clk * 2.4 + it.e.id)
 		if it.e.def.has("superweapon"): k *= 0.3 + 1.2 * it.e.charge / it.e.def.superweapon.charge
 		var r: float = o[3]
@@ -856,6 +858,7 @@ func _building_parts(it: Item) -> void:
 			return
 	if kind == "house" and e.floors > 1: kind += str(e.floors)
 	elif kind == "wall": kind = _wall_kind(e.tx, e.ty, e.owner)
+	kind = Sprites.skin(kind, e.owner, e.side)
 	_model_parts(it, kind, DB.team_id(e.owner), stage, dmg, int(clk * 1.6 + e.id * 0.37) % 2, ck, a[0], kick, int(a[1]))
 	if fresh: _built[e.id] = [mark, it.pos, it.parts]
 	# qurilish bosqichlari bir-biriga silliq o'tadi
@@ -904,7 +907,7 @@ func _draw_shadows() -> void:
 		if s: _blit(_shadows, s, (U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k)) + Sprites.fall(f.z * (1 - k * k) - hover)))
 
 func _crash_key(f: Dictionary, k: float) -> String:
-	return "u|%s|%d|%d|%d|0|1" % [f.kind, DB.team_id(f.team), Sprites.qdir(f.dir + k * k * 5), (int(k * 9) % 3) * int(Sprites.models[f.kind].spin)]
+	return "u|%s|%d|%d|%d|0|1" % [Sprites.skin(f.kind, f.team), DB.team_id(f.team), Sprites.qdir(f.dir + k * k * 5), (int(k * 9) % 3) * int(Sprites.models[Sprites.skin(f.kind, f.team)].spin)]
 
 func _well_key(w: int) -> String:
 	return "well|%d" % ((int(clk * 8) + w) % 16)
@@ -923,11 +926,11 @@ func _draw_decals() -> void:
 		if f.t < 0: continue
 		if f.type == "scorch": _crater(n, f)
 		elif f.type == "hulk":
-			var key := "u|%s|%d|%d|0|0|1" % [DB.units[f.kind].get("hull", f.kind), DB.team_id(f.team), Sprites.qdir(f.dir)]
+			var key := "u|%s|%d|%d|0|0|1" % [Sprites.skin(DB.units[f.kind].get("hull", f.kind), f.team), DB.team_id(f.team), Sprites.qdir(f.dir)]
 			if Sprites.has(key): _burnt(n, Sprites.pair(key)[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 3, 0, 1), f.team)
 		elif f.type == "corpse":
 			var q := Sprites.qdir(f.dir, 16)
-			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [f.kind, DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1), DB.tint(f.team))
+			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [Sprites.skin(f.kind, f.team), DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1), DB.tint(f.team))
 	for o in _ore: _blit(n, o[0][0], o[1])
 	# suv yuzasidagi yaltirashlar
 	for i in _near_water:
@@ -1315,7 +1318,7 @@ func _draw_falling() -> void:
 		var k := clampf((f.t + lag) / f.dur, 0, 1)
 		if f.type == "toss":   # portlashdan uchib ketgan minora
 			if f.t < 0: continue
-			var top := "ut|%s|%d|%d|1" % [f.kind, DB.team_id(f.team), Sprites.qdir(f.dir + k * 9)]
+			var top := "ut|%s|%d|%d|1" % [Sprites.skin(f.kind, f.team), DB.team_id(f.team), Sprites.qdir(f.dir + k * 9)]
 			if Sprites.has(top): _burnt(_upper, Sprites.pair(top)[0], U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), 4 * k * (1 - k) * 34), 1.0, f.team)
 			continue
 		if f.type == "crash":
@@ -1323,7 +1326,7 @@ func _draw_falling() -> void:
 			_blit(_upper, Sprites.pair(_crash_key(f, k))[0], at, 1.0, DB.tint(f.team))
 			continue
 		var kind: String = f.kind + (str(f.floors) if f.kind == "house" and f.floors > 1 else "")
-		var key := "b|%s|%d|5|2|0|0" % [kind, DB.team_id(f.team)]
+		var key := "b|%s|%d|5|2|0|0" % [Sprites.skin(kind, f.team, f.get("side", -1)), DB.team_id(f.team)]
 		if not Sprites.has(key): continue
 		var spr: Sprites.Spr = Sprites.pair(key)[0]
 		# yerga cho'kadi: pastki qismi kesiladi, qolgani pastga tushadi
@@ -1606,7 +1609,7 @@ func _draw_ghost() -> void:
 		var show: Array = plan.keys()
 		show.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x + a.y < b.x + b.y)
 		for c: Vector2i in show:   # bo'lajak devorning o'zi, ulanishlari bilan
-			_blit(_over, Sprites.pair("b|%s|0|5|0|0|0" % _wall_kind(c.x, c.y, 0, plan))[0], U.to_screen((c.x + 0.5) * T, (c.y + 0.5) * T).round(), 0.6, DB.tint(0))
+			_blit(_over, Sprites.pair("b|%s|0|5|0|0|0" % Sprites.skin(_wall_kind(c.x, c.y, 0, plan), 0))[0], U.to_screen((c.x + 0.5) * T, (c.y + 0.5) * T).round(), 0.6, DB.tint(0))
 		if n > 0: _text(U.to_screen((ghost_tile.x + 0.5) * T, (ghost_tile.y + 0.5) * T) + Vector2(-90, -20), "%d × $%d = $%d" % [n, cost, n * cost], Color("ffc04a") if n * cost <= money else Color("ff7a5a"), 12, 180)
 		return
 	var d: Dictionary = DB.buildings[ghost]
@@ -1621,7 +1624,7 @@ func _draw_ghost() -> void:
 	var it := Item.new()
 	it.pos = U.to_screen((ghost_tile.x + d.w / 2) * T, (ghost_tile.y + d.h / 2) * T).round()
 	if good and d.get("float", false) and S.terrain[ghost_tile.y * S.W + ghost_tile.x] == U.Ter.WATER: _pontoon(_over, ghost_tile, Vector2i(d.w, d.h), 0.6)
-	_model_parts(it, ghost, DB.team_id(0), 5, 0, 1, 0, -PI / 4, Vector2.ZERO, 0, 0.6)
+	_model_parts(it, Sprites.skin(ghost, 0), DB.team_id(0), 5, 0, 1, 0, -PI / 4, Vector2.ZERO, 0, 0.6)
 	for q in it.parts: _blit(_over, q[0], q[2], q[3], DB.tint(0))
 
 ## Suvdagi bino ostidagi ponton: taxta sahn, temir bochkalar va suvdagi soyasi
