@@ -576,11 +576,12 @@ func _engineers() -> void:
 		if smart() and tactics and not _free_point() and (_fix_bridge(u) or _drive_fixer(u)): continue
 		var best: Ent = null
 		var bd := 1e9
+		var points := smart() and _free_point()
 		for e in S.entities:
 			if e.is_unit or e.dead or e.kind == "wall" or S.friends(e.owner, me): continue
 			if e.def.has("hold"): continue
 			# bepul nuqtalar turganda muhandis dushman bazasida behuda o'lmaydi
-			if smart() and S.is_enemy(e.owner, me) and not e.def.has("point") and _free_point(): continue
+			if points and S.is_enemy(e.owner, me) and not e.def.has("point"): continue
 			var shop: bool = e.kind == "workshop" or e.def.has("point")
 			if (e.owner == 2 and not shop) or (S.is_enemy(e.owner, me) and not _known(e)): continue
 			var d := U.hyp(e.x - u.x, e.y - u.y) + (2000.0 if e.kind == "turret" or e.kind == "cannon" else 0.0) - (1500.0 if shop else 0.0)

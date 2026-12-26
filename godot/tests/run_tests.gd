@@ -19,7 +19,7 @@ func _ready() -> void:
 	seed(7)
 	Store.dir = "res://tests/output/store_%d" % OS.get_process_id()   # o'yinchining haqiqiy saqlashlariga tegilmaydi
 	var parts := OS.get_cmdline_user_args()
-	if parts.is_empty(): parts = PackedStringArray(["base", "maps", "crew", "build", "aiuse", "rescue", "points", "wood", "upgrades", "terrain", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
+	if parts.is_empty(): parts = PackedStringArray(["base", "saves", "maps", "crew", "build", "aiuse", "rescue", "points", "wood", "upgrades", "terrain", "control", "campaign", "duels=0", "duels=1", "duels=2", "ai=arctic", "ai=sky", "ai=port", "ai=oasis", "ai=fort", "ai=caravan"])
 	for p in parts:
 		if p == "base": _base()
 		elif p == "campaign": _campaign()
@@ -38,6 +38,7 @@ func _ready() -> void:
 		elif p == "multi": _multi()
 		elif p == "bigmaps": _bigmaps()
 		elif p == "huge": _huge()
+		elif p == "saves": _old_saves()
 		elif p.begins_with("ai="): _ai(p.substr(3))
 		elif p.begins_with("match="): _match(int(p.get_slice("=", 1)), "old" in p, "eco" in p, Array(p.get_slice("-", 1).split(",")) if "-" in p else [])
 	_clean_store()
@@ -73,6 +74,31 @@ func _reload(S: Sim, label: String) -> Sim:
 	for k: String in a: ok(var_to_str(a[k]) == var_to_str(b[k]), label + ": yuklangandan keyin farq: " + k)
 	ok(S.bld == S2.bld and S.brg == S2.brg, label + ": band kataklar farq qiladi")
 	return S2
+
+## Eski versiyalarda yozilgan haqiqiy saqlashlar (tests/saves: <commit>_<raqam>.dat) aynan o'sha holatda ochiladi va o'yin davom etadi.
+## izlar.json — yozilgan paytdagi obyektlar, yer va pul; uni yangilamang: farq chiqsa, eski saqlash buzilgan
+func _old_saves() -> void:
+	var marks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/saves/izlar.json"))
+	var keep := Store.dir
+	var n := 0
+	for file: String in marks:
+		var z: Dictionary = marks[file]
+		Store.dir = ProjectSettings.globalize_path("res://tests/output/saves/")
+		DirAccess.make_dir_recursive_absolute(Store.dir)
+		DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/saves/" + file), Store._path("save_1"))
+		var d := Store.load_game("1")
+		ok(not d.is_empty(), file + ": ochilmadi")
+		if d.is_empty(): continue
+		var S := Sim.restore(d.sim)
+		ok(S.entities.size() == int(z.n) and str(S.entities.map(func(e: Ent) -> Array: return [e.id, e.kind, e.owner, e.x, e.y, e.hp])).md5_text() == z.ents, file + ": obyektlar farq qiladi")
+		ok(str([S.terrain, S.height, S.ore, S.bld]).md5_text() == z.land, file + ": yer, ruda yoki binolar o'rni farq qiladi")
+		for i in S.players.size(): ok(is_equal_approx(S.players[i].credits, z.credits[i]), file + ": pul farq qiladi")
+		for k in 300: S.step(0.1)
+		ok(S.time > 200 and Store.save_game("1", S, Vector2.ZERO) and not Store.load_game("1").is_empty(), file + ": davom etmadi")
+		S.close()
+		n += 1
+	Store.dir = keep
+	ok(n >= 10, "eski saqlashlar soni: %d" % n)
 
 func _campaign() -> void:
 	for g: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://tests/missions.json")):

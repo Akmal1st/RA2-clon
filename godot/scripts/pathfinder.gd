@@ -168,6 +168,7 @@ func _relabel(m: int, r: Rect2i, cells: Array[int], opened: bool) -> bool:
 			id = lab[j]
 		if id == 0: return false
 		for i in cells: _lab[m][i] = id
+		_boxes[m].clear()
 		return true
 	if ring.size() > 1:
 		var box := r.grow(7).intersection(Rect2i(0, 0, W, H))
@@ -187,6 +188,7 @@ func _relabel(m: int, r: Rect2i, cells: Array[int], opened: bool) -> bool:
 				if ring.has(j): left -= 1
 		if left > 0: return false
 	for i in cells: _lab[m][i] = 0
+	_boxes[m].clear()
 	return true
 
 func passable(i: int, mode: int) -> bool:
@@ -236,16 +238,42 @@ func regions(mode: int) -> PackedInt32Array:
 				stack[top] = ni
 				top += 1
 	_lab[mode] = lab
+	_boxes[mode].clear()
 	return lab
+
+## Hudud egallagan to'rtburchak: kichik hududdan (yopiq ko'l) uzoqdagi nishonga eng yaqin katakni butun xaritani aylanmay topish uchun
+var _boxes: Array[Dictionary] = [{}, {}, {}]
+func _box(mode: int, lab: PackedInt32Array, id: int) -> Rect2i:
+	if _boxes[mode].has(id): return _boxes[mode][id]
+	var y0 := lab.find(id) / W
+	var y1 := lab.rfind(id) / W
+	var x0 := W
+	var x1 := -1
+	for y in range(y0, y1 + 1):
+		var a := lab.find(id, y * W)
+		if a >= 0 and a < y * W + W: x0 = mini(x0, a - y * W)
+		var b := lab.rfind(id, y * W + W - 1)
+		if b >= y * W: x1 = maxi(x1, b - y * W)
+	var box := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+	_boxes[mode][id] = box
+	return box
 
 ## Eng yaqin mos katak (halqama-halqa). lab berilsa — shu hudud ichidan. Topilmasa (-1, -1).
 func _nearest(gx: int, gy: int, sx: int, sy: int, max_r: int, mode: int, lab := PackedInt32Array(), id := 0) -> Vector2i:
 	_refresh()
 	var ps := _pass[mode]
-	for r in max_r + 1:
+	var from := 0
+	var top := 0
+	var low := H - 1
+	if id:
+		var box := _box(mode, lab, id)
+		top = box.position.y
+		low = box.end.y - 1
+		from = maxi(maxi(top - gy, gy - low), maxi(0, maxi(box.position.x - gx, gx - box.end.x + 1)))   # bundan yaqinida hudud yo'q
+	for r in range(from, max_r + 1):
 		var best := Vector2i(-1, -1)
 		var bd := 1e9
-		for y in range(maxi(0, gy - r), mini(H - 1, gy + r) + 1):
+		for y in range(maxi(top, gy - r), mini(low, gy + r) + 1):
 			var edge := absi(y - gy) == r
 			var x := gx - r
 			while x <= gx + r:

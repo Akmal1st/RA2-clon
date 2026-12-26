@@ -1,0 +1,102 @@
+{
+	"5c076c0_1.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "c6afa4906b13ae2cf1da93b7579dbcff",
+		"land": "bf599a99dcfbe72aee13dbb8387ddbcc",
+		"n": 37
+	},
+	"5c076c0_2.dat": {
+		"credits": [
+			5000.0,
+			97.25,
+			7000.0
+		],
+		"ents": "86c2fe706df8138f2198aca52c1690cd",
+		"land": "c2cfb06cb51db758b632d14f0326f5a5",
+		"n": 64
+	},
+	"5c076c0_3.dat": {
+		"credits": [
+			6000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "803a709aa393e7a20a3d55c94e7efe4c",
+		"land": "bf8963058fc1e820a811d6188669ae24",
+		"n": 9
+	},
+	"95a4d92_1.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "ecf907ee74c6be3c46aa9ceae4619121",
+		"land": "887fb2b192b403ef77e42988badb0a49",
+		"n": 37
+	},
+	"95a4d92_2.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			7000.0
+		],
+		"ents": "9c46dd2bfca119ed1c3cbc3b681bfc77",
+		"land": "c50089c784096139d7473fa34544f3e4",
+		"n": 51
+	},
+	"95a4d92_3.dat": {
+		"credits": [
+			6000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "803a709aa393e7a20a3d55c94e7efe4c",
+		"land": "bf8963058fc1e820a811d6188669ae24",
+		"n": 9
+	},
+	"a65e817_2.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			7000.0
+		],
+		"ents": "7243654d2193647179f2b04dd40c479e",
+		"land": "c8d3eef18bc6b60978bc229d4eb3dd83",
+		"n": 34
+	},
+	"f528b90_1.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "5e4e80c4de7b591834708db2ac796cb1",
+		"land": "2a8ae51a780d76f6dbd2ee6fde1141c5",
+		"n": 28
+	},
+	"f528b90_2.dat": {
+		"credits": [
+			5000.0,
+			0.0,
+			7000.0
+		],
+		"ents": "7243654d2193647179f2b04dd40c479e",
+		"land": "c8d3eef18bc6b60978bc229d4eb3dd83",
+		"n": 34
+	},
+	"f528b90_3.dat": {
+		"credits": [
+			6000.0,
+			0.0,
+			5000.0
+		],
+		"ents": "803a709aa393e7a20a3d55c94e7efe4c",
+		"land": "bf8963058fc1e820a811d6188669ae24",
+		"n": 9
+	}
+}

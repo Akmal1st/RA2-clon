@@ -46,6 +46,7 @@ Hamma qoidalar va tugmalar öyin içidagi **Qöllanma** sahifasida.
 - `npm test`: oynasiz sinovlar; bitta qism: `sh tools/godot-test.sh base`
 - `npm run godot:shot`: oynali sinov, rasmlar `godot/tests/output/` da
 - `npm run godot:fps`: tezlik ölçovi, doim bir xil 8 tomonlama jangda
+- `npm run godot:soak`: çidamlilik sinovi, 30 daqiqalik 8 tomonlama jang (~5 daqiqa)
 - `npm run godot:balance`, `npm run godot:match`: balans jadvali va raqib sinovi
 - Balans raqamlari `godot/data/balance.json`, missiyalar `godot/data/campaign.json` da
 - Tuzilişi va qoidalari: [AGENTS.md](AGENTS.md)

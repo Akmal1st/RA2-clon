@@ -1057,14 +1057,19 @@ func separate() -> void:
 		if rest.size() < 2: continue
 		for i in n:
 			var u: Ent = cell[i]
+			var ux := u.x
+			var uy := u.y
+			var ur := u.radius
+			var form := u.form
 			for j in range(i + 1, rest.size()):
 				var v: Ent = rest[j]
-				if v.mode != u.mode: continue
-				var lim := (u.radius + v.radius) * 0.8
-				if u.form and u.form == v.form: lim = maxf(lim, (u.gap + v.gap) * 0.46)
-				if absf(v.x - u.x) < lim and absf(v.y - u.y) < lim:
+				var lim := (ur + v.radius) * 0.8
+				if form and form == v.form: lim = maxf(lim, (u.gap + v.gap) * 0.46)
+				if absf(v.x - ux) < lim and absf(v.y - uy) < lim and v.mode == u.mode:
 					if u.id < v.id: _separate_pair(u, v)
 					else: _separate_pair(v, u)
+					ux = u.x
+					uy = u.y
 
 func _separate_pair(u: Ent, v: Ent) -> void:
 	var dx := v.x - u.x
@@ -1450,7 +1455,7 @@ func _slice() -> void:
 				_at += 1
 				if e.dead: continue
 				if e.is_unit: Combat.update_unit(self, e, dt)
-				else: Combat.update_building(self, e, dt)
+				elif e.built < 1 or e.repairing or not _calm(e) or not e.garrison.is_empty(): Combat.update_building(self, e, dt)
 			if _at >= entities.size(): _next_stage()
 		3:
 			separate()
@@ -1481,6 +1486,14 @@ func _slice() -> void:
 				if not mission.is_empty(): over = Campaign.check(self)
 				else: _check_over()
 			_stage = DONE
+
+## Har qadamda qiladigan ishi yo'q bino turi (devor, elektr stansiyasi, zavod...): `Combat.update_building` ga kirmaydi.
+## U yerga yangi xossa qo'shsangiz, shu ro'yxatga ham yozing
+const BUSY: Array[String] = ["hold", "point", "income", "repairArm", "superweapon", "pulse", "weapon"]
+static var _calm_kinds := {}
+static func _calm(e: Ent) -> bool:
+	if not _calm_kinds.has(e.kind): _calm_kinds[e.kind] = e.weapon.is_empty() and not BUSY.any(func(k: String) -> bool: return e.def.has(k))
+	return _calm_kinds[e.kind]
 
 func _next_stage() -> void:
 	_stage += 1
