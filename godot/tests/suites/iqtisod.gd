@@ -7,6 +7,8 @@ const TESTS := {
 	yaxshilash = KERAK,
 	zaxira = KERAK,
 	nuqtalar = KERAK,
+	egallangan_joy = KERAK,
+	aerodrom = KERAK,
 	boy_ruda = KERAK,
 	ponton = KERAK,
 	devor = KERAK,
@@ -19,7 +21,7 @@ func qurilish() -> void:
 	var p := S.players[0]
 	S.step(U.TICK)
 	ok(Economy.blocked(S, 0, "factory") != "", "zavod talabsiz ochiq")
-	for kind: String in ["power", "refinery", "barracks", "factory", "power", "radar", "power", "tech"]:
+	for kind: String in ["power", "refinery", "barracks", "factory", "power", "airfield", "power", "tech"]:
 		p.credits = 5000
 		ok(Economy.enqueue(S, 0, kind), kind + " navbatga qo'shilmadi: " + Economy.blocked(S, 0, kind))
 		for i in 30 * 60:
@@ -207,6 +209,37 @@ func nuqtalar() -> void:
 	ok(S.over == "win", "nuqta egasini tirik hisobladi")
 	S.close()
 
+## Muhandis egallagan bino atrofida qurish mumkin, Kuzatuv minorasi atrofida esa yo'q; yo'qotilsa, ruxsat ham yo'qoladi
+func egallangan_joy() -> void:
+	var S := Sim.new(11, 64)
+	S.ai.enabled = false
+	S.show_all = true
+	S.explored.fill(1)
+	var spot := func(b: Ent) -> Vector2i:
+		for r in range(1, 4): for y in range(b.ty - r - 1, b.ty + b.h + r): for x in range(b.tx - r - 1, b.tx + b.w + r):
+			if S.why_not("turret", x, y, 0, true) in ["", "Bazadan uzoq"] and S.can_place("turret", x, y): return Vector2i(x, y)
+		return Vector2i(-1, -1)
+	var kinds := {}
+	for b in S.entities.duplicate():
+		if not b.kind in ["derrick", "workshop", "watchtower"] or kinds.has(b.kind): continue
+		var at: Vector2i = spot.call(b)
+		if at.x < 0: continue
+		var was := S.why_not("turret", at.x, at.y, 0, true)
+		if was != "Bazadan uzoq" or S.can_place("turret", at.x, at.y, 1, true): continue   # baza yonidagi nuqta: farqi bilinmaydi
+		kinds[b.kind] = true
+		if b.kind == "watchtower": Combat.take(b, 0)
+		else:
+			var p := S.path.nearest_free(b.tx, b.ty + b.h, b.tx, b.ty + b.h, 6)
+			S.order_enter(S.create_unit(0, "engineer", p.x * 32 + 16, p.y * 32 + 16), b)
+			_run(S, 4)
+		ok(b.owner == 0, b.kind + " egallanmadi")
+		ok(S.can_place("turret", at.x, at.y, 0, true) == (b.kind != "watchtower"), "%s atrofida qurish: %s" % [b.kind, S.why_not("turret", at.x, at.y, 0, true)])
+		ok(not S.can_place("turret", at.x, at.y, 1, true), b.kind + ": raqib ham qura oladi")
+		Combat.take(b, 1)
+		ok(not S.can_place("turret", at.x, at.y, 0, true), b.kind + ": yo'qotilgach ham qurilyapti")
+	ok(kinds.has("derrick") and kinds.has("watchtower"), "sinalgan nuqtalar: %s" % [kinds.keys()])
+	S.close()
+
 ## Boy ruda: bir xil yuk 1.5 baravar pul beradi
 func boy_ruda() -> void:
 	var got: Array[float] = []
@@ -282,3 +315,23 @@ func devor() -> void:
 	S.close()
 
 	ok(Economy.wall_line(Vector2i(1, 1), Vector2i(4, 3)).size() == 6, "devor chizig'i")
+
+## Aerodrom radarni ham bajaradi; eski alohida Radar ishlayveradi, lekin qayta qurilmaydi
+func aerodrom() -> void:
+	ok(not DB.c.BUILD_ORDER.has("radar") and DB.c.BUILD_ORDER.has("airfield"), "ro'yxatda faqat Aerodrom")
+	for sec: Dictionary in [DB.units, DB.buildings]: for k: String in sec: ok(not "radar" in sec[k].get("req", []), k + " hali Radar talab qiladi")
+	for old in [false, true]:
+		var S := Sim.new(12345, 74)
+		for b in S.bots: b.enabled = false
+		var p := S.players[0]
+		var at := S.starts[0]
+		p.credits = 9000
+		for q: Array in [["power", -5, 0], ["power", -5, 4], ["refinery", 0, 6], ["barracks", 5, 0], ["factory", 5, 4]]: S.create_building(0, q[0], at.x + q[1], at.y + q[2])
+		Economy.count_and_power(S)
+		ok(Economy.blocked(S, 0, "airfield") == "" and Economy.blocked(S, 0, "radar") != "", "Zavoddan keyin Aerodrom ochiladi, Radar yo'q")
+		ok(Economy.blocked(S, 0, "tech") != "" and Economy.blocked(S, 0, "htank") != "", "Aerodromsiz texnologiya yopiq")
+		S.create_building(0, "radar" if old else "airfield", at.x - 1, at.y - 6)
+		Economy.count_and_power(S)
+		for k: String in ["tech", "htank", "arty"]: ok(Economy.blocked(S, 0, k) == "", "%s ochilmadi (eski: %s)" % [k, old])
+		ok((Economy.blocked(S, 0, "heli") == "") == not old, "vertolyot faqat Aerodromdan")
+		ok(Economy.plane_room(S, 0) == (0 if old else 4), "samolyot joyi")

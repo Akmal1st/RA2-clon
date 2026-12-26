@@ -163,7 +163,19 @@ func effektlar() -> void:
 	for f in S.effects: if f.type == "crash": ok(Sprites.has("u|heli|0|0|0|0|1"), "qulash kadri yo'q")
 	S.effects.clear()
 	Combat.kill(S, S.create_unit(1, "htank", 700, 700), 0, null)
-	ok(types.call().has("plume") and not types.call().has("crash"), "texnika portlashi noto'g'ri")
+	ok(types.call().has("hulk") and types.call().has("toss") and types.call().has("exp") and not types.call().has("crash"), "texnika portlashi noto'g'ri")
+	for k: String in DB.units:   # yonayotgan korpus va uchgan minora rasmi bor
+		var d: Dictionary = DB.units[k]
+		if d.get("infantry", false) or d.has("naval") or d.get("air", false): continue
+		S.effects.clear()
+		Combat.kill(S, S.create_unit(1, k, 700, 700), 0, null)
+		for f in S.effects:
+			if f.type == "hulk": ok(Sprites.has("u|%s|0|0|0|0|1" % d.get("hull", k)), "korpus rasmi yo'q: " + k)
+			if f.type == "toss": ok(Sprites.has("ut|%s|0|0|1" % k), "minora rasmi yo'q: " + k)
+		ok(types.call().has("hulk"), "korpus qolmadi: " + k)
+	S.effects.clear()
+	Combat.kill(S, S.create_unit(1, "gunboat", 700, 700), 0, null)
+	ok(types.call().has("plume") and not types.call().has("hulk"), "kema portlashi noto'g'ri")
 	S.effects.clear()
 	Combat.kill(S, S.create_building(0, "hq", 20, 20), 1, null)
 	ok(types.call().has("ruin"), "bino cho'kish effekti yo'q")
@@ -196,19 +208,16 @@ func ovozlar() -> void:
 	for f in ["combat", "economy", "main", "menu", "lobby", "sim"]:
 		for m in re.search_all(FileAccess.get_file_as_string("res://scripts/%s.gd" % f)): ok(all.has(m.get_string(1)), "noma'lum ovoz: %s (%s)" % [m.get_string(1), f])
 	for g: Dictionary in [DB.units, DB.buildings]: for k: String in g:
-		if g[k].get("weapon"): ok(all.has(Combat.shot_sound(g[k].weapon)), "qurol ovozi: " + k)
-	# har tur birlik va bino javobi, otish va hodisa ovozlari ro'yxatda bormi
-	for k: String in DB.units:
-		var e := Ent.new()
-		e.kind = k; e.def = DB.units[k]; e.is_unit = true
-		e.infantry = e.def.get("infantry", false); e.naval = e.def.get("naval", false)
-		e.mode = Pathfinder.AIR if e.def.get("air", false) else Pathfinder.LAND
-		for q in ["sel_", "go_", "att_", "new_"]: ok(all.has(q + Combat.voice(e)), "javob ovozi: %s%s" % [q, k])
-		if e.def.get("weapon"): ok(all.has(Combat.shot_sound(e.def.weapon, k)), "otish ovozi: " + k)
-	for k: String in DB.buildings:
-		var e := Ent.new()
-		e.kind = k; e.def = DB.buildings[k]
-		ok(all.has("sel_" + Combat.voice(e)), "bino ovozi: " + k)
+		if g[k].get("weapon"): ok(all.has("shot_" + k), "qurol ovozi: " + k)
+	# har birlik va binoning o'z javobi bor va hech ikkitasi bitta yozuv emas
+	for k: String in DB.units: for q in ["sel_", "go_", "att_", "new_"]: ok(all.has(q + k), "javob ovozi: %s%s" % [q, k])
+	for k: String in DB.buildings: ok(all.has("sel_" + k), "bino ovozi: " + k)
+	var was := {}
+	for n: String in all: for i in all[n][0]:
+		var f := "%s%s" % [n, "" if i == 0 else "_%d" % (i + 1)]
+		var h := hash((load("res://data/sounds/%s.wav" % f) as AudioStreamWAV).data)
+		ok(not was.has(h), "bir xil ovoz: %s va %s" % [f, was.get(h, "")])
+		was[h] = f
 	for n: String in snd.CALM: ok(all.has(n), "tuman ro'yxatidagi ovoz: " + n)
 	var note := RegEx.create_from_string("notify\\(\"ready\".*\"(\\w+)\"\\)")
 	for f in ["combat", "economy", "campaign"]:

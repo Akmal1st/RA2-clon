@@ -9,7 +9,7 @@ Godot 4 da yozilgan original izometrik real vaqt strategiya (RTS) öyini: baza q
 | ![Şom](docs/kadrlar/shom.jpg) | ![Tun](docs/kadrlar/tun.jpg) |
 | ![Qiş](docs/kadrlar/qish.jpg) | ![Missiya dialogi](docs/kadrlar/missiya.jpg) |
 | ![Çöl xaritasi](docs/kadrlar/chol.jpg) | ![Yarim orol xaritasi](docs/kadrlar/orol.jpg) |
-| ![Qişki xarita](docs/kadrlar/qishki.jpg) | |
+| ![Qişki xarita](docs/kadrlar/qishki.jpg) | ![Aerodromli baza hujum ostida](docs/kadrlar/baza.jpg) |
 
 Kadrlar öyinning özidan olingan.
 
@@ -74,4 +74,4 @@ npm buyruqlari ixtiyoriy, özi heç narsa örnatmaydi.
 
 Bino, texnika, robot, daraxt va ikonkalar loyihaning öz 3D modellaridan yasalgan (`tools/godot-sprites.js`), har obyektning 256x256 tasviri ham (`godot/data/portraits/`).
 
-Portlaş, olov va tutun effektlari: **Kenney** (www.kenney.nl) Smoke Particles, CC0 (`godot/data/KENNEY-LICENSE.txt`). Şriftlar: **Jersey 10, 15, 20** (The Soft Type Project) va **Tiny5** (The Tiny5 Project), SIL Open Font License 1.1 (`godot/data/fonts/JERSEY-OFL.txt`, `TINY5-OFL.txt`). Qolgan barça grafika va ovozlar loyihaning özida kod bilan yaratilgan.
+Portlaş, olov va tutun effektlari: **Kenney** (www.kenney.nl) Smoke Particles, CC0 (`godot/data/KENNEY-LICENSE.txt`). Ovoz effektlaridagi yozib olingan qatlamlar: **Kenney** Sci-Fi Sounds va **rubberduck** SFX töplamlari (OpenGameArt), CC0 (`godot/data/sounds/LITSENZIYA.txt`). Şriftlar: **Jersey 10, 15, 20** (The Soft Type Project) va **Tiny5** (The Tiny5 Project), SIL Open Font License 1.1 (`godot/data/fonts/JERSEY-OFL.txt`, `TINY5-OFL.txt`). Qolgan barça grafika va ovozlar loyihaning özida kod bilan yaratilgan.

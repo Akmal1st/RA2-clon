@@ -75,6 +75,7 @@ func load_data(own: bool) -> void:
 	# faqat Godot'dagi koloniyalar va ularning binolari
 	c.COLONIES.append_array(c.get("NEW_COLONIES", []))
 	c.BUILD_ORDER.append_array(c.get("NEW_BUILDINGS", []))
+	c.BUILD_ORDER = c.BUILD_ORDER.filter(func(k: String) -> bool: return buildings[k].get("buildable", true))
 	_make_colors()
 	_make_mat()
 	set_factions(0)

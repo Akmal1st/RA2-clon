@@ -108,7 +108,9 @@ static func _engage(S: Sim, u: Ent, t: Ent, dt: float) -> void:
 		else: S.route(u, t.x, t.y)
 	S.move_along(u, dt)
 
-static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -> void:
+## who — otayotgan obyekt turi (binodagi robot bo'lsa — o'sha robot): ovozi shunga qarab
+static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF, who := "") -> void:
+	if who == "": who = src.kind
 	var ang := src.tdir if src.has_turret or not src.is_unit else src.dir
 	var r := src.radius + 2 if src.is_unit else 12.0
 	var p := Vector2(src.x, src.y) if from == Vector2.INF else from
@@ -139,7 +141,7 @@ static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -
 					damage(S, e, dmg, w.warhead, src)
 					S.fx("spark", e.x, e.y, 0.3, 0, 6)
 			if t.kind == "tree": damage(S, t, dmg, w.warhead, src)
-			S.sound(shot_sound(w, src.kind), src.x, src.y)
+			S.sound("shot_" + who, src.x, src.y)
 		"cryo":
 			S.fx("beam", mx, my, 0.25, 0, mz).merge({src = tip, x2 = t.x, y2 = t.y, z2 = tz, col = Color("bfefff")})
 			if t.is_unit and not t.is_air():
@@ -153,14 +155,14 @@ static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -
 					t.frozen_t = S.time + w.freeze.dur
 					S.fx("bubble", t.x, t.y, w.freeze.dur, t.radius + 4)
 			damage(S, t, dmg, w.warhead, src)
-			S.sound(shot_sound(w, src.kind), src.x, src.y)
+			S.sound("shot_" + who, src.x, src.y)
 		"beam":
 			S.fx("beam", mx, my, 0.35, 0, mz).merge({src = tip, x2 = t.x, y2 = t.y, z2 = tz, team = src.owner})
 			if w.has("col"): S.effects[-1].col = Color(w.col)
 			S.fx("spark", t.x, t.y, 0.3, 0, 6)
 			if w.has("mark"): t.mark_t = S.time + w.mark
 			damage(S, t, dmg, w.warhead, src)
-			S.sound(shot_sound(w, src.kind), src.x, src.y)
+			S.sound("shot_" + who, src.x, src.y)
 		"flame":
 			S.fx("flame", mx, my, 0.35, 0, 8).merge({src = tip, x2 = t.x, y2 = t.y})
 			damage(S, t, dmg, w.warhead, src)
@@ -170,7 +172,7 @@ static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -
 				if dd < w.splash * T: damage(S, e, dmg * 0.5, w.warhead, src)
 			S.hurt_wood(t.x, t.y, w.splash * T, dmg * 0.5 * Sim.TREE_FIRE, 0.0)
 			if randf() < 0.3: S.fx("smoke", t.x, t.y, 1, 4, 8)
-			S.sound("flame", src.x, src.y)
+			S.sound("shot_" + who, src.x, src.y)
 		"bullet":
 			for k in int(w.get("burst", 1)):
 				if t.dead: break
@@ -181,7 +183,7 @@ static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -
 				S.fx("spark", t.x + jx, t.y + jy, 0.15, 0, tz)
 				if w.has("mark"): t.mark_t = S.time + w.mark
 				damage(S, t, dmg, w.warhead, src)
-			S.sound(shot_sound(w, src.kind), src.x, src.y)
+			S.sound("shot_" + who, src.x, src.y)
 		_:
 			var twin: bool = w.get("twin", false)
 			for k in 2 if twin else 1:
@@ -195,26 +197,7 @@ static func fire(S: Sim, src: Ent, t: Ent, w: Dictionary, from := Vector2.INF) -
 					dur = maxf(0.08, U.hyp(tx - mx, ty - my) / w.speed), dmg = dmg, warhead = w.warhead, splash = w.get("splash", 0.0),
 					owner = src.owner, src = src.id, z0 = mz, z1 = tz})
 				if w.has("quake"): S.projectiles[-1].quake = w.quake
-			S.sound(shot_sound(w, src.kind), src.x, src.y)
-
-## Qurolning otish ovozi: turi, tezligi va kuchiga qarab
-static func shot_sound(w: Dictionary, kind := "") -> String:
-	if kind == "shadow": return "hush"
-	if w.has("quake"): return "quake"
-	match w.proj:
-		"bullet": return "sniper" if w.dmg >= 100 else "mini" if w.rate <= 0.3 else "burst" if int(w.get("burst", 1)) > 1 else "mg"
-		"beam": return "zap" if w.rate < 1 else "laser"
-		"shell": return "twin" if w.get("twin", false) else "cannon" if w.dmg >= 80 else "shell"
-		"rocket": return "salvo" if w.rate < 0.3 else "rocket"
-	return {torpedo = "torpedo", arty = "arty", grenade = "nade", rail = "rail", cryo = "cryo", flame = "flame", bomb = "bomb"}.get(w.proj, "shell")
-
-## Obyekt ovozining turi: birlik — harakatlanishiga, bino — ishiga qarab (sel_, go_, att_, new_ ovozlari)
-static func voice(e: Ent) -> String:
-	if e.is_unit: return "bot" if e.infantry else "ship" if e.naval else "air" if e.is_air() else "veh"
-	if e.def.has("weapon"): return "guard"
-	if e.kind in ["power", "geotherm"]: return "power"
-	if e.kind in ["radar", "superradar", "tech", "orbital"]: return "radar"
-	return "ore" if e.kind == "refinery" else "prod" if e.def.has("produces") else "bld"
+			S.sound("shot_" + who, src.x, src.y)
 
 static func update_projectiles(S: Sim, dt: float) -> void:
 	var any := false
@@ -292,6 +275,9 @@ static func _place_mult(S: Sim, t: Ent, warhead: String, src: Ent, from: Vector2
 	return m
 
 ## src yo'q bo'lsa (o'lgan yoki superqurol) p_owner va p_from ishlatiladi
+## Jang sur'ati: birliklar oladigan zarar hammaga bir xil ko'paytiriladi (kuch nisbati o'zgarmaydi, otishma tezroq hal bo'ladi)
+const PACE := 1.4
+
 static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owner := -1, p_from := Vector2.INF) -> void:
 	if t.dead: return
 	if t.kind == "tree":
@@ -302,7 +288,7 @@ static func damage(S: Sim, t: Ent, raw: float, warhead: String, src: Ent, p_owne
 	var amt: float = raw * DB.c.WARHEAD[warhead].get(t.armor, 1.0)
 	if t.kind == "house": amt /= t.floors
 	if amt <= 0: return
-	if t.is_unit: amt *= (1 - 0.1 * t.rank()) * S.players[t.owner].up("body" if t.infantry else "armor")
+	if t.is_unit: amt *= (1.0 if warhead == "super" else PACE) * (1 - 0.1 * t.rank()) * S.players[t.owner].up("body" if t.infantry else "armor")
 	if t.mark_t > S.time: amt *= 1.25
 	amt *= _place_mult(S, t, warhead, src, from)
 	if not t.is_unit and t.owner != 2: amt *= _field_mult(S, t)
@@ -362,8 +348,15 @@ static func kill(S: Sim, e: Ent, killer: int, src: Ent) -> void:
 			S.sound("crash", e.x, e.y)   # yerga urilishi ham shu yozuvda, `fall` soniyada
 		else:
 			S.fx("exp", e.x, e.y, 0.9, e.radius * 2)
-			S.fx("plume", e.x, e.y, 3, e.radius)
 			S.fx("scorch", e.x, e.y, 20, e.radius * 1.4)
+			if e.def.has("naval"): S.fx("plume", e.x, e.y, 3, e.radius)
+			else:
+				# yonib qolgan korpus, ichidagi o'q-dori portlashi va uchib ketgan minora (faqat ko'rinish)
+				S.fx("exp", e.x + randf_range(-6, 6), e.y + randf_range(-6, 6), 0.7, e.radius * 1.3, 0, -0.3)
+				S.fx("hulk", e.x, e.y, 12, e.radius).merge({team = e.owner, kind = e.kind, dir = e.dir})
+				if e.has_turret:
+					var a := randf() * TAU
+					S.fx("toss", e.x, e.y, 0.9, e.radius).merge({x2 = e.x + cos(a) * 26, y2 = e.y + sin(a) * 26, team = e.owner, kind = e.kind, dir = e.tdir})
 			S.sound("wreck", e.x, e.y)
 		return
 	S.mark_bld(e, 0)
@@ -595,14 +588,21 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 	u.scan_t -= dt
 	if t == null and u.scan_t <= 0 and (u.stance != Ent.CEASE or u.order == "amove"):
 		u.scan_t = 0.35 + randf() * 0.25
-		if u.order != "move" or u.has_turret:
+		if u.order != "move" or u.has_turret or _runs_and_guns(u):
 			var near := u.order == "move" or hold
 			t = find_enemy(S, u, w.range if near else u.sight, false, w, near)
 			if t: u.target = t.id
 	match u.order:
 		"move":
 			var arrived := S.move_along(u, dt)
-			if t and not u.has_turret: u.target = 0
+			if t and _runs_and_guns(u):   # piyoda robot yurib borayotib ham otadi, lekin sekinroq
+				if u.cool <= 0 and _in_range(S, u, t, w):
+					u.cool = w.rate * 1.5
+					var was := u.dir
+					u.dir = atan2(t.y - u.y, t.x - u.x)
+					fire(S, u, t, w)
+					u.dir = was
+			elif t and not u.has_turret: u.target = 0
 			elif t and _in_range(S, u, t, w):
 				var ang := atan2(t.y - u.y, t.x - u.x)
 				u.tdir = U.turn(u.tdir, ang, 4.5 * dt)
@@ -644,6 +644,10 @@ static func _combat(S: Sim, u: Ent, dt: float) -> void:
 				S.set_path(u, u.gx, u.gy)
 				if not u.moving():
 					u.gx = u.x; u.gy = u.y
+
+## Yurayotganda ham otadigan piyodalar: snayper va uzoqqa otadiganlar to'xtab otadi
+static func _runs_and_guns(u: Ent) -> bool:
+	return u.infantry and not u.has_turret and not u.flag("cloak") and u.weapon.range <= 6 and u.weapon.warhead != "sniper"
 
 static func _cloak(S: Sim, u: Ent) -> void:
 	var sub := u.flag("sub")
@@ -798,7 +802,7 @@ static func _bomber(S: Sim, u: Ent, dt: float) -> void:
 		var off: float = (i - (b.count - 1) / 2.0) * b.spacing * T
 		S.projectiles.append({kind = "bomb", x = u.x, y = u.y, sx = u.x, sy = u.y, tx = t.x + cos(u.dir) * off, ty = t.y + sin(u.dir) * off, tid = 0,
 			t = -i * 0.08, dur = 0.45, aim = t.id, dmg = b.dmg * (1 + 0.25 * u.rank()), warhead = "artillery", splash = b.splash, owner = u.owner, src = u.id, z0 = 38.0, z1 = 0.0})
-	S.sound("bomb", u.x, u.y)
+	S.sound("shot_bomber", u.x, u.y)
 	u.ammo = 0
 	u.fired_t = S.time
 	S.go_idle(u)
@@ -878,7 +882,7 @@ static func _garrison(S: Sim, b: Ent, dt: float) -> void:
 		b.tdir = atan2(t.y - b.y, t.x - b.x)
 		var k := b.kills
 		b.kills = g.kills
-		fire(S, b, t, w, Vector2(b.x + (randf() - 0.5) * T, b.y + (randf() - 0.5) * T))
+		fire(S, b, t, w, Vector2(b.x + (randf() - 0.5) * T, b.y + (randf() - 0.5) * T), g.kind)
 		b.kills = k
 		if t.dead:
 			g.kills += 1

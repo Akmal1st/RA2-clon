@@ -169,11 +169,11 @@ module.exports = (TB) => {
       // dispetcherlik minorasi: qiya oynali kabina
       m.box(-45, -35, -28, -18, 3, 24, M.concrete); pilX(m, -35, 3, 24, [-26, -20]); pilY(m, -18, 3, 24, [-43, -37]); doorY(m, -40, -18, 1.8, 6, 3); m.paint(-36, -34, -24, -22, 10, 21, M.glass, (x, y, z) => (z % 5) < 3); m.box(-47, -33, -30, -16, 24, 25.4, M.dark); rail(m, -47, -33, -30, -16, 25.4);
       m.fill(-47, -33, -30, -16, 25.4, 31, M.glass, (x, y, z) => Math.abs(x + 40) < 5 + (z - 25.4) * 0.28 && Math.abs(y + 23) < 5 + (z - 25.4) * 0.28); m.paint(-47, -33, -30, -16, 25.4, 31, M.dark, (x, y) => (((x + 78.4) % 3.4) < 0.6 && Math.abs(y + 23) > 4.6) || (((y + 44.4) % 3.4) < 0.6 && Math.abs(x + 40) > 4.6)); m.box(-47.4, -32.6, -30.4, -15.6, 31, 33, M.team);
-      m.cylZ(-43, -26, 2.4, 33, 34.4, M.steel); m.cylZ(-43, -26, 0.7, 34, 38, M.dark); m.fill(-46, -40, -28, -24, 37, 40, M.white, (x, y, z) => Math.abs(y + 26 + (x + 43) ** 2 * 0.1) < 0.8); m.box(-37.5, -35.5, -21, -19, 33, 36, M.dark); m.box(-38, -35, -21.5, -18.5, 36, 38, lit(on, M.lightR)); ant(m, -36, -27, 33, 10);
+      m.cylZ(-40, -23, 4.4, 33, 34.6, M.steel); m.cylZ(-40, -23, 2.8, 34.6, 37, M.dark); for (const [x, y] of [[-46, -29], [-34, -17]]) { m.box(x - 0.8, x + 0.8, y - 0.8, y + 0.8, 33, 35, M.dark); m.box(x - 0.8, x + 0.8, y - 0.8, y + 0.8, 35, 36.4, lit(on, M.lightR)); }   // tepasida radar likopchasi aylanadi (alohida qism)
       // angar: yarim silindr, eshigi maydonchalar tomonda
       m.fill(-47, -31, 0, 26, 3, 17, M.team, (x, y, z) => ((y - 13) / 13) ** 2 + ((z - 3) / 13.6) ** 2 <= 1); m.paint(-47, -31, 0, 26, 3, 17, M.steel, (x) => (((x + 80) % 6) < 0.9)); m.box(-31.6, -30.4, 4, 22, 3, 12, M.dark); m.paint(-31.6, -30.3, 4, 22, 3, 12, M.steel, (x, y) => (((y + 40) % 3) < 0.5)); m.box(-31.4, -30, 3, 23, 12, 13, M.gold);
       m.cylZ(-44.6, -12, 2.2, 3, 8, M.olive); m.cylZ(-44.6, -5, 2.2, 3, 8, M.olive); m.box(-45.2, -44, -12, -5, 8, 8.8, M.rust); m.box(-41, -33, -13, -4, 3, 7, M.steel);
-      m.box(45, 46, -31, -30, 3, 13, M.steel); m.fill(37, 45, -32, -29, 9.6, 12.6, M.lightR, (x, y, z) => Math.hypot(y + 30.5, z - 11.2) < 1.5 - (45 - x) * 0.1); return { body: m, h: 36 };
+      m.box(45, 46, -31, -30, 3, 13, M.steel); m.fill(37, 45, -32, -29, 9.6, 12.6, M.lightR, (x, y, z) => Math.hypot(y + 30.5, z - 11.2) < 1.5 - (45 - x) * 0.1); return { body: m, h: 36, part: { kind: 'dish', pivot: [-40, -23, 37] } };
     },
   };
   const ins = ([x, z], y) => [x, y, z];

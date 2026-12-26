@@ -734,7 +734,7 @@ func _recoil(e: Ent, dir := e.tdir) -> Vector2:
 	return Vector2(-clampf(0.8 + e.weapon.rate * 0.9, 1.0, 3.5) * (1 - k) * (1 - k), 0).rotated(dir)
 
 var _anims := {}   # bino id -> [minoraning ko'rsatilgan yo'nalishi, aylanuvchi qism kadri, vaqti]
-const SPIN := {radar = 11.0, superradar = 8.0, barracks = 20.0, derrick = 14.0, watchtower = 7.0}   # soniyasiga kadr (32 tasi bir aylanish)
+const SPIN := {radar = 11.0, airfield = 11.0, superradar = 8.0, barracks = 20.0, derrick = 14.0, watchtower = 7.0}   # soniyasiga kadr (32 tasi bir aylanish)
 
 ## O'zimizniki energiyasiz qolsa to'xtaydi; raqibniki bu bilan oshkor qilinmaydi (chiroqlar kabi)
 func _idle(e: Ent) -> bool:
@@ -876,6 +876,10 @@ static func _blit(n: Node2D, s: Sprites.Spr, p: Vector2, a := 1.0, tint := 1) ->
 	# pikselning ulushiga siljigan sprite: chetidan 1 piksel keng va shaderda silliqlanadi (modulate.b + 4)
 	else: n.draw_texture_rect_region(Sprites.sheet, Rect2(p + s.off - Vector2.ONE, s.src.size + Vector2(2, 2)), s.src.grow(1), Color(1 + 4 * tint, 1 + 4 * s.page, 5, a))
 
+## Kuygan (qoraygan) sprite
+static func _burnt(n: Node2D, s: Sprites.Spr, p: Vector2, a: float, owner: int) -> void:
+	n.draw_texture_rect_region(Sprites.sheet, Rect2(p.round() + s.off, s.src.size), s.src, Color(0.3 + 4 * DB.tint(owner), 0.27 + 4 * s.page, 0.26, a))
+
 func _visible_tile_pos(i: int) -> Vector2:
 	return U.to_screen((i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0).round()
 
@@ -918,6 +922,9 @@ func _draw_decals() -> void:
 	for f in S.effects:
 		if f.t < 0: continue
 		if f.type == "scorch": _crater(n, f)
+		elif f.type == "hulk":
+			var key := "u|%s|%d|%d|0|0|1" % [DB.units[f.kind].get("hull", f.kind), DB.team_id(f.team), Sprites.qdir(f.dir)]
+			if Sprites.has(key): _burnt(n, Sprites.pair(key)[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 3, 0, 1), f.team)
 		elif f.type == "corpse":
 			var q := Sprites.qdir(f.dir, 16)
 			_blit(n, Sprites.pair("i|%s|%d|%d|5" % [f.kind, DB.team_id(f.team), q])[0], U.to_screen(f.x, f.y).round(), clampf((f.dur - f.t) / 1.5, 0, 1), DB.tint(f.team))
@@ -1253,6 +1260,13 @@ func _draw_effect(f: Dictionary, k: float) -> void:
 				for i in 2:
 					var s := fmod(t * 0.9 + i * 0.5, 1)
 					_spr("smoke", v + i, p - Vector2(sin(i + t) * 2, 4 + s * 16), 5 + s * 8, 0.45 * (1 - s) * (1 - t / 2.4), v + s)
+		"hulk":   # yonayotgan korpus: oldin alanga, keyin siyraklashgan tutun
+			var t := k * f.dur as float
+			var hot := clampf(1 - t / 6, 0, 1)
+			for i in 3:
+				var s := fmod(t * 0.8 + i / 3.0, 1)
+				_spr("smoke", v + i, p - Vector2(sin(i + t) * 3 - s * 8, 6 + s * 30), r * (0.6 + s * 1.1), 0.6 * (1 - s) * minf(1, s * 6) * clampf((f.dur - t) / 4, 0, 1), v + s)
+				if hot > 0: _spr("fire", v + i + int(t * 9), p + Vector2((i - 1) * r * 0.45, -4 - fmod(t * 1.7 + i * 0.4, 1) * 7), r * (0.35 + 0.3 * hot), 0.85 * hot, i + t)
 		"crash":   # qulayotgan samolyot ortidagi alanga va tutun
 			for i in 7:
 				var s := maxf(0, k - i * 0.05)
@@ -1297,8 +1311,13 @@ func _draw_flares() -> void:
 func _draw_falling() -> void:
 	var lag := _time_lag()
 	for f in S.effects:
-		if f.type != "crash" and f.type != "ruin": continue
+		if f.type != "crash" and f.type != "ruin" and f.type != "toss": continue
 		var k := clampf((f.t + lag) / f.dur, 0, 1)
+		if f.type == "toss":   # portlashdan uchib ketgan minora
+			if f.t < 0: continue
+			var top := "ut|%s|%d|%d|1" % [f.kind, DB.team_id(f.team), Sprites.qdir(f.dir + k * 9)]
+			if Sprites.has(top): _burnt(_upper, Sprites.pair(top)[0], U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), 4 * k * (1 - k) * 34), 1.0, f.team)
+			continue
 		if f.type == "crash":
 			var at := U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), f.z * (1 - k * k)) + Vector2(0, DB.units[f.kind].get("hover", 40.0))
 			_blit(_upper, Sprites.pair(_crash_key(f, k))[0], at, 1.0, DB.tint(f.team))

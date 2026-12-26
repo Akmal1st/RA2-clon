@@ -441,10 +441,11 @@ func _open_water(tx: int, ty: int, bw: int, bh: int) -> int:
 			best = maxi(best, n)
 	return best
 
-## Suvdagi ponton bazani kengaytirmaydi (minoralar ko'ldan ko'lga "sakramasin")
+## Suvdagi ponton bazani kengaytirmaydi (minoralar ko'ldan ko'lga "sakramasin"). Muhandis egallagan har bino, shu jumladan
+## Neft minorasi va Ustaxona, atrofida qurishga ruxsat beradi; Kuzatuv minorasi (hold) — yo'q: uni istalgan birlik egallaydi
 func _near_own_base(owner: int, tx: int, ty: int, bw: int, bh: int, r: int) -> bool:
 	for e in entities:
-		if e.is_unit or e.dead or e.owner != owner or e.afloat or e.kind == "house" or e.kind == "wall" or e.kind == "workshop" or e.def.has("point"): continue
+		if e.is_unit or e.dead or e.owner != owner or e.afloat or e.kind == "house" or e.kind == "wall" or e.def.has("hold"): continue
 		if maxi(maxi(e.tx - tx - bw, tx - e.tx - e.w), maxi(e.ty - ty - bh, ty - e.ty - e.h)) <= r: return true
 	return false
 

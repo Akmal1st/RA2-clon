@@ -2,24 +2,49 @@ extends Node
 ## Ovoz va musiqa. WAV fayllar (data/sounds) tools/godot-sounds.py da sintez qilingan, music_*.ogg — tools/godot-music.py da.
 
 # nomi -> [variantlar soni, muhimligi, eng kam oralig'i (ms), bir vaqtda ko'pi bilan nechta]
-const SOUNDS := {
-	mg = [3, 1, 60, 4], burst = [2, 1, 70, 3], mini = [3, 0, 150, 3], hush = [2, 1, 70, 3], sniper = [2, 2, 70, 3], shell = [3, 1, 60, 4],
-	twin = [2, 2, 70, 3], cannon = [2, 2, 70, 3], arty = [3, 2, 70, 3], quake = [1, 2, 120, 2], rocket = [3, 1, 80, 4], salvo = [3, 1, 60, 4],
-	torpedo = [1, 1, 80, 2], nade = [2, 1, 70, 3], laser = [2, 1, 70, 3], zap = [2, 1, 70, 3], rail = [2, 2, 70, 3], cryo = [2, 0, 250, 2],
-	flame = [3, 0, 200, 3], bomb = [1, 2, 150, 2], pulse = [1, 1, 150, 2], hit = [3, 0, 60, 4], dirt = [3, 0, 60, 4], boom = [3, 2, 70, 4],
+const COMMON := {
+	quake = [1, 2, 120, 2],
+	pulse = [1, 1, 150, 2], hit = [3, 0, 60, 4], dirt = [3, 0, 60, 4], boom = [3, 2, 70, 4],
 	wreck = [3, 2, 70, 4], bigboom = [2, 3, 90, 3], crumble = [2, 1, 80, 3], nuke = [1, 4, 0, 2], splash = [2, 1, 90, 3], crash = [2, 3, 90, 3],
 	botdie = [3, 1, 80, 3], timber = [2, 1, 120, 3], ram = [1, 2, 120, 2], orbital = [1, 4, 0, 2], launch = [1, 4, 0, 2], armed = [1, 4, 70, 1],
 	build = [1, 3, 90, 2], wall = [1, 2, 120, 2], deploy = [1, 3, 90, 2], bridge = [1, 3, 90, 2], repair = [1, 2, 120, 2], sell = [1, 3, 90, 2],
 	cash = [1, 2, 150, 1], unload = [3, 1, 110, 2], capture = [1, 3, 90, 2], enter = [1, 2, 120, 2], leave = [1, 2, 120, 2], takeoff = [1, 2, 120, 2],
 	land = [1, 2, 120, 2], cloak = [1, 2, 120, 2], rank = [1, 2, 120, 2], research = [1, 4, 70, 2], upgrade = [1, 4, 70, 2], ready = [1, 4, 70, 2],
-	goal = [1, 4, 70, 2], new_bot = [1, 2, 250, 1], new_veh = [1, 2, 250, 1], new_ship = [1, 2, 250, 1], new_air = [1, 2, 250, 1], click = [1, 4, 40, 2],
+	goal = [1, 4, 70, 2], click = [1, 4, 40, 2],
 	talk = [1, 4, 120, 1], tab = [1, 4, 40, 2], queue = [1, 4, 40, 2], cancel = [1, 4, 40, 2], plan = [1, 4, 40, 2], error = [1, 4, 70, 1], aim = [1, 4, 40, 2],
 	stop = [1, 4, 120, 1], hold = [1, 4, 120, 1], safety = [1, 4, 120, 1], march = [1, 4, 120, 1], alert = [1, 4, 70, 1], win = [1, 4, 70, 1],
-	lose = [1, 4, 70, 1], sel_bot = [2, 4, 90, 1], sel_veh = [2, 4, 90, 1], sel_ship = [1, 4, 90, 1], sel_air = [1, 4, 90, 1], go_bot = [2, 4, 90, 1],
-	go_veh = [2, 4, 90, 1], go_ship = [1, 4, 90, 1], go_air = [1, 4, 90, 1], att_bot = [1, 4, 90, 1], att_veh = [1, 4, 90, 1], att_ship = [1, 4, 90, 1],
-	att_air = [1, 4, 90, 1], sel_bld = [1, 4, 90, 1], sel_power = [1, 4, 90, 1], sel_prod = [1, 4, 90, 1], sel_ore = [1, 4, 90, 1],
-	sel_radar = [1, 4, 90, 1], sel_guard = [1, 4, 90, 1],
+	lose = [1, 4, 70, 1],
 }
+# Har birlik, bino va qurolning o'z ovozi (godot-sounds.py UNIT, SITE, SHOT): sel_/go_/att_/new_<birlik>, sel_<bino>, shot_<qurolli obyekt>
+const UNITS: Array[String] = ["rifle", "rocket", "sniper", "grenad", "shadow", "guard", "engineer", "medic", "scorpion", "scout", "ltank", "htank", "arty",
+	"harvester", "mcv", "laser", "flame", "cryo", "rtruck", "aegis", "seismic", "heli", "jet", "bomber", "drone", "gunboat", "destroyer", "cruiser", "sub",
+	"scout_rifle", "scout_rocket", "scout_grenad", "scout_sniper", "scout_shadow", "scout_guard", "scout_engineer"]
+const SITES: Array[String] = ["hq", "power", "geotherm", "refinery", "barracks", "factory", "airfield", "shipyard", "radar", "superradar", "tech", "depot",
+	"workshop", "orbital", "missile", "forcegen", "bazaar", "derrick", "watchtower", "house", "bridge", "wall", "turret", "cannon", "railgun", "vortex",
+	"howitzer", "seafort", "ironshield", "flak"]
+# qurolli obyektlar: [muhimligi, eng kam oralig'i (ms), bir vaqtda ko'pi bilan nechta]
+const SHOTS := {
+	rifle = [1, 60, 4], scout = [1, 70, 3], gunboat = [1, 70, 3], turret = [1, 70, 3], aegis = [1, 90, 3], flak = [0, 150, 3], guard = [0, 150, 3],
+	drone = [1, 70, 3], scout_rifle = [1, 90, 3], scout_guard = [0, 150, 3], shadow = [1, 70, 2], scout_shadow = [1, 70, 2], sniper = [2, 70, 3],
+	scout_sniper = [2, 70, 3], ltank = [1, 60, 4], htank = [2, 70, 3], cannon = [2, 70, 3], seafort = [2, 70, 3], arty = [2, 70, 3], destroyer = [2, 70, 3],
+	howitzer = [2, 70, 2], seismic = [2, 120, 2], rocket = [1, 80, 4], scout_rocket = [1, 80, 3], heli = [1, 80, 3], jet = [2, 80, 3], cruiser = [1, 80, 3],
+	ironshield = [2, 80, 3], rtruck = [1, 60, 4], grenad = [1, 70, 3], scout_grenad = [1, 70, 3], laser = [1, 70, 3], scorpion = [1, 70, 3],
+	railgun = [2, 70, 3], cryo = [0, 250, 2], flame = [0, 200, 3], sub = [1, 80, 2], bomber = [2, 150, 2],
+}
+static var SOUNDS := _all()
+
+static func _all() -> Dictionary:
+	var out := COMMON.duplicate()
+	for k in UNITS:
+		for q: String in ["sel_", "go_", "att_"]: out[q + k] = [1, 4, 90, 1]
+		out["new_" + k] = [1, 2, 250, 1]
+	for k in SITES: out["sel_" + k] = [1, 4, 90, 1]
+	for k: String in SHOTS: out["shot_" + k] = [2] + SHOTS[k]
+	return out
+
+## Tanlash, yurish va hujum javobi: bir vaqtda bittasi chalinadi, yangisi eskisini to'xtatadi
+static func is_reply(n: String) -> bool:
+	return n.begins_with("sel_") or n.begins_with("go_") or n.begins_with("att_")
 ## Baza ishlari va harakatlar: faqat o'yinchi ko'rib turgan joyda eshitiladi (jang ovozlari esa tumandan ham keladi)
 const CALM: Array[String] = ["build", "wall", "deploy", "sell", "bridge", "repair", "capture", "enter", "leave", "takeoff", "land", "timber"]
 const RENDER_VOL := 0.6   # WAV lar shu balandlikda yozilgan
@@ -162,6 +187,7 @@ func play(n: String, pan := INF, vol := 1.0) -> void:
 
 ## Bo'sh ijrochi; bo'lmasa — muhimligi pastroq ovozniki. Topilmasa -1
 func _voice(n: String, s: Array) -> int:
+	if is_reply(n): for i in _pool.size(): if _pool[i].playing and is_reply(_what[i]): return i
 	var free := -1
 	var same := 0
 	var low := -1

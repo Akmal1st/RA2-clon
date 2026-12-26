@@ -3,8 +3,8 @@ extends AI
 
 const OLD_PLAN: Array[Array] = [
 	["power", 1], ["refinery", 1], ["barracks", 1], ["power", 2], ["factory", 1], ["turret", 1],
-	["refinery", 2], ["depot", 1], ["radar", 1], ["power", 3], ["turret", 2], ["cannon", 1], ["AA", 1], ["tech", 1],
-	["power", 4], ["airfield", 1], ["shipyard", 1], ["cannon", 2], ["LAB", 1], ["SUPP", 1], ["howitzer", 1], ["seafort", 1], ["AA", 2], ["power", 5], ["power", 6], ["SUPER", 1], ["barracks", 2],
+	["refinery", 2], ["depot", 1], ["airfield", 1], ["power", 3], ["turret", 2], ["cannon", 1], ["AA", 1], ["tech", 1],
+	["power", 4], ["shipyard", 1], ["cannon", 2], ["LAB", 1], ["SUPP", 1], ["howitzer", 1], ["seafort", 1], ["AA", 2], ["power", 5], ["power", 6], ["SUPER", 1], ["barracks", 2],
 	["power", 7], ["factory", 2], ["turret", 3], ["cannon", 3], ["power", 8],
 ]
 
@@ -178,7 +178,7 @@ func _train(p: Player, harvesters: int) -> void:
 	if c.has("barracks") and iq.list.size() < 2 and p.credits > 300 + reserve:
 		var inf: Array[String] = ["rifle", "rifle", "rocket"]
 		if f == 1: inf.append_array(["grenad", "grenad"])
-		elif c.has("radar"): inf.append("sniper")
+		elif c.has("airfield"): inf.append("sniper")
 		var sig := "shadow" if f == 0 else "guard"
 		if tech: inf.append_array([sig, "rifle" if f == 0 else "guard"])
 		var medics := 0
@@ -193,7 +193,7 @@ func _train(p: Player, harvesters: int) -> void:
 		var opts: Array[String] = ["ltank", "ltank", "scout"]
 		var sig := "laser" if f == 0 else "flame"
 		if tech: opts.append_array(["htank", "htank", sig, sig])
-		if c.has("radar"): opts.append("arty")
+		if c.has("airfield"): opts.append("arty")
 		for k: String in ["cryo", "rtruck"]:
 			if tech and _can(k): opts.append_array([k, k])
 		if tech and not made.has(sig) and _can(sig):
@@ -207,7 +207,7 @@ func _train(p: Player, harvesters: int) -> void:
 		Economy.enqueue(S, me, k if tech and randf() < 0.5 and _can(k) else "heli")
 	if c.has("shipyard") and p.queues.naval.list.is_empty() and p.credits > 1200 and randf() < 0.4:
 		var ships: Array[String] = ["gunboat"]
-		if c.has("radar"): ships.append("destroyer")
+		if c.has("airfield"): ships.append("destroyer")
 		if tech: ships.append("cruiser" if f == 0 else "sub")
 		Economy.enqueue(S, me, ships.pick_random())
 

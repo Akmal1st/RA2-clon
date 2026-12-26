@@ -78,14 +78,15 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK, light, dusk, falls }) => 
   const ORE = { ore: ['#22356e', '#3f62b4', '#7199e4', '#b4d6fb', '#f2fbff'].map(hex), rich: ['#6e3410', '#b8681a', '#eda62a', '#ffdc62', '#fffbe0'].map(hex) }, STONE = ['#37333f', '#5d5860', '#8b857f', '#b8b0a0', '#d8d1be'].map(hex);
   // n — uyum darajasi (1..5): kristallar o'rni o'zgarmaydi, ruda kamaygani sari kichrayadi va kamayadi
   function ore(n, v, kind, s = 1) {
-    const rnd = random(v * 977 + 31), S = [], hubs = [], a0 = rnd(0, TAU);
-    for (let i = 0; i < 3; i++) { const a = a0 + i / 3 * TAU + rnd(-0.35, 0.35), r = rnd(6.4, 9.4); hubs.push([Math.cos(a) * r, Math.sin(a) * r]); }
-    for (let k = 0; k < 17; k++) {
-      const [hx, hy] = hubs[k % 3], ring = Math.floor(k / 3), a = rnd(0, TAU), lean = ring ? rnd(0.35, 0.75) : rnd(0, 0.2), far = ring ? rnd(1.8, 3.2) : 0, r = (ring ? rnd(1.15, 1.65) : rnd(1.9, 2.4)), h = (ring ? rnd(4.2, 7.2) : rnd(9, 12) - (k % 3) * 1.2), f = rnd(0, 9);
-      const geo = random(k * 71 + v * 13 + 5), grow = 0.62 + 0.38 * n / 5; if (k >= n * 3 + 2) continue;
-      S.push(prism([hx + Math.cos(a) * far, hy + Math.sin(a) * far, -0.4], unit([Math.cos(a) * lean, Math.sin(a) * lean, 1]), r * (0.8 + 0.2 * grow), h * grow, 6, 'gem', geo, { f, gap: 0.5 }, 0.62));
+    // mayda kristallar (balandligi robotning uchdan biricha), lekin uyumi keng va zich: katak to'lib turadi
+    const rnd = random(v * 977 + 31), S = [], hubs = [], a0 = rnd(0, TAU), H = 9;
+    for (let i = 0; i < H; i++) { const a = a0 + i / (H - 1) * TAU + rnd(-0.3, 0.3), r = i ? (i % 2 ? rnd(10.5, 13) : rnd(6.4, 8.6)) : 0; hubs.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    for (let k = 0; k < H * 6; k++) {
+      const [hx, hy] = hubs[k % H], ring = Math.floor(k / H), a = rnd(0, TAU), lean = ring ? rnd(0.3, 0.8) : rnd(0, 0.2), far = ring ? rnd(1.2, 3.4) : 0, r = ring ? rnd(0.7, 1.05) : rnd(1.05, 1.35), h = ring ? rnd(2, 3.8) : rnd(4.2, 5.8), f = rnd(0, 9);
+      const geo = random(k * 71 + v * 13 + 5), grow = 0.72 + 0.28 * n / 5; if (k >= n * 10 + 4) continue;
+      S.push(prism([hx + Math.cos(a) * far, hy + Math.sin(a) * far, -0.3], unit([Math.cos(a) * lean, Math.sin(a) * lean, 1]), r, h * grow, 6, 'gem', geo, { f, gap: 0.5 }, 0.62));
     }
-    for (let k = 0; k < 9; k++) { const [hx, hy] = hubs[k % 3], a = rnd(0, TAU), d = rnd(3, 5), r = rnd(0.8, 1.7), geo = random(k * 37 + v + 3); if (k < n * 2 + 1) S.push(boulder([hx + Math.cos(a) * d, hy + Math.sin(a) * d, 0], [r, r * 0.9, r * 0.8], 9, geo, 'stone', { f: k, gap: 0.5 })); }
+    for (let k = 0; k < 14; k++) { const [hx, hy] = hubs[k % H], a = rnd(0, TAU), d = rnd(2.5, 4.5), r = rnd(0.5, 1), geo = random(k * 37 + v + 3); if (k < n * 3) S.push(boulder([hx + Math.cos(a) * d, hy + Math.sin(a) * d, 0], [r, r * 0.9, r * 0.8], 9, geo, 'stone', { f: k, gap: 0.5 })); }
     const G = ORE[kind];
     return draw(S, s, (q, p, n, i) => {
       if (q.mat === 'stone') { const vein = n3(p[0] * 0.9 + q.f, p[1] * 0.9, p[2] * 1.1) > 0.64; return vein ? ramp(G, 0.35 + 0.4 * i.nl) : ramp(STONE, 0.12 + (0.5 * i.nl * (0.3 + 0.7 * i.sun) + 0.18 * n[2]) * (0.6 + 0.4 * i.ao)); }

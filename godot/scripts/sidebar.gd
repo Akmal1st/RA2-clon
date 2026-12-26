@@ -267,7 +267,7 @@ func refresh(selected: Array[Ent]) -> void:
 	_top.queue_redraw()
 	_bar.queue_redraw()
 	_bar.tooltip_text = "Energiya: %d işlab çiqariladi, %d sarflanadi%s" % [p.power, p.power_used, "\nYETMAYDI: işlab çiqariş sekinlaşadi, radar öçadi" if p.low_power else ""]
-	mini.no_radar = not (p.counts.has("radar") or p.counts.has("superradar"))
+	mini.no_radar = not (Economy.has(p, "airfield") or p.counts.has("superradar"))
 	mini.no_power = p.low_power
 	mini.enabled = not p.low_power and not mini.no_radar
 	for k: String in _tool_btn: _tool_btn[k].set_pressed_no_signal(k == tool)

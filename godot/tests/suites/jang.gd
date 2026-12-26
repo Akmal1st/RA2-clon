@@ -3,6 +3,7 @@ extends "res://tests/suite.gd"
 
 const TESTS := {
 	zarar = KERAK,
+	yurib_otish = KERAK,
 	egallash = KERAK,
 	garnizon = KERAK,
 	kopriklar = KERAK,
@@ -37,7 +38,7 @@ func zarar() -> void:
 		S.give(u, {type = "attack", target = t.id})
 		_run(S, 12)
 		var shots: float = 12.0 / w.rate * w.get("burst", 1) * (2 if w.get("twin", false) else 1)
-		var want: float = shots * w.dmg * DB.c.WARHEAD[w.warhead].heavy
+		var want: float = shots * w.dmg * DB.c.WARHEAD[w.warhead].heavy * Combat.PACE
 		ok(1e6 - t.hp > want * 0.7 and 1e6 - t.hp < want * 1.2, "%s: 12 soniyada %.0f zarar, kutilgani %.0f" % [kind, 1e6 - t.hp, want])
 		ok(U.hyp(u.x - c.x * 32 - 16, u.y - c.y * 32 - 16) < 8, kind + ": masofada turib joyidan siljidi")
 		for e: Ent in [u, t, eye]: e.dead = true
@@ -182,7 +183,7 @@ func joy() -> void:
 	var hit := func(t: Ent, from: Ent, wh: String) -> float:
 		t.hp = t.max_hp
 		Combat.damage(S, t, 10, wh, from)
-		return (t.max_hp - t.hp) / (10 * DB.c.WARHEAD[wh][t.armor])
+		return (t.max_hp - t.hp) / (10 * DB.c.WARHEAD[wh][t.armor] * Combat.PACE)
 	var t: Ent = mk.call(1, "ltank", 3.0)
 	var g: Ent = mk.call(0, "ltank", 5.0)
 	var r: Array[float] = []
@@ -448,3 +449,22 @@ func buzish() -> void:
 	_run(S, 25)
 	ok(count.call(S) < was and S.ai.used.get("wood", 0) > 0, "raqib daraxt kesmadi")
 	S.close()
+
+## Piyoda robot buyruq bo'yicha yurib borayotib ham yo'lidagi dushmanga otadi, joyiga yetadi; snayper to'xtamasdan otmaydi
+func yurib_otish() -> void:
+	for kind: String in ["rifle", "rocket", "sniper"]:
+		var a := _arena()
+		var S: Sim = a[0]
+		var c: Vector2i = a[1]
+		var u := S.create_unit(0, kind, c.x * 32 - 80, c.y * 32 + 16)
+		var t := S.create_unit(1, "htank", c.x * 32 + 16, c.y * 32 + 80)
+		t.stance = Ent.CEASE
+		S.compute_visibility()
+		var x0 := u.x
+		S.give(u, {type = "move", x = u.x + 180, y = u.y})
+		_run(S, 3.5)
+		ok(u.order == "move", kind + ": hali yo'lda")
+		ok((t.hp < t.max_hp) == (kind != "sniper"), kind + ": yurib otish")
+		_run(S, 3.5)
+		ok(u.dead or u.x > x0 + 120, kind + ": to'xtamay bordi")
+		S.close()

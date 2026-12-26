@@ -48,9 +48,13 @@ static func blocked(S: Sim, owner: int, kind: String, producing := false) -> Str
 	var prod: String = DB.c.PRODUCER[cat]
 	if not p.counts.has(prod): return "Kerak: " + DB.buildings[prod].name
 	for r: String in d.req:
-		if not p.counts.has(r): return "Kerak: " + DB.buildings[r].name
+		if not has(p, r): return "Kerak: " + DB.buildings[r].name
 	if d.get("plane", false) and plane_room(S, owner, producing) <= 0: return "Aerodromda joy yöq"
 	return ""
+
+## Talab bajarilganmi. Eski alohida Radar (saqlashlar va missiyalarda) Aerodrom o'rnini bosadi, faqat unda samolyot joyi yo'q
+static func has(p: Player, kind: String) -> bool:
+	return p.counts.has(kind) or kind == "airfield" and p.counts.has("radar")
 
 static func plane_room(S: Sim, owner: int, producing := false) -> int:
 	var n: int = S.players[owner].counts.get("airfield", 0) * 4
@@ -201,7 +205,7 @@ static func spawn(S: Sim, owner: int, kind: String) -> Ent:
 	if b.rally != Vector2.INF and kind != "harvester" and not u.plane: S.order_move(u, b.rally.x, b.rally.y)
 	if owner == 0:
 		S.notify("unit", d.name + " tayyor")
-		S.sound("new_" + Combat.voice(u))
+		S.sound("new_" + u.kind)
 	return u
 
 # ---------- Qurilish ----------

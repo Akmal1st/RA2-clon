@@ -122,7 +122,8 @@ func _menus() -> void:
 	m.talk.clear()
 	S.mission.done[1] = true
 	S.mission.done[2] = true
-	await _wait(3.5)
+	var late := Time.get_ticks_msec() + 12000   # yer qayta chiziladi: vaqti kompyuter bandligiga bog'liq
+	while (S.mission.stage != 1 or m._look != "shom" or m._veil.visible) and Time.get_ticks_msec() < late: await get_tree().process_frame
 	ok(S.mission.stage == 1 and m._look == "shom" and not m._veil.visible, "bosqich almashdi, kun vaqti o'zgardi")
 	S.mission.since = S.time - 200
 	m.talk.clear()

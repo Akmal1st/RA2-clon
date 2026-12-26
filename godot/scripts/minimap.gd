@@ -114,7 +114,7 @@ func _process(dt: float) -> void:
 			_done = S.cleared.size()
 			_base.update(_im)
 		if S and (_paint_spans() or _paint_ore(200)): _base.update(_im)
-		tooltip_text = "" if enabled else ("Radar qurilmagan" if no_radar else "") + ("\n" if no_radar and no_power else "") + ("Energiya yetmaydi" if no_power else "")
+		tooltip_text = "" if enabled else ("Aerodrom (radar) qurilmagan" if no_radar else "") + ("\n" if no_radar and no_power else "") + ("Energiya yetmaydi" if no_power else "")
 		queue_redraw()
 
 func _draw() -> void:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ovoz effektlarini sintez qiladi: godot/data/sounds/*.wav (44.1 kHz, mono). Tashqi yozuv ishlatilmaydi.
+"""Ovoz effektlari: godot/data/sounds/*.wav (mono). Sintez va CC0 yozuvlar (tools/yozuvlar) qatlamlari. ffmpeg kerak.
 
 python3 tools/godot-sounds.py            — hammasi
 python3 tools/godot-sounds.py mg boom    — faqat shular
@@ -9,6 +9,7 @@ Balandlik quloq sezgirligi bo'yicha (A-egri) LEVEL dagi qiymatga keltiriladi. Mu
 """
 import sys, wave, zlib
 from pathlib import Path
+import subprocess
 import numpy as np
 
 SR = 44100
@@ -187,11 +188,6 @@ def research(v): return room(mix(0.8, (0, 0.5, sweep(0.6, 200, 700, 0.4, vib=0.0
 def upgrade(v): return room(mix(1.3, (0, 0.5, sweep(0.5, 220, 880, 0.3, vib=0.01) * fade(0.5, 0.05, 0.1)), (0.42, 0.7, clank(0.3, 480, 0.06)), *[(0.45 + i * 0.07, 0.45, note(f, 0.6, 0.16, 0.4)) for i, f in enumerate([659, 988, 1319])]), 0.6, 0.3, 6000)
 def ready(v): return room(mix(1.1, (0, 0.7, noise(0.2, 1500, 7000) * env(0.2, 0.05, 0.004)), (0.08, 0.8, clank(0.3, 340, 0.07)), (0.2, 0.6, note(784, 0.7, 0.2, 0.5)), (0.36, 0.7, note(1047, 0.7, 0.22, 0.5))), 0.5, 0.25, 6000)
 def goal(v): return room(mix(1.2, *[(i * 0.12, 0.55, note(f, 0.8, 0.2, 0.45)) for i, f in enumerate([523, 659, 784, 1047])]), 0.7, 0.3, 6000)
-def new_bot(v): return mix(0.85, (0, 0.6, servo(0.3, 150, 700)), (0.28, 0.35, note(988, 0.12, 0.03, 0.6)), (0.37, 0.4, note(1480, 0.14, 0.04, 0.6)), (0.5, 0.8, step(1.0)), (0.66, 0.8, step(1.1)))
-def new_veh(v): d = 1.15; return mix(d, *[(i * 0.09, 0.45, servo(0.09, 180, 260)) for i in range(4)], (0.36, 1.0, motor(0.79, line(0.79, (0, 22), (0.2, 62), (0.79, 30)), 80) * fade(0.79, 0.03, 0.4)))
-def horn(d, f): return (sweep(d, f, f * 0.99, shape='saw') + sweep(d, f * 1.498, f * 1.49, shape='saw') * 0.7 + sweep(d, f * 0.5, f * 0.5, shape='saw') * 0.6) * fade(d, 0.06, 0.18)
-def new_ship(v): return room(mix(1.4, (0, 0.6, horn(0.35, 156)), (0.45, 0.7, horn(0.8, 156)), (0, 0.3, noise(1.3, 300, 2500) * fade(1.3, 0.4, 0.6))), 0.8, 0.3, 1800)
-def new_air(v): d = 1.0; return mix(d, (0, 0.7, turbine(d, line(d, (0, 250), (1.0, 1250)), 0.5) * line(d, (0, 0.1), (0.7, 1), (1.0, 0))), (0.05, 0.25, noise(0.05, 1500, 5000) * env(0.05, 0.015, 0.001)))
 
 # ---------- Interfeys ----------
 def click(v): return mix(0.09, (0, 1.0, tick(2300)), (0.045, 0.5, tick(1700)))
@@ -208,26 +204,230 @@ def safety(v): return mix(0.24, (0, 0.8, tick(3000)), (0.09, 1.0, clank(0.12, 21
 def march(v): return mix(0.75, *[(i * 0.19, 0.9, step(1.0 + 0.08 * (i % 2)) + 0.5 * step(0.95)) for i in range(3)])
 def alert(v): return room(mix(1.15, *[(i * 0.37, 0.7, sweep(0.34, 520, 980, 0.13, 'sq') * fade(0.34, 0.02, 0.05)) for i in range(3)]), 0.3, 0.15)
 
-# ---------- Tanlash, yurish va hujum javobi: har tur o'z mexanizmi bilan ----------
-def sel_bot(v): return mix(0.36, (0, 0.6, servo(0.15, 260, 560 + v * 60)), (0.13, 0.45, note([880, 988][v - 1], 0.09, 0.025, 0.6)), (0.2, 0.5, note([1319, 1175][v - 1], 0.12, 0.035, 0.6)))
-def sel_veh(v): d = 0.6; return motor(d, line(d, (0, 28), (0.15, 58 + v * 7), (0.6, 30)), [82, 72][v - 1]) * fade(d, 0.02, 0.3)
-def sel_ship(v): return room(horn(0.4, 156), 0.5, 0.3, 1800)
-def sel_air(v): d = 0.5; return mix(d, (0, 0.5, noise(0.04, 1500, 5000) * env(0.04, 0.012, 0.001)), (0, 0.7, turbine(d, line(d, (0, 700), (0.25, 1000), (0.5, 800)), 0.45) * fade(d, 0.08, 0.3)))
-def go_bot(v): return mix(0.6, (0, 0.5, servo(0.14, 300, 620)), *[(0.1 + i * 0.15, 0.9, step(1 + 0.07 * (i % 2) + v * 0.03)) for i in range(3)])
-def go_veh(v): d = 0.95; return mix(d, (0, 0.35, clank(0.12, 520, 0.025)), (0.04, 1.0, motor(0.9, line(0.9, (0, 28), (0.55, 92 + v * 8), (0.9, 70)), [82, 72][v - 1]) * fade(0.9, 0.03, 0.4)), (0.15, 0.3, ratchet(9, 1300, 0.075)[:int(0.7 * SR)]))
-def go_ship(v): return room(mix(1.0, (0, 0.6, note(1245, 0.35, 0.09, 0.6)), (0.17, 0.6, note(1245, 0.35, 0.1, 0.6)), (0.2, 0.7, motor(0.8, line(0.8, (0, 14), (0.8, 30)), 55) * fade(0.8, 0.15, 0.4)), (0.2, 0.45, noise(0.8, 300, 2500) * fade(0.8, 0.3, 0.4))), 0.3, 0.15, 3000)
-def go_air(v): d = 0.85; return turbine(d, line(d, (0, 700), (0.55, 1700), (0.85, 1750)), 0.9) * line(d, (0, 0.1), (0.4, 1), (0.85, 0))
-def att_bot(v): return mix(0.42, (0, 0.9, clank(0.12, 1500, 0.02)), (0.02, 0.4, noise(0.07, 900, 4000) * fade(0.07, 0.02, 0.02)), (0.12, 1.0, clank(0.16, 1050, 0.03)), (0.24, 0.45, note(1760, 0.1, 0.03, 0.4)))
-def att_veh(v): return mix(0.75, (0, 0.7, servo(0.38, 110, 270)), (0, 0.4, motor(0.7, line(0.7, (0, 30), (0.7, 48)), 75) * fade(0.7, 0.05, 0.3)), (0.38, 1.0, clank(0.3, 360, 0.06)), (0.38, 0.9, thump(0.2, 120, 50, 0.04)))
-def att_ship(v): return mix(0.8, *[(i * 0.26, 0.7, sweep(0.22, 300, 390, 0.08, 'saw') * fade(0.22, 0.015, 0.04)) for i in range(2)], (0.5, 0.7, clank(0.28, 300, 0.07)))
-def att_air(v): return mix(0.6, *[(i * 0.08, 0.5, note(1865, 0.05, 0.02, 0.2)) for i in range(4)], (0.33, 0.55, sweep(0.24, 1865, 1865) * fade(0.24, 0.005, 0.05)))
-# binolar: ishiga qarab
-def sel_bld(v): return mix(0.45, (0, 0.8, clank(0.25, 420, 0.05)), (0.05, 0.6, servo(0.3, 130, 240)))
-def sel_power(v): d = 0.75; t = T(d); return (sweep(d, 100, 100, shape='saw') + 0.6 * sweep(d, 200, 200, shape='sq') + 0.25 * noise(d, 2500, 8000) * (np.sin(2 * np.pi * 100 * t) > 0.6)) * fade(d, 0.12, 0.35)
-def sel_prod(v): return mix(0.7, (0, 0.5, servo(0.22, 130, 300)), (0.2, 1.1, thump(0.25, 120, 45, 0.05)), (0.2, 0.8, clank(0.3, 300, 0.07)), (0.32, 0.6, noise(0.35, 2500, 9000) * env(0.35, 0.09, 0.01)))
-def sel_ore(v): return mix(0.75, (0, 1.0, crumbs(0.7, 34, 500, 4000, 0.9)), (0, 0.6, motor(0.7, line(0.7, (0, 18), (0.7, 18)), 65) * fade(0.7, 0.08, 0.3)))
-def sel_radar(v): return room(mix(0.9, (0, 0.8, note(1245, 0.8, 0.16, 0.1)), (0, 0.25, servo(0.7, 90, 150))), 0.7, 0.5, 4000)
-def sel_guard(v): return mix(0.5, (0, 0.8, servo(0.34, 160, 330)), (0.33, 0.8, clank(0.16, 800, 0.03)))
+def hiss(d, lo=2000, hi=9000, k=None): return noise(d, lo, hi) * env(d, k or d / 4, 0.008)
+
+# ---------- Yozib olingan qatlamlar (tools/yozuvlar, CC0) ----------
+# Yuqoridagi sintez "asboblari" shu yerda haqiqiy yozuv bilan boyitiladi: metall, otishma, portlash, motor, olov, tosh, yog'och
+REC = Path(__file__).resolve().parent / 'yozuvlar'
+_rec = {}
+def raw(n):
+    """Yozuv: boshidagi jimlik kesilgan, cho'qqisi 1"""
+    if n not in _rec:
+        x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(REC / (n + '.ogg')), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4').astype(float)
+        a = np.abs(x); x = x[max(0, int(np.argmax(a > a.max() * 0.08)) - 40):]; _rec[n] = x / np.abs(x).max()
+    return _rec[n]
+def rec(n, d=None, sp=1.0, k=None, at=0.0):
+    """sp — tezligi (balandligi), d — uzunligi, k — so'nishi, at — qayeridan boshlab"""
+    x = raw(n)[int(at * SR):]; y = np.interp(np.arange(0, len(x) - 1, sp), np.arange(len(x)), x)
+    if d: y = y[:int(d * SR)]
+    if k: y = y * np.exp(-np.arange(len(y)) / SR / k)
+    m = min(len(y) // 3, int(0.02 * SR)); y = y.copy(); y[len(y) - m:] *= np.linspace(1, 0, m); return y
+def loop(n, d, f=1.0, seam=0.25):
+    """Uzluksiz yozuv (motor, alanga): f — tezligi, son yoki egri chiziq; ulanish joyi silliq"""
+    x = raw(n); m = int(seam * SR); body = x[:-m].copy(); body[:m] = body[:m] * np.linspace(0, 1, m) + x[-m:] * np.linspace(1, 0, m)
+    p = np.cumsum(np.broadcast_to(f, (int(d * SR),))) + rng.random() * len(body); i = p.astype(int); g = p - i; y = body[i % len(body)] * (1 - g) + body[(i + 1) % len(body)] * g; return y / (np.std(y) + 1e-9) * 0.35
+def pick(*n): return n[int(rng.integers(len(n)))]
+
+_clank, _tick, _step, _crumbs, _crack, _gun, _blast, _motor, _turbine, _coin, _timber, _splash, _flame, _laser, _whoosh, _hiss, _crumble = clank, tick, step, crumbs, crack, gun, blast, motor, turbine, coin, timber, splash, flame, laser, whoosh, hiss, crumble
+def clank(d, base, k=0.05):
+    L, c = (('a_slam_02', 'b_metal_slam_01', 'k_impactMetal_003', 'a_metal_08', 'v_hit_02'), 230) if base < 330 else (('b_metal_hit_03', 'b_metal_sheet_03', 'v_metal_hit_01', 'a_metal_10', 'a_slam_07'), 520) if base < 850 else (('b_metal_hit_01', 'v_metal_02', 'v_metal_05', 'b_metal_sheet_01', 'a_slam_05'), 1300)
+    return mix(d, (0, 0.9, rec(L[int(base * 7) % len(L)], d, np.clip((base / c) ** 0.6, 0.6, 1.8), max(0.035, k * 2.6))), (0, 0.35, _clank(d, base, k)))
+def tick(f=2500): return mix(0.05, (0, 0.8, rec('v_metal_hit_02', 0.05, np.clip((f / 2500) ** 0.7, 0.6, 1.5), 0.012)), (0, 0.45, _tick(f)))
+def step(p=1.0): return mix(0.22, (0, 0.8, _step(p)), (0, 0.65, rec(pick('a_hit_03', 'a_metal_04', 'k_impactMetal_004'), 0.2, np.clip(p, 0.55, 1.5), 0.05)), (0.012, 0.3, rec('v_stones_01', 0.16, 1.1, 0.045)))
+def crumbs(d, n, lo, hi, late=0.6): return mix(d, (0, 0.7, rec(pick('c_stones_01', 'c_stones_03', 'v_stones_03'), d, 0.9 + 0.2 * rng.random())), (0, 0.45, _crumbs(d, n, lo, hi, late)))
+def crack(p, body, tail): return drive(mix(tail, (0, 1.0, _crack(p, body, tail)), (0, 0.9, rec('a_shot_02', tail, np.clip(p, 0.6, 1.5), body * 2.6 + 0.02)), (0, 0.35, rec('a_shot_01', tail, 1.0, body * 3 + 0.02))), 1.6)
+def gun(p, k, d): return drive(mix(d, (0, 0.8, _gun(p, k, d)), (0, 1.0, rec(pick('k_explosionCrunch_000', 'k_explosionCrunch_001'), d, 0.75 + 0.45 * p, k * 3)), (0, 0.6, rec('a_shot_01', min(d, 0.4), 0.55 + 0.25 * p, k)), (0, 0.5, rec('a_explosion', d, 0.6 + 0.4 * p, k * 2.4))), 1.7)
+def blast(p, k, d): return drive(mix(d, (0, 0.6, _blast(p, k, d)), (0, 1.0, rec(pick('k_explosionCrunch_002', 'k_explosionCrunch_001', 'k_explosionCrunch_003'), d, 0.65 + 0.3 * p, k * 3.2)), (0, 0.6, rec('a_explosion', d, 0.55 + 0.3 * p, k * 2.5)), (0.01, 0.5, rec('k_lowFrequency_explosion_001', d, 0.9 * p, k * 3)), (0.05, 0.3, rec('c_spell_fire_07', d, 0.8, k * 3))), 1.6)
+def motor(d, f, tone=75, rough=0.5):
+    q = np.broadcast_to(f, (int(d * SR),)); return 0.55 * _motor(d, f, tone, rough) + 1.0 * loop('v_loop_machine_01' if tone < 72 else 'v_loop_machine_04', d, np.clip((q / q.mean()) ** 0.7 * (tone / (55 if tone < 72 else 85)) ** 0.8, 0.4, 2.5)) + 0.35 * loop('k_spaceEngineLow_001', d, (q / q.mean()) ** 0.5)
+def turbine(d, f, air=1.0): q = np.asarray(f) * np.ones(int(d * SR)); return 0.6 * _turbine(d, f, air) + (0.4 + 0.5 * air) * loop('k_thrusterFire_002', d, np.clip((q / 900) ** 0.35, 0.6, 1.7)) + 0.3 * loop('k_thrusterFire_000', d, 1.2)
+def coin(f): return mix(0.45, (0, 0.8, rec(pick('c_item_coins_01', 'c_item_coins_02', 'c_item_coins_03'), 0.4, (f / 2400) ** 0.5, 0.15)), (0, 0.35, _coin(f)))
+def timber(v): return mix(1.7, (0, 0.8, rec(('b_wood_cracking_02', 'b_wood_cracking_03', 'b_wood_cracking_04')[v % 3])), (0.14, 0.9, rec('b_wood_breaking_01', None, 0.85 + 0.1 * v)), (0.6, 0.9, rec('b_wood_falling_01', 1.0, 0.85)), (0, 0.4, _timber(v)))
+def splash(v): return mix(1.1, (0, 1.0, rec(('a_splash_01', 'a_splash_02')[v % 2], None, 0.75)), (0, 0.5, _splash(v)))
+def flame(v): return mix(0.6, (0, 1.0, rec(('c_spell_fire_01', 'c_spell_fire_02', 'c_spell_fire_04')[v % 3], 0.55, 0.9, at=0.1)), (0, 0.45, _flame(v)))
+def laser(v): return mix(0.8, (0, 0.8, rec(('k_laserLarge_000', 'k_laserLarge_002', 'k_laserLarge_004')[v % 3], 0.7, 0.9, 0.25)), (0, 0.6, _laser(v)))
+def whoosh(d, peak, tail): return mix(d, (0, 0.8, _whoosh(d, peak, tail)), (0, 0.7, loop('k_thrusterFire_002', d, 1.1) * fade(d, min(peak, d / 3), d * 0.55)), (0, 0.6, rec('c_spell_fire_06', d, 1.1, tail * 1.6)))
+def hiss(d, lo=2000, hi=9000, k=None): return mix(d, (0, 0.6, _hiss(d, lo, hi, k)), (0, 0.8, rec('v_air_02', d, np.clip((lo + hi) / 11000, 0.5, 1.3), (k or d / 4) * 1.5)))
+def crumble(v): return mix(1.3, (0, 0.8, _crumble(v)), (0, 0.8, rec('c_stones_02', 0.9, 0.7 + 0.1 * v)), (0.05, 0.7, rec('c_stones_03', 1.2, 0.8)))
+_wreck, _bigboom, _crash, _deploy, _build, _botdie = wreck, bigboom, crash, deploy, build, botdie
+def wreck(v): return mix(2.4, (0, 1.0, _wreck(v)), (0.28, 0.5, rec(('b_metal_falling_01', 'b_metal_falling_02')[v % 2], 1.7, 0.8)), (0.1, 0.35, rec('c_spell_fire_04', 1.4, 0.7)))
+def bigboom(v): return mix(3.0, (0, 1.0, _bigboom(v)), (0, 0.8, rec('k_lowFrequency_explosion_000', 2.0, 0.9)), (0.35, 0.45, rec('c_stones_02', 0.9, 0.6)), (0.6, 0.35, rec('b_metal_falling_01', 1.7, 0.65)))
+def crash(v): return mix(2.6, (0, 1.0, _crash(v)), (0.95, 0.5, rec('b_metal_falling_01', 1.6, 0.75)))
+def deploy(v): x = _deploy(v); return mix(len(x) / SR, (0, 0.8, x), (0.02, 0.6, rec('b_metal_open_01', 1.1, 0.75)))
+def build(v): x = _build(v); return mix(len(x) / SR + 0.3, (0, 0.8, x), (0.05, 0.6, rec('b_hammer_01', 0.5, 0.9)), (0.4, 0.6, rec('b_hammer_02', 0.5, 0.85)))
+def botdie(v): return mix(1.2, (0, 0.9, _botdie(v)), (0.25, 0.7, rec(('b_metal_falling_02', 'a_metal_12')[v % 2], 0.9, 1.1)))
+
+
+# ---------- Obyekt ovozlari: har birlik, bino va qurol o'z mexanizmi bilan ----------
+VSR = 32000   # javob ovozlari shu chastotada yoziladi (hajmi kichikroq)
+def horn(d, f): return (sweep(d, f, f * 0.99, shape='saw') + sweep(d, f * 1.498, f * 1.49, shape='saw') * 0.7 + sweep(d, f * 0.5, f * 0.5, shape='saw') * 0.6) * fade(d, 0.06, 0.18)
+def rotor(d, f, tone, air=0.8):
+    """Parrak: f — soniyadagi qanot zarbalari (egri chiziq), tone — motor g'uvillashi"""
+    p = np.cumsum(np.broadcast_to(f, (int(d * SR),))) / SR; chop = 0.45 + 0.55 * np.maximum(0, np.sin(2 * np.pi * p)) ** 2
+    return noise(d, 250, 3200) * chop * air + 0.35 * np.sin(2 * np.pi * p * tone) * (0.7 + 0.3 * chop) + 0.2 * np.sin(2 * np.pi * p * tone * 2.01)
+def tracks(d, f, gap): n = int(d / gap); return mix(d + 0.1, *[(i * gap, 0.7 + 0.3 * (i % 2), clank(0.06, f * (1 + 0.05 * (i % 3)), 0.01)) for i in range(n)])
+def bubbles(d, n): return mix(d + 0.1, *[(rng.random() * d * 0.9, 0.35, sweep(0.08, 300 + rng.random() * 400, 1100, 0.04) * env(0.08, 0.025, 0.01)) for _ in range(n)])
+def sonar(f, d=0.8): return room(note(f, d, 0.16, 0.05), 0.9, 0.6, 3500)
+def steps(n, gap, p): return mix(n * gap + 0.2, *[(i * gap, 0.9, step(p * (1 + 0.07 * (i % 2)))) for i in range(n)])
+def skitter(n, gap, f): return mix(n * gap + 0.1, *[(i * gap, 0.6 + 0.4 * (i % 3 == 0), tick(f * (1 + 0.08 * (i % 3)))) for i in range(n)])
+def cocked(f, k=0.03): return mix(0.4, (0, 0.8, clank(0.12, f * 1.35, 0.018)), (0.12, 1.0, clank(0.25, f, k)))
+def spark(d, f): t = T(d); return noise(d, 1500, 9000) * (rng.random(len(t) // 260 + 1) > 0.5).repeat(260)[:len(t)] * env(d, d / 4, 0.002) + 0.5 * sweep(d, f, f * 1.8, d / 2, 'saw') * fade(d, 0.02, d / 3)
+
+def robot(lo, hi, tones, p, n, gap, ready, wake=0.15):
+    """Piyoda robot: yuritmasi (lo..hi), ikki-uch tonli signali, qadami (p — og'irligi) va quroli (ready)"""
+    beeps = [(wake + i * 0.075, 0.45, note(f, 0.11, 0.03, 0.6)) for i, f in enumerate(tones)]
+    return dict(sel=lambda: mix(wake + 0.32, (0, 0.7, servo(wake + 0.02, lo, hi)), *beeps),
+                go=lambda: mix(n * gap + 0.3, (0, 0.5, servo(0.14, lo, hi * 1.1)), (0.09, 1.0, steps(n, gap, p))),
+                att=lambda: mix(0.85, (0, 0.35, note(tones[-1] * 1.12, 0.07, 0.02, 0.4)), (0.06, 1.0, ready())))
+def car(tone, idle, top, extra, ready, track=0, d=1.0):
+    """Mashina: motor ohangi (tone), salt va eng yuqori aylanishi, o'ziga xos jihozi (extra) va quroli (ready)"""
+    tr = lambda: [(0.12, 0.3, tracks(d - 0.25, track, 0.055 + 12 / track))] if track else []
+    return dict(sel=lambda: mix(0.8, (0, 0.8, motor(0.65, line(0.65, (0, idle), (0.16, idle + (top - idle) * 0.45), (0.65, idle * 1.1)), tone) * fade(0.65, 0.02, 0.3)), (0.12, 0.6, extra())),
+                go=lambda: mix(d + 0.1, (0, 0.3, clank(0.12, 480, 0.025)), (0.03, 1.0, motor(d, line(d, (0, idle), (d * 0.6, top), (d, top * 0.8)), tone) * fade(d, 0.03, 0.4)), *tr()),
+                att=lambda: mix(1.0, (0, 0.3, motor(0.7, line(0.7, (0, idle), (0.7, idle * 1.4)), tone) * fade(0.7, 0.05, 0.35)), (0, 1.0, ready())))
+def ship(hornf, tone, top, extra, ready):
+    return dict(sel=lambda: room(mix(0.8, (0, 0.7, horn(0.34, hornf)), (0.3, 0.6, extra())), 0.5, 0.25, 2200),
+                go=lambda: room(mix(1.1, (0, 0.5, note(1245 * hornf / 156, 0.3, 0.08, 0.6)), (0.14, 0.8, motor(0.9, line(0.9, (0, top * 0.4), (0.9, top)), tone) * fade(0.9, 0.15, 0.4)), (0.14, 0.5, noise(0.9, 300, 2600) * fade(0.9, 0.3, 0.4))), 0.3, 0.15, 3000),
+                att=lambda: mix(1.0, *[(i * 0.2, 0.55, sweep(0.17, hornf * 2, hornf * 2.6, 0.06, 'saw') * fade(0.17, 0.012, 0.04)) for i in range(2)], (0.36, 1.0, ready())))
+def turret(f, k=0.06, d=0.38): return mix(d + 0.4, (0, 0.8, servo(d, f * 0.35, f * 0.85)), (d, 1.0, clank(0.3, f, k)), (d, 0.8, thump(0.2, 120, 50, 0.04)))
+def crewed(pilot, p, walk):
+    """Robot boshqaradigan mashina: shar g'ildirak g'uvillashi (p — og'irligi) ustida o'sha robotning signali va quroli"""
+    q = UNIT[pilot]; whirr = lambda d, a, b: servo(d, a * p, b * p) + 0.3 * noise(d, 300 * p, 1800 * p) * fade(d, 0.05, d / 3)
+    return dict(sel=lambda: mix(0.85, (0, 0.35, whirr(0.3, 240, 760)), (0.14, 1.0, q['sel']())), go=lambda: mix(1.05, (0, 0.8, whirr(0.9, 260, 1150)), (0.05, 0.8, walk())),
+                att=lambda: mix(1.0, (0, 0.4, whirr(0.25, 300, 620)), (0.1, 1.0, q['att']())))
+
+rack = lambda f=520: mix(0.6, (0, 0.7, servo(0.22, 140, 420)), (0.2, 0.9, clank(0.2, f, 0.04)), (0.26, 0.6, hiss(0.25)))           # raketa quvuriga joylandi
+belt = lambda: mix(0.5, (0, 0.8, ratchet(7, 1500, 0.04)), (0.3, 0.8, clank(0.15, 1000, 0.03)))                                      # o'q tasmasi
+spin = lambda: mix(0.7, (0, 0.8, servo(0.6, 160, 1050) * line(0.6, (0, 0.3), (0.5, 1), (0.6, 1))), (0, 0.5, ratchet(12, 1200, 0.045)))   # minigun aylanadi
+charge = lambda f, d=0.6: mix(d + 0.1, (0, 0.8, sweep(d, f, f * 3.2, d * 0.7, 'saw', 0.01) * line(d, (0, 0.1), (d * 0.85, 1), (d, 0))), (d - 0.08, 0.5, note(f * 6, 0.12, 0.03, 0.2)))
+ice = lambda n=7: mix(0.6, (0, 0.6, noise(0.5, 3500, 12000) * fade(0.5, 0.08, 0.3)), *[(rng.random() * 0.45, 0.3, note(2400 + rng.random() * 3000, 0.1, 0.02, 0)) for _ in range(n)])
+load = lambda f: mix(0.8, (0, 0.6, servo(0.25, 90, 240)), (0.22, 0.8, thump(0.2, 160, 70, 0.04)), (0.24, 0.5, noise(0.2, 300, 1600) * fade(0.2, 0.05, 0.05)), (0.42, 1.0, clank(0.35, f, 0.07)))   # snaryad va qulf
+
+UNIT = {
+    # piyoda robotlar
+    'rifle': robot(260, 600, (988, 1319), 1.0, 3, 0.15, lambda: cocked(1100)),
+    'rocket': robot(170, 420, (659, 880), 0.78, 3, 0.19, rack),
+    'sniper': robot(420, 820, (1568, 1568), 1.5, 6, 0.085, lambda: mix(0.6, (0, 0.4, servo(0.2, 900, 1500)), (0.2, 0.4, note(2093, 0.06, 0.02, 0.1)), (0.28, 1.0, cocked(1650, 0.02)))),
+    'grenad': robot(210, 480, (784, 698), 0.85, 3, 0.17, lambda: mix(0.55, (0, 0.9, thump(0.15, 260, 120, 0.03)), (0.04, 0.5, noise(0.16, 500, 1800) * fade(0.16, 0.04, 0.03)), (0.2, 1.0, clank(0.2, 760, 0.04)))),
+    'shadow': dict(sel=lambda: mix(0.6, (0, 0.6, noise(0.35, 1800, 7000) * fade(0.35, 0.12, 0.15)), (0.2, 0.3, note(1760, 0.25, 0.05, 0.05)), (0.3, 0.3, note(1661, 0.25, 0.06, 0.05))),
+                   go=lambda: mix(0.75, *[(i * 0.14, 0.5, noise(0.09, 250, 1400) * fade(0.09, 0.02, 0.05)) for i in range(4)], (0, 0.5, noise(0.7, 2500, 8000) * fade(0.7, 0.2, 0.4))),
+                   att=lambda: mix(0.5, (0, 0.6, ratchet(4, 2600, 0.055)), (0.26, 0.8, tick(3000)), (0.3, 0.4, note(1661, 0.15, 0.03, 0.05)))),
+    'guard': robot(80, 230, (392, 523), 0.5, 3, 0.24, spin, 0.24),
+    'engineer': dict(sel=lambda: mix(0.6, (0, 0.6, servo(0.3, 420, 900)), *[(0.14 + i * 0.07, 0.45, note(f, 0.12, 0.03, 0.4)) for i, f in enumerate([1047, 1319, 1568])]),
+                     go=lambda: mix(0.9, (0, 1.0, servo(0.8, 260, 980)), (0.05, 0.5, noise(0.7, 200, 1400) * fade(0.7, 0.1, 0.3))),   # shar bo'lib dumalaydi
+                     att=lambda: mix(0.7, (0, 0.9, ratchet(6, 1800, 0.045)), (0.3, 0.6, spark(0.25, 300)), (0.55, 0.5, note(1568, 0.12, 0.03, 0.4)))),
+    'medic': dict(sel=lambda: mix(0.65, (0, 0.8, rotor(0.6, 46, 9, 0.5) * fade(0.6, 0.08, 0.25)), (0.18, 0.5, note(1175, 0.2, 0.05, 0.3)), (0.3, 0.5, note(1568, 0.25, 0.07, 0.3))),
+                  go=lambda: rotor(0.9, line(0.9, (0, 40), (0.5, 66), (0.9, 62)), 9, 0.6) * fade(0.9, 0.08, 0.4),
+                  att=lambda: mix(0.6, (0, 0.7, rotor(0.5, 56, 9, 0.4) * fade(0.5, 0.05, 0.2)), (0.1, 0.5, chord([1175, 1480], 0.35)))),
+    'scorpion': dict(sel=lambda: mix(0.6, (0, 0.8, skitter(7, 0.045, 2100)), (0.28, 0.5, sweep(0.22, 587, 520, 0.1, 'saw', 0.05) * fade(0.22, 0.01, 0.12))),
+                     go=lambda: mix(0.95, (0, 1.0, skitter(15, 0.05, 1800)), (0, 0.45, servo(0.8, 160, 420))),
+                     att=lambda: mix(0.75, (0, 0.6, servo(0.25, 200, 700)), (0.2, 0.9, spark(0.45, 420)))),
+    # texnika
+    'scout': dict(sel=lambda: mix(0.55, (0, 0.8, servo(0.45, 260, 900)), (0.25, 0.4, note(1397, 0.1, 0.03, 0.4))), go=lambda: mix(0.95, (0, 1.0, servo(0.85, 280, 1300)), (0.05, 0.5, noise(0.8, 300, 2200) * fade(0.8, 0.2, 0.35))),
+                  att=lambda: mix(0.7, (0, 0.5, servo(0.2, 400, 900)), (0.16, 1.0, belt()))),
+    'ltank': car(86, 30, 98, lambda: servo(0.25, 220, 460), lambda: turret(420, 0.05), 900),
+    'htank': car(54, 17, 52, lambda: clank(0.4, 230, 0.1), lambda: mix(1.0, (0, 1.0, turret(260, 0.08)), (0.5, 0.8, clank(0.3, 235, 0.08))), 480, 1.15),
+    'arty': dict(sel=lambda: mix(0.7, (0, 0.8, servo(0.4, 100, 260)), (0.36, 1.0, step(0.5))), go=lambda: mix(1.15, (0, 0.6, servo(0.9, 110, 300, 3)), (0.1, 1.0, steps(4, 0.23, 0.55))),
+                 att=lambda: mix(1.1, (0, 0.6, servo(0.45, 90, 210)), (0.3, 1.0, load(300)))),
+    'harvester': car(64, 18, 50, lambda: crumbs(0.6, 26, 500, 3800, 0.9), lambda: crumbs(0.7, 34, 500, 4000, 0.9), 560, 1.1),
+    'mcv': car(42, 13, 34, lambda: hiss(0.5, 1200, 7000), lambda: mix(0.9, *[(i * 0.3, 0.5, note(880, 0.18, 0.08, 0.6)) for i in range(3)]), 380, 1.25),
+    'laser': dict(sel=lambda: mix(0.8, (0, 0.7, turbine(0.7, line(0.7, (0, 180), (0.35, 330), (0.7, 260)), 0.2) * fade(0.7, 0.08, 0.3)), (0.2, 0.4, chord([523, 784], 0.4))),
+                  go=lambda: mix(1.1, (0, 0.9, turbine(1.0, line(1.0, (0, 170), (0.6, 520), (1.0, 480)), 0.3) * fade(1.0, 0.08, 0.4)), (0.1, 0.3, tracks(0.8, 760, 0.07))),
+                  att=lambda: mix(0.9, (0, 0.5, servo(0.3, 150, 360)), (0.18, 0.9, charge(330)))),
+    'flame': car(60, 20, 62, lambda: hiss(0.4, 700, 4000), lambda: mix(0.9, (0, 0.6, hiss(0.4, 900, 5000)), (0.2, 0.5, ratchet(3, 2200, 0.05)), (0.36, 0.9, noise(0.5, 90, 1300) * fade(0.5, 0.03, 0.35))), 520),
+    'cryo': dict(sel=lambda: mix(0.8, (0, 0.6, motor(0.6, line(0.6, (0, 24), (0.2, 46), (0.6, 26)), 74) * fade(0.6, 0.02, 0.3)), (0.12, 0.7, ice(5))), go=lambda: mix(1.1, (0, 1.0, motor(1.0, line(1.0, (0, 24), (0.6, 74), (1.0, 60)), 74) * fade(1.0, 0.03, 0.4)), (0.3, 0.35, ice(4))),
+                 att=lambda: mix(0.9, (0, 0.6, servo(0.3, 130, 320)), (0.22, 1.0, ice(12)))),
+    'rtruck': car(98, 24, 84, lambda: hiss(0.3, 2500, 10000, 0.05), lambda: mix(1.0, (0, 0.8, servo(0.35, 90, 300)), *[(0.3 + i * 0.09, 0.8, clank(0.12, 620 + i * 40, 0.025)) for i in range(5)])),
+    'aegis': dict(sel=lambda: mix(0.85, (0, 0.6, motor(0.6, line(0.6, (0, 22), (0.2, 44), (0.6, 24)), 70) * fade(0.6, 0.02, 0.3)), (0.15, 0.6, room(sweep(0.5, 220, 440, 0.3, vib=0.02) * fade(0.5, 0.1, 0.25), 0.4, 0.4))),
+                  go=lambda: mix(1.1, (0, 0.9, motor(1.0, line(1.0, (0, 22), (0.6, 70), (1.0, 58)), 70) * fade(1.0, 0.03, 0.4)), (0.1, 0.35, sweep(0.9, 220, 330, 0.5, vib=0.02) * fade(0.9, 0.2, 0.4))),
+                  att=lambda: mix(0.85, (0, 0.5, sweep(0.4, 220, 660, 0.3, vib=0.02) * fade(0.4, 0.05, 0.1)), (0.25, 1.0, belt()))),
+    'seismic': car(48, 15, 44, lambda: noise(0.6, 45, 180) * fade(0.6, 0.1, 0.3) * 0.8, lambda: mix(1.0, (0, 0.7, servo(0.4, 60, 170)), (0.3, 1.2, thump(0.5, 75, 28, 0.13)), (0.32, 0.6, clank(0.4, 170, 0.1))), 420, 1.15),
+    # havo
+    'heli': dict(sel=lambda: rotor(0.6, 24, 7) * fade(0.6, 0.08, 0.3), go=lambda: rotor(0.95, line(0.95, (0, 18), (0.6, 34), (0.95, 32)), 7) * fade(0.95, 0.08, 0.4),
+                 att=lambda: mix(0.8, (0, 0.5, rotor(0.75, 28, 7) * fade(0.75, 0.05, 0.3)), *[(i * 0.08, 0.5, note(1865, 0.05, 0.02, 0.2)) for i in range(3)], (0.28, 0.8, clank(0.2, 560, 0.04)))),
+    'jet': dict(sel=lambda: turbine(0.55, line(0.55, (0, 900), (0.25, 1350), (0.55, 1050)), 0.45) * fade(0.55, 0.07, 0.3), go=lambda: turbine(0.9, line(0.9, (0, 900), (0.5, 2300), (0.9, 2350)), 1.1) * line(0.9, (0, 0.1), (0.4, 1), (0.9, 0)),
+                att=lambda: mix(0.7, *[(i * 0.07, 0.5, note(2093, 0.045, 0.018, 0.2)) for i in range(4)], (0.3, 0.6, note(2093, 0.3, 0.2, 0.1)))),
+    'bomber': dict(sel=lambda: turbine(0.8, line(0.8, (0, 260), (0.35, 380), (0.8, 300)), 0.6) * fade(0.8, 0.1, 0.35), go=lambda: mix(1.2, (0, 1.0, turbine(1.15, line(1.15, (0, 240), (0.7, 620), (1.15, 640)), 0.9) * line(1.15, (0, 0.1), (0.5, 1), (1.15, 0))), (0, 0.7, noise(1.15, 40, 220) * fade(1.15, 0.3, 0.5))),
+                   att=lambda: mix(0.95, (0, 0.7, servo(0.45, 90, 230)), (0.42, 1.0, clank(0.35, 280, 0.08)), (0.5, 0.4, noise(0.4, 300, 1800) * fade(0.4, 0.08, 0.2)))),   # bomba lyuki ochiladi
+    'drone': dict(sel=lambda: mix(0.55, *[(i * 0.05, 0.6, rotor(0.42, 78 + i * 9, 6, 0.25) * fade(0.42, 0.04, 0.2)) for i in range(3)]), go=lambda: mix(0.85, *[(i * 0.05, 0.6, rotor(0.7, line(0.7, (0, 70 + i * 9), (0.7, 118 + i * 11)), 6, 0.3) * fade(0.7, 0.05, 0.35)) for i in range(3)]),
+                  att=lambda: mix(0.6, *[(i * 0.1, 0.6, mix(0.2, (0, 0.8, tick(2600 + i * 200)), (0.03, 0.5, note(1568 + i * 220, 0.08, 0.025, 0.2)))) for i in range(3)])),
+    # kemalar
+    'gunboat': ship(233, 88, 64, lambda: motor(0.4, line(0.4, (0, 24), (0.4, 40)), 88) * fade(0.4, 0.05, 0.2), belt),
+    'destroyer': ship(117, 52, 30, lambda: note(1480, 0.4, 0.12, 0.7), lambda: load(260)),
+    'cruiser': ship(147, 60, 36, lambda: mix(0.6, *[(i * 0.16, 0.7, note(1865, 0.2, 0.05, 0.05)) for i in range(2)]), lambda: rack(420)),
+    'sub': dict(sel=lambda: sonar(880), go=lambda: mix(1.1, (0, 0.8, motor(1.0, line(1.0, (0, 9), (1.0, 20)), 48) * fade(1.0, 0.2, 0.4)), (0.1, 0.8, bubbles(0.9, 14)), (0, 0.4, hiss(0.6, 500, 3000))),
+                att=lambda: mix(0.95, (0, 0.6, sonar(1175, 0.4)[:int(0.6 * SR)]), (0.3, 0.6, bubbles(0.4, 8)), (0.42, 1.0, clank(0.4, 330, 0.08)))),
+}
+for _k, _p, _w in (('rifle', 1.0, lambda: ratchet(8, 1300, 0.1)), ('rocket', 0.75, lambda: hiss(0.7, 1500, 8000)), ('grenad', 0.62, lambda: mix(0.8, *[(i * 0.25, 1.0, clank(0.2, 420, 0.05)) for i in range(3)])), ('sniper', 1.5, lambda: note(2093, 0.5, 0.12, 0.1)),
+                   ('shadow', 1.2, lambda: 1.6 * noise(0.9, 2500, 8000) * fade(0.9, 0.3, 0.4)), ('guard', 0.42, lambda: 1.2 * motor(0.9, line(0.9, (0, 20), (0.9, 48)), 60) * fade(0.9, 0.05, 0.4)), ('engineer', 1.0, lambda: mix(0.8, *[(i * 0.13, 0.7, note(f, 0.12, 0.03, 0.4)) for i, f in enumerate([1047, 1319, 1568, 1319])]))): UNIT['scout_' + _k] = crewed(_k, _p, _w)
+
+_bot = ('rifle', 'rocket', 'sniper', 'grenad', 'shadow', 'guard', 'engineer', 'medic', 'scorpion')
+_air = ('heli', 'jet', 'bomber', 'drone'); _sea = ('gunboat', 'destroyer', 'cruiser', 'sub')
+def born(k):
+    """Zavoddan chiqishi: eshik (dok, angar) ovozi, keyin obyektning o'z javobi"""
+    gate = mix(0.4, (0, 0.6, servo(0.28, 150, 520)), (0.26, 0.6, note(988, 0.1, 0.03, 0.5))) if k in _bot else \
+        mix(0.5, (0, 0.6, note(784, 0.12, 0.05, 0.4)), (0.12, 0.6, note(1175, 0.2, 0.07, 0.4)), (0, 0.4, hiss(0.3))) if k in _air else \
+        mix(0.6, (0, 0.8, noise(0.5, 300, 2600) * fade(0.5, 0.15, 0.25)), (0.05, 0.4, bubbles(0.4, 6))) if k in _sea else \
+        mix(0.5, *[(i * 0.08, 0.5, servo(0.08, 170, 260)) for i in range(4)], (0.32, 0.7, clank(0.2, 330, 0.05)))
+    return mix(1.5, (0, 0.8, gate), (0.4, 1.0, UNIT[k]['sel']()))
+
+SITE = {   # bino tanlanganda: ichidagi ish ovozi
+    'hq': lambda: room(mix(0.9, (0, 0.6, chord([262, 392], 0.5)), (0, 0.7, clank(0.3, 260, 0.08)), (0.25, 0.35, talk(1))), 0.4, 0.25),
+    'power': lambda: (sweep(0.75, 100, 100, shape='saw') + 0.6 * sweep(0.75, 200, 200, shape='sq') + 0.25 * noise(0.75, 2500, 8000) * (np.sin(2 * np.pi * 100 * T(0.75)) > 0.6)) * fade(0.75, 0.12, 0.35),
+    'geotherm': lambda: mix(0.95, (0, 0.9, dark(0.9, [500, 3500, 6000, 2500], 0.2) * fade(0.9, 0.15, 0.4)), (0, 0.7, noise(0.9, 30, 140) * fade(0.9, 0.1, 0.4)), (0.1, 0.5, bubbles(0.6, 10))),   # bug' otiladi
+    'refinery': lambda: mix(0.8, (0, 1.0, crumbs(0.7, 34, 500, 4000, 0.9)), (0, 0.7, motor(0.7, line(0.7, (0, 18), (0.7, 18)), 62) * fade(0.7, 0.08, 0.3)), (0.1, 0.4, noise(0.6, 60, 500) * fade(0.6, 0.1, 0.3))),
+    'barracks': lambda: mix(0.8, (0, 0.6, servo(0.2, 260, 640)), (0.18, 0.7, step(1.0)), (0.33, 0.7, step(1.05)), (0.45, 0.45, note(1319, 0.15, 0.04, 0.5))),
+    'factory': lambda: mix(0.85, (0, 0.6, servo(0.25, 110, 280)), (0.22, 1.1, thump(0.3, 110, 42, 0.06)), (0.22, 0.9, clank(0.35, 260, 0.08)), (0.4, 0.6, spark(0.35, 160))),
+    'airfield': lambda: mix(0.9, (0, 0.6, turbine(0.8, line(0.8, (0, 500), (0.4, 900), (0.8, 600)), 0.6) * fade(0.8, 0.15, 0.4)), (0.1, 0.4, talk(1)), (0.4, 0.4, note(1397, 0.15, 0.05, 0.3))),
+    'shipyard': lambda: room(mix(0.9, (0, 0.6, horn(0.3, 175)), (0.1, 0.5, noise(0.7, 250, 2200) * fade(0.7, 0.25, 0.3)), (0.42, 0.7, clank(0.35, 300, 0.09))), 0.5, 0.3, 2000),
+    'radar': lambda: room(mix(0.9, (0, 0.8, note(1245, 0.8, 0.16, 0.1)), (0, 0.3, servo(0.7, 90, 150))), 0.7, 0.5, 4000),
+    'superradar': lambda: room(mix(1.1, (0, 0.7, note(830, 0.8, 0.2, 0.1)), (0.16, 0.7, note(1245, 0.8, 0.2, 0.1)), (0.32, 0.7, note(1661, 0.7, 0.2, 0.1)), (0, 0.3, servo(0.9, 60, 120))), 0.9, 0.55, 4500),
+    'tech': lambda: room(mix(0.8, (0, 0.4, sweep(0.6, 200, 520, 0.4, vib=0.02) * fade(0.6, 0.08, 0.25)), *[(0.06 + i * 0.075, 0.35, note(f, 0.1, 0.025)) for i, f in enumerate([1568, 1175, 1760, 1319, 1976])]), 0.3, 0.2, 6000),
+    'depot': lambda: mix(0.75, (0, 0.9, ratchet(6, 1650, 0.05)), (0.32, 0.7, spark(0.25, 260)), (0.55, 0.5, clank(0.15, 900, 0.03))),
+    'workshop': lambda: mix(0.85, (0, 0.8, servo(0.4, 90, 260)), (0.36, 0.9, clank(0.3, 420, 0.06)), (0.45, 0.5, ratchet(5, 1500, 0.05))),   # Temir qo'l
+    'orbital': lambda: room(mix(0.95, (0, 0.6, note(1319, 0.3, 0.06)), (0.2, 0.5, sweep(0.6, 140, 420, 0.4, 'saw', 0.01) * fade(0.6, 0.1, 0.25))), 0.5, 0.4, 5000),
+    'missile': lambda: mix(0.95, (0, 0.8, servo(0.4, 60, 150)), (0.3, 1.0, clank(0.45, 190, 0.12)), (0.35, 0.6, hiss(0.5, 900, 6000))),
+    'forcegen': lambda: room(sweep(0.75, 165, 330, 0.4, vib=0.03) * fade(0.75, 0.12, 0.35) + 0.4 * sweep(0.75, 247, 495, 0.4, vib=0.03) * fade(0.75, 0.2, 0.3), 0.5, 0.45, 3000),
+    'bazaar': lambda: mix(0.6, *[(i * 0.07, 0.6, coin(f)) for i, f in enumerate([2100, 2500, 2250, 2800])]),
+    'derrick': lambda: mix(0.95, (0, 0.6, servo(0.8, 70, 170, 2)), (0.12, 0.7, clank(0.3, 300, 0.07)), (0.5, 0.7, clank(0.3, 270, 0.07)), (0.2, 0.5, bubbles(0.6, 8))),
+    'watchtower': lambda: mix(0.8, (0, 0.4, servo(0.3, 300, 480)), (0.2, 0.7, note(1047, 0.4, 0.12, 0.4)), (0.34, 0.4, talk(1))),
+    'house': lambda: mix(0.5, (0, 0.8, thump(0.08, 420, 260, 0.015)), (0.1, 0.8, thump(0.08, 420, 260, 0.015)), (0.22, 0.6, clank(0.2, 700, 0.03))),   # eshik taqillaydi
+    'bridge': lambda: mix(0.55, *[(i * 0.11, 0.8, thump(0.12, 420 + 40 * (i % 2), 230, 0.018)) for i in range(3)], (0.3, 0.3, sweep(0.2, 300, 240, 0.1, 'saw', 0.08) * fade(0.2, 0.05, 0.1))),
+    'wall': lambda: mix(0.35, (0, 1.0, thump(0.2, 170, 65, 0.035)), (0, 0.7, noise(0.12, 300, 2600) * env(0.12, 0.02, 0.001))),
+    # minoralar: burilishi va quroliga xos o'qlanishi
+    'turret': lambda: mix(0.7, (0, 0.7, servo(0.2, 240, 480)), (0.16, 1.0, belt())),
+    'cannon': lambda: turret(330, 0.07, 0.3),
+    'railgun': lambda: mix(0.9, (0, 0.6, servo(0.3, 120, 260)), (0.15, 0.8, charge(180, 0.6))),
+    'vortex': lambda: mix(0.9, (0, 1.0, noise(0.85, 400, 3500) * (0.6 + 0.4 * np.sin(2 * np.pi * 5 * T(0.85))) * fade(0.85, 0.2, 0.35)), (0, 0.6, noise(0.85, 40, 160) * fade(0.85, 0.2, 0.35))),
+    'howitzer': lambda: mix(1.1, (0, 0.6, servo(0.4, 60, 140)), (0.25, 1.0, load(210))),
+    'seafort': lambda: mix(0.95, (0, 0.6, noise(0.8, 250, 2000) * fade(0.8, 0.25, 0.4)), (0.05, 1.0, turret(280, 0.09, 0.3))),
+    'ironshield': lambda: mix(0.8, (0, 1.0, rack(460)), (0.45, 0.45, note(1760, 0.12, 0.04, 0.1)), (0.58, 0.45, note(1760, 0.12, 0.04, 0.1))),
+    'flak': lambda: mix(0.8, (0, 0.8, servo(0.35, 200, 620)), (0.3, 0.9, ratchet(8, 1250, 0.038))),
+}
+
+def shotgun(p, k, tail, *echo): return lambda: slap(crack(p, k, tail), *(echo or ((0.09, 0.22, 1800), (0.17, 0.12, 1000))))
+def rounds(n, gap, p, k): return lambda: slap(mix(n * gap + 0.12, *[(i * gap, 1.0 - 0.1 * (i % 2), crack(p * (1 + rng.random() * 0.03), k, 0.09)) for i in range(n)]), (0.09, 0.18, 1700))
+def heavy(p, k, d, *echo): return lambda: slap(gun(p, k, d), *echo)
+def fly(d, peak, tail, lid=0, f=400): return lambda: room(mix(d + 0.1, *([(0, 0.5, clank(0.25, f, 0.05))] if lid else []), (0.04 if lid else 0, 1.0, whoosh(d, peak, tail))), 0.4, 0.2, 2600)
+SHOT = {   # quroli bor har obyektning otishi: [ovozi, balandligi dB]
+    'rifle': (shotgun(1.15, 0.02, 0.12), -28), 'scout': (rounds(2, 0.075, 1.35, 0.013), -29), 'gunboat': (rounds(2, 0.11, 0.72, 0.03), -26), 'turret': (lambda: mix(0.35, (0, 1.0, rounds(2, 0.09, 0.88, 0.024)()), (0.12, 0.2, clank(0.12, 1900, 0.02))), -27),
+    'aegis': (lambda: mix(0.35, (0, 0.8, rounds(3, 0.08, 1.5, 0.01)()), (0, 0.7, sweep(0.3, 660, 330, 0.1) * env(0.3, 0.1))), -29), 'flak': (lambda: slap(mix(0.4, *[(i * 0.08, 1.0, mix(0.1, (0, 0.8, crack(0.62, 0.02, 0.09)), (0, 0.8, thump(0.1, 240, 90, 0.025)))) for i in range(3)]), (0.12, 0.25, 1200)), -28),
+    'guard': (lambda: slap(mix(0.32, *[(i * 0.05, 1.0, crack(0.9, 0.013, 0.07)) for i in range(4)], (0, 0.3, servo(0.3, 420, 560) * fade(0.3, 0.03, 0.1))), (0.08, 0.15, 1600)), -29), 'drone': (rounds(3, 0.055, 1.6, 0.009), -30),
+    'scout_rifle': (rounds(3, 0.07, 1.12, 0.017), -28), 'shadow': (lambda: hush(1), -32), 'scout_shadow': (lambda: mix(0.3, (0, 1.0, hush(2)), (0.03, 0.35, note(1661, 0.15, 0.03, 0))), -31),
+    'sniper': (lambda: sniper(1), -21), 'scout_sniper': (lambda: mix(0.9, (0, 1.0, slap(crack(1.3, 0.035, 0.3), (0.11, 0.4, 2600), (0.24, 0.25, 1500))), (0.4, 0.15, clank(0.12, 1900, 0.02))), -22), 'scout_guard': (lambda: slap(mix(0.4, *[(i * 0.045, 1.0, crack(0.78, 0.015, 0.08)) for i in range(5)], (0, 0.3, servo(0.3, 300, 440) * fade(0.3, 0.03, 0.1))), (0.08, 0.15, 1400)), -28),
+    'ltank': (heavy(1.12, 0.07, 0.45, (0.14, 0.28, 1200), (0.3, 0.14, 600)), -23), 'htank': (lambda: twin(1), -21), 'cannon': (lambda: cannon(1), -20), 'seafort': (lambda: mix(1.4, (0, 1.0, heavy(0.66, 0.16, 0.9, (0.22, 0.4, 750), (0.5, 0.26, 450))()), (0.1, 0.25, noise(1.0, 400, 3000) * fade(1.0, 0.3, 0.6))), -20),
+    'arty': (lambda: arty(2), -21), 'destroyer': (lambda: slap(mix(1.0, (0, 1.0, gun(0.9, 0.09, 0.5)), (0.16, 0.9, gun(0.82, 0.11, 0.6)), (0.2, 0.3, noise(0.7, 400, 3000) * fade(0.7, 0.2, 0.4))), (0.24, 0.35, 800)), -21), 'howitzer': (lambda: mix(1.8, (0, 1.0, heavy(0.48, 0.24, 1.2, (0.28, 0.35, 520), (0.6, 0.25, 320))()), (0.9, 0.12, clank(0.5, 230, 0.12))), -18), 'seismic': (lambda: quake(1), -21),
+    'rocket': (fly(0.8, 0.1, 0.2), -24), 'scout_rocket': (fly(0.7, 0.08, 0.16, 1, 620), -24), 'heli': (fly(0.6, 0.06, 0.13), -25), 'jet': (lambda: mix(0.8, (0, 1.0, whoosh(0.7, 0.05, 0.16)), (0, 0.2, sweep(0.6, 2600, 900, 0.3) * fade(0.6, 0.02, 0.4))), -23),
+    'cruiser': (fly(1.0, 0.16, 0.26, 1, 300), -23), 'ironshield': (fly(1.05, 0.2, 0.28, 1, 230), -22), 'rtruck': (lambda: salvo(2), -26),
+    'grenad': (lambda: nade(1), -26), 'scout_grenad': (lambda: mix(0.45, (0, 1.0, thump(0.3, 250, 80, 0.06)), (0, 0.8, noise(0.2, 200, 1500) * env(0.2, 0.035, 0.001)), (0.16, 0.25, clank(0.15, 900, 0.03))), -25),
+    'laser': (lambda: laser(1), -25), 'scorpion': (lambda: zap(2), -27), 'railgun': (lambda: rail(1), -20), 'cryo': (lambda: cryo(1), -30), 'flame': (lambda: flame(1), -27), 'sub': (lambda: torpedo(1), -25), 'bomber': (lambda: bomb(1), -27),
+}
+OBJ = {}   # ovoz fayli nomi -> yasovchisi
+for _k, _q in UNIT.items():
+    for _m in ('sel', 'go', 'att'): OBJ[f'{_m}_{_k}'] = _q[_m]
+    OBJ[f'new_{_k}'] = lambda k=_k: born(k)
+for _k, _q in SITE.items(): OBJ[f'sel_{_k}'] = _q
+for _k, _q in SHOT.items(): OBJ[f'shot_{_k}'] = _q[0]
 def chord(fs, d): return sum(note(f, d, d / 3, 0.5) + 0.3 * sweep(d, f, f, shape='saw') * env(d, d / 4, 0.03) for f in fs) / len(fs)
 def win(v): return room(mix(2.9, (0, 0.7, chord([261.6, 392, 523], 0.4)), (0.2, 0.7, chord([349, 440, 698], 0.4)), (0.4, 0.8, chord([392, 494, 784], 0.45)), (0.65, 1.0, chord([261.6, 523, 659, 784, 1047], 2.2)), *[(at, 0.8, thump(0.8, 105, 45, 0.18)) for at in (0, 0.4, 0.65)], (0.65, 0.3, noise(2.0, 4000, 12000) * env(2.0, 0.5, 0.005))), 1.2, 0.35, 5000)
 def lose(v): return room(mix(3.2, (0, 0.8, chord([220, 261.6, 330], 0.6)), (0.42, 0.8, chord([196, 233, 294], 0.6)), (0.84, 0.8, chord([174.6, 207.6, 261.6], 0.7)), (1.3, 1.0, chord([110, 130.8, 164.8, 220], 1.8)), (1.3, 1.0, thump(1.5, 80, 34, 0.4)), (1.3, 0.4, sweep(1.8, 330, 70, 0.8) * fade(1.8, 0.1, 1.0))), 1.2, 0.35, 2500)
@@ -236,16 +436,17 @@ def lose(v): return room(mix(3.2, (0, 0.8, chord([220, 261.6, 330], 0.6)), (0.42
 GAIN = -10   # hammasiga umumiy: musiqa va eski ovozlarga nisbatan muvozanat
 # nomi -> (variantlar soni, balandligi dB: A-egri bo'yicha eng baland 60 ms)
 LEVEL = {
-    'mg': (3, -27), 'burst': (2, -29), 'mini': (3, -29), 'hush': (2, -32), 'sniper': (2, -21), 'shell': (3, -23), 'twin': (2, -22), 'cannon': (2, -20), 'arty': (3, -21), 'quake': (1, -22),
-    'rocket': (3, -24), 'salvo': (3, -27), 'torpedo': (1, -25), 'nade': (2, -26), 'laser': (2, -25), 'zap': (2, -27), 'rail': (2, -20), 'cryo': (2, -30), 'flame': (3, -27), 'bomb': (1, -27), 'pulse': (1, -24),
+    'quake': (1, -22),
+    'pulse': (1, -24),
     'hit': (3, -26), 'dirt': (3, -26), 'boom': (3, -20), 'wreck': (3, -19), 'bigboom': (2, -17), 'crumble': (2, -23), 'nuke': (1, -14), 'splash': (2, -24), 'crash': (2, -20), 'botdie': (3, -24), 'timber': (2, -25), 'ram': (1, -21),
     'orbital': (1, -20), 'launch': (1, -18), 'armed': (1, -21),
     'build': (1, -22), 'wall': (1, -24), 'deploy': (1, -21), 'bridge': (1, -23), 'repair': (1, -26), 'sell': (1, -23), 'cash': (1, -28), 'unload': (3, -31), 'capture': (1, -23), 'enter': (1, -25), 'leave': (1, -25), 'takeoff': (1, -24), 'land': (1, -26), 'cloak': (1, -28),
-    'rank': (1, -24), 'research': (1, -25), 'upgrade': (1, -22), 'ready': (1, -22), 'goal': (1, -21), 'new_bot': (1, -27), 'new_veh': (1, -27), 'new_ship': (1, -27), 'new_air': (1, -28),
+    'rank': (1, -24), 'research': (1, -25), 'upgrade': (1, -22), 'ready': (1, -22), 'goal': (1, -21),
     'click': (1, -30), 'tab': (1, -31), 'talk': (1, -30), 'queue': (1, -28), 'cancel': (1, -28), 'plan': (1, -29), 'error': (1, -26), 'aim': (1, -27), 'stop': (1, -26), 'hold': (1, -25), 'safety': (1, -27), 'march': (1, -26), 'alert': (1, -21), 'win': (1, -18), 'lose': (1, -18),
-    'sel_bot': (2, -27), 'sel_veh': (2, -26), 'sel_ship': (1, -26), 'sel_air': (1, -28), 'go_bot': (2, -26), 'go_veh': (2, -25), 'go_ship': (1, -26), 'go_air': (1, -27), 'att_bot': (1, -26), 'att_veh': (1, -25), 'att_ship': (1, -25), 'att_air': (1, -27),
-    'sel_bld': (1, -27), 'sel_power': (1, -28), 'sel_prod': (1, -26), 'sel_ore': (1, -28), 'sel_radar': (1, -27), 'sel_guard': (1, -27),
 }
+MODE = {'sel': -27, 'go': -26, 'att': -25, 'new': -27}
+for _n in OBJ:
+    _m, _k = _n.split('_', 1); LEVEL[_n] = (2, SHOT[_k][1]) if _m == 'shot' else (1, MODE[_m])
 
 
 def loud(x):
@@ -267,9 +468,12 @@ def main():
     for name, (n, level) in LEVEL.items():
         if only and name not in only: continue
         for v in range(1, n + 1):
-            rng = np.random.default_rng(zlib.crc32(f'{name}{v}'.encode())); x = finish(globals()[name](v), level)
-            with wave.open(str(OUT / (name + ('' if v == 1 else f'_{v}') + '.wav')), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype('<i2').tobytes())
-            s = np.abs(np.fft.rfft(x)); f = np.fft.rfftfreq(len(x), 1 / SR); print(f'{name}_{v}: {len(x) / SR:.2f} s, {loud(x):.0f} dB, cho\'qqi {np.abs(x).max():.2f}, markaz {np.sum(s * f) / np.sum(s):.0f} Hz')
+            rng = np.random.default_rng(zlib.crc32(f'{name}{v}'.encode())); x = finish(OBJ[name]() if name in OBJ else globals()[name](v), level)
+            if name in OBJ and v > 1: x = np.interp(np.arange(0, len(x) - 1, 1.05), np.arange(len(x)), x)   # ikkinchi varianti sal ingichkaroq
+            sr = VSR if name in OBJ and not name.startswith('shot') else SR
+            if sr != SR: x = np.fft.irfft(np.fft.rfft(x)[:int(len(x) * sr / SR) // 2 + 1], int(len(x) * sr / SR)) * sr / SR
+            with wave.open(str(OUT / (name + ('' if v == 1 else f'_{v}') + '.wav')), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
+            s = np.abs(np.fft.rfft(x)); f = np.fft.rfftfreq(len(x), 1 / sr); print(f'{name}_{v}: {len(x) / sr:.2f} s, cho\'qqi {np.abs(x).max():.2f}, markaz {np.sum(s * f) / np.sum(s):.0f} Hz')
 
 
 if __name__ == '__main__': main()

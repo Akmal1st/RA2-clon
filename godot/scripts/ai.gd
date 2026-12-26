@@ -5,15 +5,15 @@ extends RefCounted
 const T := U.TILE
 const PLAN: Array[Array] = [
 	["power", 1], ["refinery", 1], ["barracks", 1], ["power", 2], ["factory", 1], ["turret", 1],
-	["refinery", 2], ["depot", 1], ["radar", 1], ["power", 3], ["turret", 2], ["cannon", 1], ["AA", 1], ["tech", 1],
-	["power", 4], ["airfield", 1], ["shipyard", 1], ["cannon", 2], ["LAB", 1], ["SUPP", 1], ["geotherm", 1], ["howitzer", 1], ["seafort", 1], ["AA", 2], ["power", 5], ["power", 6], ["SUPER", 1], ["barracks", 2],
+	["refinery", 2], ["depot", 1], ["airfield", 1], ["power", 3], ["turret", 2], ["cannon", 1], ["AA", 1], ["tech", 1],
+	["power", 4], ["shipyard", 1], ["cannon", 2], ["LAB", 1], ["SUPP", 1], ["geotherm", 1], ["howitzer", 1], ["seafort", 1], ["AA", 2], ["power", 5], ["power", 6], ["SUPER", 1], ["barracks", 2],
 	["power", 7], ["factory", 2], ["turret", 3], ["cannon", 3], ["power", 8],
 ]
 
 ## Kuchli raqib rejasi: avval iqtisod, keyin qo'shin bilan birga o'sadi (_short: qo'shin yetmasa bino kutadi)
 const SMART_PLAN: Array[Array] = [
-	["power", 1], ["refinery", 1], ["barracks", 1], ["factory", 1], ["power", 2], ["refinery", 2], ["turret", 1], ["radar", 1], ["power", 3], ["refinery", 3],
-	["depot", 1], ["cannon", 1], ["AA", 1], ["tech", 1], ["power", 4], ["LAB", 1], ["airfield", 1], ["SUPP", 1], ["geotherm", 1], ["howitzer", 1], ["factory", 2], ["cannon", 2], ["shipyard", 1], ["seafort", 1],
+	["power", 1], ["refinery", 1], ["barracks", 1], ["factory", 1], ["power", 2], ["refinery", 2], ["turret", 1], ["airfield", 1], ["power", 3], ["refinery", 3],
+	["depot", 1], ["cannon", 1], ["AA", 1], ["tech", 1], ["power", 4], ["LAB", 1], ["SUPP", 1], ["geotherm", 1], ["howitzer", 1], ["factory", 2], ["cannon", 2], ["shipyard", 1], ["seafort", 1],
 	["power", 5], ["AA", 2], ["SUPER", 1], ["power", 6], ["barracks", 2], ["turret", 3], ["cannon", 3], ["power", 7], ["power", 8],
 ]
 const CORE: Array[String] = ["power", "refinery", "barracks", "factory"]
@@ -345,7 +345,7 @@ func _think_last(p: Player, hq: Ent) -> void:
 		vq.progress = 0
 	_repair(p)
 
-const SPARE: Array[String] = ["cannon", "turret", "depot", "airfield", "barracks", "radar"]
+const SPARE: Array[String] = ["cannon", "turret", "depot", "barracks", "radar", "airfield"]
 
 static func _refund(b: Ent) -> float:
 	var back: float = b.def.get("sellValue", b.def.cost) * 0.5 * b.hp / b.max_hp
@@ -422,6 +422,9 @@ func _build(p: Player, cat: String, hq: Ent, base: Vector2, home: Vector2) -> vo
 		if aa:
 			# havo mudofaasi old chiziqda emas, zenitsiz qolgan eng qimmat bino yonida
 			at = _uncovered(base)
+		elif def:
+			var post := _outpost(base)
+			if post: at = Vector2(post.x, post.y)
 		var spot := _water_spot(kind, base, home)
 		if spot.x < 0: spot = _find_spot(kind, floori(at.x / T), floori(at.y / T), home if def and not aa else Vector2.INF)
 		if spot.x < 0 or Economy.place(S, me, spot.x, spot.y, cat) == null:
@@ -459,6 +462,18 @@ func _aa_need() -> int:
 	var worth := 0.0
 	for k: String in enemy: if DB.units[k].get("air", false): worth += enemy[k] * DB.units[k].cost
 	return mini(6, ceili(worth / 1500))
+
+## Muhandis egallagan uzoqdagi bino (neft, ustaxona, dushman binosi) yonida minora yo'q bo'lsa — keyingi minora o'sha yerga
+func _outpost(base: Vector2) -> Ent:
+	if not _can_use("outpost") or mode == "defend": return null
+	if S.players[me].counts.get("turret", 0) + S.players[me].counts.get("cannon", 0) < 2: return null   # avval bazaning o'zi himoyalanadi
+	for e in S.entities:
+		if e.owner != me or e.is_unit or e.dead or not (e.kind == "workshop" or e.def.has("point")) or e.def.has("hold"): continue
+		if U.hyp(e.x - base.x, e.y - base.y) < T * 9: continue
+		if S.entities.any(func(q: Ent) -> bool: return q.owner == me and not q.is_unit and not q.dead and Combat.role(q.def) == "ground" and U.hyp(q.x - e.x, q.y - e.y) < T * 7): continue
+		_use("outpost")
+		return e
+	return null
 
 func _uncovered(base: Vector2) -> Vector2:
 	var best := base
@@ -514,7 +529,7 @@ func _train(p: Player, harvesters: int) -> void:
 	if c.has("barracks") and iq.list.size() < 2 and p.credits > 300 + reserve:
 		var inf: Array[String] = ["rifle", "rifle", "rocket"]
 		if f == 1: inf.append_array(["grenad", "grenad"])
-		elif c.has("radar"): inf.append("sniper")
+		elif Economy.has(p, "airfield"): inf.append("sniper")
 		var sig := "shadow" if f == 0 else "guard"
 		if tech: inf.append_array([sig, "rifle" if f == 0 else "guard"])
 		var medics := 0
@@ -530,7 +545,7 @@ func _train(p: Player, harvesters: int) -> void:
 		var opts: Array[String] = ["ltank", "ltank", "scout"]
 		var sig := "laser" if f == 0 else "flame"
 		if tech: opts.append_array(["htank", "htank", sig, sig])
-		if c.has("radar"): opts.append("arty")
+		if Economy.has(p, "airfield"): opts.append("arty")
 		for k: String in ["cryo", "rtruck", "seismic"]:
 			if tech and _can(k): opts.append_array([k, k])
 		if tech and _can("aegis") and S.entities.filter(func(e: Ent) -> bool: return e.kind == "aegis" and e.owner == me and not e.dead).size() < 2: opts.append_array(["aegis", "aegis"])
@@ -550,7 +565,7 @@ func _train(p: Player, harvesters: int) -> void:
 		if p.queues.naval.list.is_empty() and p.credits > 500 + reserve: _sea_ship(p, c)
 	elif c.has("shipyard") and p.queues.naval.list.is_empty() and p.credits > 1200 and randf() < 0.4:
 		var ships: Array[String] = ["gunboat"]
-		if c.has("radar"): ships.append("destroyer")
+		if Economy.has(p, "airfield"): ships.append("destroyer")
 		if tech: ships.append("cruiser" if f == 0 else "sub")
 		var ship: String = ships.pick_random()
 		if smart() and tech and not made.has(ships[-1]): ship = ships[-1]
@@ -887,7 +902,7 @@ func _air(army: Array[Ent]) -> void:
 	var aa: Array[Ent] = []
 	for e in S.entities:
 		if S.is_enemy(e.owner, me) and not e.dead and e.weapon.get("canAir", false) and _known(e): aa.append(e)
-	var worth := {orbital = 1600, missile = 1600, tech = 1100, refinery = 1000, howitzer = 900, harvester = 900, hq = 800, power = 700, factory = 700, radar = 600}
+	var worth := {orbital = 1600, missile = 1600, tech = 1100, refinery = 1000, howitzer = 900, harvester = 900, hq = 800, power = 700, factory = 700, radar = 600, airfield = 700}
 	var best: Ent = null
 	var bs := 0.0
 	for e in S.entities:

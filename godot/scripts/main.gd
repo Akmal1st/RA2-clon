@@ -799,7 +799,7 @@ func _own_units() -> Array[Ent]:
 func _select(list: Array, add := false) -> void:
 	if not add: world.selected.clear()
 	for e: Ent in list: world.selected[e.id] = true
-	if not list.is_empty() and list[0].owner == 0: Snd.play("sel_" + Combat.voice(list[0]))
+	if not list.is_empty() and list[0].owner == 0: Snd.play("sel_" + list[0].kind)
 	# birliklar va binolar birga tanlanmaydi
 	if not _own_units().is_empty():
 		for e in selected():
@@ -859,7 +859,7 @@ func _mark(p: Vector2, col: Color) -> void:
 	world.marker_col = col
 	var own := _own_units()
 	if own.is_empty(): Snd.play("plan")
-	else: Snd.play(("att_" if col in [Color("ff5050"), Color("ffb050")] else "go_") + Combat.voice(own[0]))
+	else: Snd.play(("att_" if col in [Color("ff5050"), Color("ffb050")] else "go_") + own[0].kind)
 
 func _append() -> bool:
 	return Input.is_key_pressed(KEY_SHIFT)
