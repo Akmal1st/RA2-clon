@@ -8,6 +8,8 @@ Godot 4 da yozilgan original izometrik real vaqt strategiya (RTS) öyini: baza q
 |---|---|
 | ![Şom](docs/kadrlar/shom.jpg) | ![Tun](docs/kadrlar/tun.jpg) |
 | ![Qiş](docs/kadrlar/qish.jpg) | ![Missiya dialogi](docs/kadrlar/missiya.jpg) |
+| ![Çöl xaritasi](docs/kadrlar/chol.jpg) | ![Yarim orol xaritasi](docs/kadrlar/orol.jpg) |
+| ![Qişki xarita](docs/kadrlar/qishki.jpg) | |
 
 Kadrlar öyinning özidan olingan.
 
