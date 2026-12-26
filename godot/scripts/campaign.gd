@@ -37,6 +37,7 @@ static func _add_units(S: Sim, owner: int, list: Array, cx: int, cy: int) -> voi
 			k += 1
 
 static func setup(S: Sim, m: Dictionary) -> void:
+	var way := _way(S) if m.has("stages") else {}
 	for owner in 2:
 		var side: Dictionary = m.player if owner == 0 else m.enemy
 		var st := S.starts[owner]
@@ -50,14 +51,28 @@ static func setup(S: Sim, m: Dictionary) -> void:
 			if q[0] == "refinery": _add_units(S, owner, [["harvester", 1]], b.tx + 1, b.ty + 3 * sy)
 		var off := 0 if side.base.is_empty() else 4
 		_add_units(S, owner, side.units, st.x + off * sx, st.y + off * sy)
-		S.players[owner].credits = side.credits
+		# `squad`: oldingi missiyada omon qolgan guruh; u o'ynalmagan bo'lsa, odatdagisi
+		if side.has("squad"):
+			var old: Dictionary = progress().get("roster", {}).get(side.squad.from, {})
+			_add_units(S, owner, side.squad.units if old.is_empty() else old.keys().map(func(k: String) -> Array: return [k, mini(4, old[k])]), st.x + (off + 2) * sx, st.y + (off + 2) * sy)
+		for q: Array in side.get("neutral", []):
+			var b := _place_near(S, 2, q[0], st.x - 1 + int(q[1]) * sx, st.y - 1 + int(q[2]) * sy)
+			if b: b.tag = q[3]
+		S.players[owner].credits = side.credits + side.get("easy", 0) * int(S.difficulty == "easy")
 	var e: Dictionary = m.enemy
 	S.ai.mode = e.ai
 	if e.has("firstWave"): S.ai.next_wave = e.firstWave
 	if e.has("waveEvery"): S.ai.wave_every = e.waveEvery
 	if e.has("waveSize"): S.ai.wave_size = int(e.waveSize)
 	S.mission = {id = m.id, done = m.objectives.map(func(_o: Dictionary) -> bool: return false), failed = ""}
-	if m.has("stages"): S.mission.merge({stage = 0, since = 0.0, fired = {}, choice = {}})
+	if m.has("stages"):
+		S.mission.merge({stage = 0, since = 0.0, fired = {}, choice = {}, flags = {}})
+		S.mission.merge(way)
+	if m.has("flagsFrom"): S.mission.flags = progress().get("flags", {}).get(m.flagsFrom, {}).duplicate()
+	for q: Dictionary in m.get("posts", []):
+		var at := _spot(S, q.at)
+		for b: Array in q.get("base", []): _place_near(S, 1, b[0], at.x + int(b[1]), at.y + int(b[2]))
+		_add_units(S, 1, q.units, at.x, at.y)
 	if m.has("carry"): S.mission.sent = int(progress().get("sent", {}).get(m.carry, 0))
 
 # ---------- Vazifalar ----------
@@ -98,7 +113,16 @@ static func _state(S: Sim, o: Dictionary) -> String:
 				n += 1
 			return "done" if n >= o.n else ""
 		"army": return "done" if fighters(S) >= o.n else ""
-		"reach": return "done" if _clock(S) >= o.get("wait", 0) and fighters(S, S.starts[1], o.r) >= o.n else ""   # shuncha birlik dushman boshlagan joyga yetdi
+		"reach": return "done" if _clock(S) >= o.get("wait", 0) and fighters(S, _spot(S, o.get("at", 1.0)), o.r) >= o.n else ""   # shuncha birlik joyga (`at`, odatda dushman boshlagan joy) yetdi
+		"escort": return "done" if _near(S, o.tag, _spot(S, o.at), o.r) else ""
+		"keep": return "hold" if fighters(S) >= o.n else "fail"
+		"either":   # nishonni buzish yoki boshqaruvini egallash
+			if _tagged(S, o.tag) == null:
+				S.mission.flags["broken"] = true
+				return "done"
+			var b := _tagged(S, o.capture)
+			if b and b.owner == 0: S.mission.flags["taken"] = true
+			return "done" if b and b.owner == 0 else ""
 		"noLoss": return "fail" if S.players[0].stats.buildings_lost else "hold"
 		"protect":
 			var b := _tagged(S, o.tag)
@@ -118,43 +142,133 @@ static func _clock(S: Sim) -> float:
 static func fighters(S: Sim, at := Vector2i(-1, -1), r := 0.0) -> int:
 	var n := 0
 	for e in S.entities:
-		if e.is_unit and e.owner == 0 and not e.dead and not e.weapon.is_empty() and (at.x < 0 or U.hyp(e.x / T - at.x, e.y / T - at.y) <= r): n += 1
+		if e.is_unit and e.owner == 0 and not e.dead and e.tag == "" and not e.weapon.is_empty() and (at.x < 0 or U.hyp(e.x / T - at.x, e.y / T - at.y) <= r): n += 1
 	return n
+
+# ---------- Joylar ----------
+# Joy (`at`, `from`): 0..1 son — ikki baza orasidagi yo'lning shu ulushi, "rear" — o'yinchi bazasining orqasi, "flank" — dushmanniki.
+const STEPS := 40
+static func _way(S: Sim) -> Dictionary:
+	var a := S.starts[0]
+	var b := S.starts[1]
+	var p: Variant = S.path.find(a.x, a.y, b.x, b.y)
+	var way: Array[Vector2i] = []
+	for i in STEPS + 1:
+		if p == null or p.is_empty(): way.append(a if i < STEPS / 2 else b)
+		else: way.append(Vector2i(p[i * (p.size() - 1) / STEPS] % S.W, p[i * (p.size() - 1) / STEPS] / S.W))
+	return {way = way, rear = _behind(S, a, way[STEPS * 3 / 10]), flank = _behind(S, b, way[STEPS * 7 / 10])}
+
+## Bazadan 14-20 katak uzoqdagi, quruqlikda bog'langan va old tomondan eng chetdagi joy
+static func _behind(S: Sim, base: Vector2i, front: Vector2i) -> Vector2i:
+	var lab := S.path.regions(Pathfinder.LAND)
+	var home := S.path.nearest_free(base.x, base.y, base.x, base.y)
+	var best := front
+	var score := -1.0
+	for r: float in [20.0, 17.0, 14.0]:
+		for k in 48:
+			var v := Vector2i((Vector2(base) + Vector2.from_angle(k * TAU / 48) * r).round())
+			if v.x < 2 or v.y < 2 or v.x >= S.W - 2 or v.y >= S.H - 2 or lab[v.y * S.W + v.x] != lab[home.y * S.W + home.x]: continue
+			var turn := absf(Vector2(v - base).angle_to(Vector2(front - base)))
+			if turn > score + 0.15:
+				score = turn
+				best = v
+	return best
+
+static func _spot(S: Sim, at: Variant) -> Vector2i:
+	if not S.mission.has("way"): S.mission.merge(_way(S))
+	if at is String: return S.mission[at]
+	return S.mission.way[clampi(U.jround(at * STEPS), 0, STEPS)]
+
+static func _near(S: Sim, tag: String, at: Vector2i, r: float) -> bool:
+	var e := _tagged(S, tag)
+	return e != null and U.hyp(e.x / T - at.x, e.y / T - at.y) <= r
+
+## Vazifa joylari xaritada belgilanadi (piksel)
+static func marks(S: Sim) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if not S.mission.has("stage"): return out
+	var m := get_mission(S.mission.id)
+	for i in m.objectives.size():
+		var o: Dictionary = m.objectives[i]
+		if S.mission.done[i] or not _live(S, o): continue
+		if o.type == "escort" or o.type == "reach": out.append(Vector2(_spot(S, o.get("at", 1.0))) * T + Vector2(T, T) / 2)
+		var b := _tagged(S, o.get("capture", o.tag if o.type == "capture" else ""))
+		if b and b.seen: out.append(Vector2(b.x, b.y))
+	return out
 
 # ---------- Bosqichlar va voqealar ----------
 # Missiyada `stages` bo'lsa, vazifalar bosqichma-bosqich ochiladi: vazifaning `stage` i — bosqich raqami, `always` — hamma bosqichda, `optional` — majburiy emas.
-# Bosqich: {theme, events}. Voqea: at — bosqich boshidan soniya, every va n — takrori; amallari `_act` da.
+# Bosqich: {theme, events}. Voqea: at — bosqich boshidan soniya, every va n — takrori; when — sharti ({done}: vazifa raqami, {near, r, tag}: joyga yaqinlashdi);
+# if/unless — bayroq (S.mission.flags; vazifaning `flag` i qo'yadi, keyingi missiyaga `flagsFrom` bilan o'tadi). Amallari `_act` da.
 static func _stages(S: Sim, m: Dictionary) -> void:
 	var st: Dictionary = m.stages[S.mission.stage]
 	var now := _clock(S)
 	for i in st.events.size():
 		var ev: Dictionary = st.events[i]
 		var n: int = S.mission.fired.get(i, 0)
-		if n >= int(ev.get("n", 1)) or now < ev.at + n * ev.get("every", 0.0): continue
+		if n >= int(ev.get("n", 1)) or now < ev.get("at", 0.0) + n * ev.get("every", 0.0): continue
+		if not _met(S, ev): continue
 		S.mission.fired[i] = n + 1
 		_act(S, ev, n)
+
+	# ta'qibchilar nishonini har 5 soniyada qayta topadi
+	if S.mission.has("prey") and int(S.time) % 5 == 0:
+		var prey := _tagged(S, S.mission.prey)
+		var band: Array[Ent] = []
+		for e in S.entities: if e.tag == "hunt" and not e.dead: band.append(e)
+		if prey and not band.is_empty(): S.order_group(band, prey.x, prey.y, true)
+
+static func _met(S: Sim, ev: Dictionary) -> bool:
+	var flags: Dictionary = S.mission.get("flags", {})
+	if ev.has("if") and not flags.has(ev["if"]) or ev.has("unless") and flags.has(ev.unless): return false
+	var w: Dictionary = ev.get("when", {})
+	if w.has("done") and not S.mission.done[int(w.done)]: return false
+	return not w.has("near") or _near(S, w.tag, _spot(S, w.near), w.r)
 
 static func _act(S: Sim, ev: Dictionary, n := 0) -> void:
 	for q: Array in ev.get("say", []): S.events.append({type = "say", who = q[0], text = q[1]})
 	if ev.has("units"):
 		var b := _tagged(S, ev.get("near", ""))
-		_add_units(S, 0, ev.units, b.tx + 1 if b else S.starts[0].x, b.ty + b.h + 1 if b else S.starts[0].y)
+		var at := _spot(S, ev.place) if ev.has("place") else S.starts[0]
+		var from := S.next_id
+		_add_units(S, 0, ev.units, b.tx + 1 if b else at.x, b.ty + b.h + 1 if b else at.y)
+		for e in S.entities:
+			if e.id < from or not e.is_unit: continue
+			e.tag = ev.get("tag", "")
+			e.max_hp *= ev.get("hp", 1)   # muhim mashina chidamliroq
+			e.hp = e.max_hp
+			e.speed *= ev.get("speed", 1)
 	if ev.has("heal"):
 		var b := _tagged(S, ev.heal)
 		if b: b.hp = b.max_hp
-	if ev.has("attack"): _raid(S, ev.attack, n)
+	if ev.has("attack"): _raid(S, ev, n)
+	if ev.has("tremor"):   # yer silkinishi: hamma yerdagi birliklar sekinlashadi
+		for e in S.entities: if not e.dead: Combat._quake(S, e, {quake = ev.tremor})
+		S.shake = 14
+		S.sound("quake")
 	if ev.has("shell"): _shell(S, ev.shell)
 	if ev.has("choice"): S.mission.choice = ev.choice
 
 ## Hujum guruhi dushman lageridan chiqib, bazaga yuradi. Soni qiyinlikka va takroriga qarab o'sadi
-static func _raid(S: Sim, list: Array, n: int) -> void:
+## from — chiqish joyi; to: "home" — o'z bazasiga qaytadi, "stay" — joyida poylaydi, boshqasi — shu belgili birlikni ta'qib qiladi
+static func _raid(S: Sim, ev: Dictionary, n: int) -> void:
+	var list: Array = ev.attack
+	var at := _spot(S, ev.from) if ev.has("from") else S.starts[1]
+	var to: String = ev.get("to", "")
 	var k: float = {easy = 0.7, normal = 1.0, hard = 1.4}[S.difficulty]
 	var from := S.next_id
-	_add_units(S, 1, list.map(func(q: Array) -> Array: return [q[0], maxi(1, U.jround(q[1] * k * (1 + n * 0.2)))]), S.starts[1].x, S.starts[1].y)
+	_add_units(S, 1, list.map(func(q: Array) -> Array: return [q[0], maxi(1, U.jround(q[1] * k * (1 + n * 0.2)))]), at.x, at.y)
 	var band: Array[Ent] = []
 	for e in S.entities: if e.id >= from and e.owner == 1: band.append(e)
-	S.order_group(band, S.starts[0].x * T, S.starts[0].y * T, true)
-	S.alert("Duşman hujumga ötdi!")
+	if to == "stay": return
+	var goal := Vector2(S.starts[1 if to == "home" else 0]) * T
+	if to != "" and to != "home":
+		S.mission.prey = to
+		for e in band: e.tag = "hunt"
+		var prey := _tagged(S, to)
+		if prey: goal = Vector2(prey.x, prey.y)
+	S.order_group(band, goal.x, goal.y, true)
+	S.alert(ev.get("alert", "Duşman hujumga ötdi!"))
 
 ## Artilleriya zarbasi: tasodifiy binoga, joyi oldindan ko'rinadi
 static func _shell(S: Sim, q: Dictionary) -> void:
@@ -173,7 +287,7 @@ static func choose(S: Sim, i: int) -> void:
 
 ## Joriy bosqich vazifasimi
 static func _live(S: Sim, o: Dictionary) -> bool:
-	return not S.mission.has("stage") or o.get("always", false) or int(o.get("stage", 0)) == S.mission.stage
+	return not S.mission.has("stage") or (o.get("always", false) or int(o.get("stage", 0)) == S.mission.stage) and _clock(S) >= o.get("after", 0)
 
 ## Bosqich tugadi: keyingisi boshlanadi (true) yoki hammasi bajarilgan (false)
 static func _advance(S: Sim, m: Dictionary) -> bool:
@@ -193,7 +307,10 @@ static func check(S: Sim) -> String:
 		var o: Dictionary = m.objectives[i]
 		if not _live(S, o): continue
 		if o.get("optional", false):
-			if _state(S, o) == "done": S.mission.done[i] = true
+			if _state(S, o) == "done":
+				S.mission.done[i] = true
+				if o.has("flag"): S.mission.flags[o.flag] = true
+				S.notify("ready", "Qöşimça vazifa bajarildi: " + o.text, "goal")
 			continue
 		match _state(S, o):
 			"fail": S.mission.failed = o.text
@@ -237,7 +354,8 @@ static func hud(S: Sim) -> Array[Dictionary]:
 			match o.type:
 				"survive", "deadline": t += " · " + U.fmt_time(maxf(0, o.time - _clock(S)))
 				"army": t += " · %d/%d" % [mini(int(o.n), fighters(S)), o.n]
-				"reach": t += " · %d/%d" % [mini(int(o.n), fighters(S, S.starts[1], o.r)), o.n]
+				"reach": if o.n > 1: t += " · %d/%d" % [mini(int(o.n), fighters(S, _spot(S, o.get("at", 1.0)), o.r)), o.n]
+				"keep": t += " · %d" % fighters(S)
 				"harvest": t += " · $%d" % S.players[0].stats.harvested
 				"destroyKind": t += " · %d ta qoldi" % _count(S, 1, o.kind)
 				"train": t += " · %d/%d" % [mini(int(o.n), _trained(S, o.kind)), o.n]
@@ -264,11 +382,17 @@ static func record(S: Sim) -> void:
 	p.stars[id] = maxi(p.stars.get(id, 0), stars_for(id, S.difficulty))
 	p.best[id] = mini(p.best.get(id, 1 << 30), int(S.time))
 	if get_mission(id).has("stages"): p.get_or_add("sent", {})[id] = fighters(S)
+	if get_mission(id).has("stages"):
+		p.get_or_add("flags", {})[id] = S.mission.get("flags", {}).duplicate()
+		var left := {}
+		for e in S.entities: if e.is_unit and e.owner == 0 and not e.dead and e.tag == "" and not e.weapon.is_empty() and not e.def.has("pilot"): left[e.kind] = left.get(e.kind, 0) + 1
+		p.get_or_add("roster", {})[id] = left
 	Store.write("campaign", p)
 
 static func unlocked(id: String, p := progress()) -> bool:
 	var list := chapter_missions(get_mission(id).chapter)
 	var i := list.find(get_mission(id))
+	if i == 0: for ch: Dictionary in data.CHAPTERS: if ch.id == get_mission(id).chapter: return not ch.has("needs") or p.stars.has(ch.needs)
 	while i > 0:
 		i -= 1
 		if p.stars.has(list[i].id): return true
@@ -280,4 +404,13 @@ static func next(id: String) -> Dictionary:
 	var list := chapter_missions(m.chapter)
 	var i := list.find(m) + 1
 	if i < list.size(): return list[i]
+	for ch: Dictionary in data.CHAPTERS: if ch.get("needs", "") == id: return chapter_missions(ch.id)[0]
 	return chapter_missions("ittifoq")[0] if m.chapter == "oquv" else {}
+
+## Yakuniy so'z: oddiy qatorlar va bayroqqa bog'liq guruhlar ({if, text})
+static func outro(S: Sim) -> Array[String]:
+	var out: Array[String] = []
+	for q: Variant in get_mission(S.mission.id).get("outro", []):
+		if q is String: out.append(q)
+		elif S.mission.get("flags", {}).has(q["if"]): out.append_array(q.text)
+	return out

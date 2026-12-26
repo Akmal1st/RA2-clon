@@ -163,6 +163,71 @@ func _stages() -> void:
 	S.close()
 	Store.write("campaign", {})
 
+## "Temir yurak siri" bobi: joy belgisi, kuzatib borish, ta'qib, shartli voqealar, "ikkitadan biri", natijaning o'tishi
+func _siri() -> void:
+	var tag := func(S: Sim, t: String) -> Ent: return Campaign._tagged(S, t)
+	Store.write("campaign", {})
+	ok(not Campaign.unlocked("kor1", {stars = {it2 = 1}}) and Campaign.unlocked("kor1", {stars = {it3 = 1}}) and Campaign.next("it3").id == "kor1", "bob it3 dan keyin ochiladi")
+	var S := Sim.for_mission(Campaign.get_mission("kor1"), "normal")
+	var lab := S.path.regions(Pathfinder.LAND)
+	for q: Variant in ["rear", "flank", 0.27, 0.5, 0.8, 1.0]:
+		var v := Campaign._spot(S, q)
+		ok(lab[v.y * S.W + v.x] == lab[Campaign._spot(S, 0.0).y * S.W + Campaign._spot(S, 0.0).x], "joyga borsa bo'ladi: %s" % q)
+	ok(Campaign.marks(S).size() == 1, "karvon joyi belgilangan")
+	var c := Campaign._spot(S, 0.8)
+	Campaign._add_units(S, 0, [["ltank", 1]], c.x, c.y)
+	_run(S, 2.2)
+	var prof: Ent = tag.call(S, "prof")
+	ok(S.mission.stage == 1 and prof != null and prof.speed < prof.def.speed and prof.hp > prof.def.hp, "professor mashinasi paydo bo'ldi")
+	S.mission.since = S.time - 21
+	_run(S, 1.1)
+	ok(S.entities.any(func(e: Ent) -> bool: return e.tag == "hunt" and e.order == "amove"), "ta'qib guruhi")
+	var S2 := Sim.restore(bytes_to_var(var_to_bytes(S.serialize())))
+	ok(S2.mission == S.mission and Campaign._tagged(S2, "prof") != null, "bob holati saqlanadi")
+	S2.close()
+	for e in S.entities: if e.owner == 1: e.dead = true
+	var home := Campaign._spot(S, 0.0)
+	prof.x = home.x * 32; prof.y = home.y * 32
+	_run(S, 1.1)
+	ok(S.over == "win", "mashina postga yetdi")
+	Campaign.record(S)
+	var left := Campaign.fighters(S)
+	S.close()
+	S = Sim.for_mission(Campaign.get_mission("kor2"), "normal")
+	ok(left > 0 and Campaign.fighters(S) == Campaign.progress().roster.kor1.values().reduce(func(a: int, b: int) -> int: return a + mini(4, b), 0), "omon qolganlar 2-missiyada")
+	ok(Campaign.hud(S).size() == 2, "mayoq vazifasi hali yashirin")
+	S.time = 241
+	_run(S, 1.1)
+	ok(Campaign.hud(S).size() == 3 and Campaign.marks(S).size() == 1, "mayoq vazifasi ochildi")
+	Combat.take(tag.call(S, "arxiv"), 0)
+	_run(S, 1.1)
+	ok(S.mission.flags.has("beacon"), "mayoq topildi")
+	S.time = 541
+	_run(S, 1.1)
+	ok(S.over == "win", "shifr ochildi")
+	Campaign.record(S)
+	S.close()
+	for way: String in ["broken", "taken"]:
+		S = Sim.for_mission(Campaign.get_mission("kor3"), "normal")
+		ok(S.mission.flags.has("beacon"), "mayoq keyingi missiyaga o'tdi")
+		S.time = 181
+		_run(S, 1.1)
+		ok(not S.mission.fired.has("0:1"), "mayoq topilgan bo'lsa, qo'shin kech qaytadi")
+		if way == "broken": tag.call(S, "device").dead = true
+		else: Combat.take(tag.call(S, "control"), 0)
+		_run(S, 1.1)
+		ok(S.over == "win" and S.mission.flags.has(way) and Campaign.outro(S).size() >= 3, "Zilzila to'xtadi: " + way)
+		S.close()
+	S = Sim.for_mission(Campaign.get_mission("kor3"), "normal")
+	S.time = 300
+	_run(S, 1.1)
+	ok(S.entities.any(func(e: Ent) -> bool: return e.is_unit and e.slow_t > S.time), "yer silkinishi sekinlashtiradi")
+	S.time = 901
+	_run(S, 1.1)
+	ok(S.over == "loss", "Zilzila ishga tushsa mag'lubiyat")
+	S.close()
+	Store.write("campaign", {})
+
 func _campaign() -> void:
 	for g: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://tests/missions.json")):
 		var S := Sim.for_mission(Campaign.get_mission(g.id), "normal")
@@ -213,6 +278,7 @@ func _campaign() -> void:
 	ok(S.mission.done[0] and S.mission.done[1] and not S.mission.done[2] and hud.size() == 3 and hud[2].hint != "", "o'quv: ketma-ketlik")
 	S.close()
 	_stages()
+	_siri()
 	# Progress va statistika
 	S = Sim.for_mission(Campaign.get_mission("it1"), "hard")
 	ok(not Campaign.unlocked("it2"), "it2 boshida ochiq")

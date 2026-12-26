@@ -315,6 +315,8 @@ func _end_game() -> void:
 	menu.open("end")
 
 func _refresh_objectives() -> void:
+	world.marks = Campaign.marks(S) if not S.mission.is_empty() else ([] as Array[Vector2])
+	hud.marks = world.marks
 	_obj_box.visible = not S.mission.is_empty()
 	if not _obj_box.visible: return
 	var list := Campaign.hud(S)

@@ -26,6 +26,7 @@ var marker_t := 1.0
 var marker_col := SEL
 var view := Rect2()         # ko'rinadigan ekran sohasi (proyeksiya koordinatalarida)
 var hover := 0
+var marks: Array[Vector2] = []    # vazifa joylari
 var ghost := ""             # joylashtirilayotgan bino
 var ghost_tile := Vector2i.ZERO
 var wall_from := Vector2i(-1, -1)
@@ -1259,6 +1260,12 @@ func _draw_over() -> void:
 			_over.draw_dashed_line(U.to_screen(b.x, b.y), q, SEL, 1, 4)
 			_ellipse(_over, q, 4, SEL)
 	for st in S.strikes: _draw_strike(st)
+	for q in marks:
+		var c := U.to_screen(q.x, q.y)
+		var k := fmod(S.time * 0.7, 1.0)
+		_ellipse(_over, c, 40, Color("9cff9c"))
+		_ellipse(_over, c, 40 + 26 * k, Color(0.61, 1, 0.61, 1 - k))
+		Icons.put(_over, "flag", c - Vector2(12, 30 + 3 * sin(S.time * 3)), 24, Color("9cff9c"))
 	_draw_ghost()
 	if marker_t < 0.6:
 		_ellipse(_over, U.to_screen(marker.x, marker.y), (16 * (1 - marker_t / 0.6) + 4) * 1.4, marker_col)

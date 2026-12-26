@@ -1,6 +1,8 @@
 # Ssenariy: "Temir yurak siri"
 
-Uçta missiyali alohida bob. Tomon: Şimoliy Ittifoq. Holati: ssenariy, hali öyinga qöşilmagan.
+Uçta missiyali alohida bob. Tomon: Şimoliy Ittifoq. Holati: öyinga qöşilgan (Kampaniya, "Temir yurak" missiyasidan keyin oçiladi).
+
+**Öyinda ssenariydan farqi:** professor şikastlangan, sekin Gumbaz maşinasida (Ta'mirçi-mex emas); vaqtlar va birlik sonlari sinovga qarab özgartirilgan: 3-missiyada qöşin 3-daqiqada qaytadi, mayoq topilgan bölsa 5-daqiqada. Aniq raqamlar `godot/data/campaign.json` da.
 
 ## Hikoya qayerda turadi
 

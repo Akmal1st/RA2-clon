@@ -131,6 +131,23 @@ func _menus() -> void:
 	await _wait(1.8)
 	ok(m.menu.page == "end" and not m.talk.visible, "zavod g'alabasi, dialog yashirindi")
 	_shot("zavod_yakun")
+	# "Temir yurak siri": uch ustunli sahifa, joy belgisi va chetdagi strelka
+	var pr := Campaign.progress()
+	pr.stars.merge({it2 = 2, it3 = 2, kor1 = 3})
+	Store.write("campaign", pr)
+	m.menu.open("campaign")
+	await _wait(0.4)
+	_shot("siri_boblar")
+	m.start_mission("kor1", "normal")
+	await _wait(2.5)
+	S = m.S
+	ok(S.mission.id == "kor1" and m.world.marks.size() == 1 and m.hud.marks.size() == 1, "vazifa joyi belgisi")
+	_shot("siri_strelka")
+	m.talk.clear()
+	m.center_on(m.world.marks[0].x, m.world.marks[0].y)
+	Campaign._add_units(S, 0, [["ltank", 2]], int(m.world.marks[0].x / 32), int(m.world.marks[0].y / 32))
+	await _wait(2.5)
+	_shot("siri_belgi")
 	# past oyna: masshtabsiz, oynaning o'zi kichrayadi
 	var full := get_window().size
 	get_window().size = Vector2i(960, 540)

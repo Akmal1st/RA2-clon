@@ -12,6 +12,12 @@
    "faction": 0
   },
   {
+   "id": "siri",
+   "name": "Temir yurak siri",
+   "faction": 0,
+   "needs": "it3"
+  },
+  {
    "id": "legion",
    "name": "Qizil Qum yöli",
    "faction": 1
@@ -1033,6 +1039,1024 @@
    "theme": "tun"
   },
   {
+   "id": "kor1",
+   "chapter": "siri",
+   "title": "Yöqolgan karvon",
+   "place": "Tumanli soylik, tong",
+   "seed": 6120,
+   "size": 96,
+   "theme": "tong",
+   "briefing": [
+    "Qömondon, Qorasuvda egallangan arxivni va Legiondan qoçgan professor Nodirni olib kelayotgan karvon yölda töxtab qoldi. Oxirgi signal Tumanli soylikdan keldi.",
+    "Karvonni toping va professorning maşinasini şimoliy postga eson-omon qaytaring. Baza ham, yangi tank ham bölmaydi.",
+    "Muhandis Lola: \"Karvon yölini atigi tört kişi bilardi. Legion esa ularni kutib turgan.\""
+   ],
+   "player": {
+    "credits": 0,
+    "base": [
+     [
+      "power",
+      -2,
+      -2
+     ],
+     [
+      "turret",
+      3,
+      0
+     ],
+     [
+      "turret",
+      0,
+      3
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "engineer",
+      1
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [],
+    "units": [
+     [
+      "rifle",
+      3
+     ],
+     [
+      "ltank",
+      1
+     ]
+    ]
+   },
+   "posts": [
+    {
+     "at": 0.27,
+     "units": [
+      [
+       "rifle",
+       3
+      ],
+      [
+       "grenad",
+       1
+      ]
+     ]
+    },
+    {
+     "at": 0.5,
+     "base": [
+      [
+       "power",
+       4,
+       3
+      ],
+      [
+       "turret",
+       3,
+       1
+      ]
+     ],
+     "units": [
+      [
+       "rifle",
+       3
+      ],
+      [
+       "grenad",
+       2
+      ]
+     ]
+    },
+    {
+     "at": 0.76,
+     "base": [
+      [
+       "power",
+       4,
+       4
+      ],
+      [
+       "turret",
+       3,
+       2
+      ]
+     ],
+     "units": [
+      [
+       "rifle",
+       3
+      ],
+      [
+       "ltank",
+       2
+      ]
+     ]
+    }
+   ],
+   "objectives": [
+    {
+     "type": "reach",
+     "at": 0.8,
+     "r": 5,
+     "n": 1,
+     "stage": 0,
+     "text": "Karvonni toping",
+     "arrive": "Karvon topildi"
+    },
+    {
+     "type": "protect",
+     "tag": "prof",
+     "stage": 1,
+     "text": "Professorning maşinasini saqlang"
+    },
+    {
+     "type": "escort",
+     "tag": "prof",
+     "at": 0.0,
+     "r": 6,
+     "stage": 1,
+     "text": "Maşinani postga qaytaring",
+     "hint": "Gumbaz maşinasini yaşil belgigacha olib boring, qolganlar uni qöriqlasin."
+    },
+    {
+     "type": "keep",
+     "n": 5,
+     "always": true,
+     "optional": true,
+     "text": "kamida 5 ta birlikni saqlab qoling"
+    }
+   ],
+   "stages": [
+    {
+     "theme": "tong",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "sabo",
+         "Şoşilmang, lekin töxtamang ham. Tuman ularga ham, bizga ham xalaqit beradi."
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "theme": "tong",
+     "events": [
+      {
+       "at": 0,
+       "units": [
+        [
+         "aegis",
+         1
+        ]
+       ],
+       "place": 0.8,
+       "tag": "prof",
+       "say": [
+        [
+         "nodir",
+         "Tirik qolganlar şu yerda, maşinam şikastlangan. Arxivni taşlab ketmang: unda Zilzilaning çizmalari bor."
+        ]
+       ],
+       "hp": 2,
+       "speed": 0.5
+      },
+      {
+       "at": 20,
+       "attack": [
+        [
+         "rifle",
+         3
+        ],
+        [
+         "ltank",
+         1
+        ]
+       ],
+       "from": 1.0,
+       "to": "prof",
+       "alert": "Ta'qib guruhi yaqinlaşyapti!",
+       "say": [
+        [
+         "lola",
+         "Ular tuman içida töğri sizga kelyapti. Buni qanday qilişyapti?"
+        ]
+       ]
+      },
+      {
+       "at": 70,
+       "every": 55,
+       "n": 3,
+       "attack": [
+        [
+         "rifle",
+         4
+        ]
+       ],
+       "from": 1.0,
+       "to": "prof",
+       "alert": "Ta'qib guruhi yaqinlaşyapti!"
+      },
+      {
+       "when": {
+        "near": 0.45,
+        "r": 5,
+        "tag": "prof"
+       },
+       "attack": [
+        [
+         "grenad",
+         2
+        ],
+        [
+         "rifle",
+         3
+        ],
+        [
+         "ltank",
+         1
+        ]
+       ],
+       "from": 0.2,
+       "to": "prof",
+       "alert": "Oldinda pistirma!",
+       "say": [
+        [
+         "tursun",
+         "Professor, uyga qayting. Yölingizni körib turibman."
+        ]
+       ]
+      },
+      {
+       "when": {
+        "near": 0.14,
+        "r": 4,
+        "tag": "prof"
+       },
+       "units": [
+        [
+         "ltank",
+         2
+        ],
+        [
+         "rocket",
+         2
+        ]
+       ],
+       "say": [
+        [
+         "sabo",
+         "Post sizni köryapti. Oxirgi qadam!"
+        ]
+       ],
+       "tag": "yordam"
+      }
+     ]
+    }
+   ],
+   "outro": [
+    "Lola: \"Ular har qadamimizni bildi. Oramizda xoin bor, general.\"",
+    "General Sabo: \"Dalilsiz heç kimni ayblamaymiz. Arxivni laboratoriyaga olib boring.\""
+   ],
+   "lose": "units",
+   "faction": 0
+  },
+  {
+   "id": "kor2",
+   "chapter": "siri",
+   "title": "Körinmas köz",
+   "place": "Oqqaya laboratoriyasi, tun",
+   "seed": 6245,
+   "size": 64,
+   "theme": "tun",
+   "briefing": [
+    "Lola arxivning şifrini oçyapti. Buning uçun 9 daqiqa kerak, laboratoriya şu vaqt davomida işlab turişi şart.",
+    "Bu laboratoriya heç bir xaritada yöq. Legion uni topa olmasligi kerak edi, ammo razvedka yaqinlaşayotgan kolonnalarni kördi.",
+    "General Sabo: \"Avval laboratoriyani saqlang. Kim xabar berayotganini keyin bilamiz.\""
+   ],
+   "player": {
+    "credits": 3500,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ],
+     [
+      "tech",
+      -3,
+      -3,
+      "lab"
+     ],
+     [
+      "turret",
+      6,
+      4
+     ],
+     [
+      "turret",
+      4,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "engineer",
+      1
+     ]
+    ],
+    "neutral": [
+     [
+      "workshop",
+      0,
+      -4,
+      "arxiv"
+     ]
+    ],
+    "squad": {
+     "from": "kor1",
+     "units": [
+      [
+       "ltank",
+       2
+      ],
+      [
+       "rifle",
+       3
+      ],
+      [
+       "rocket",
+       1
+      ]
+     ]
+    }
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "turret",
+      2,
+      6
+     ],
+     [
+      "turret",
+      6,
+      2
+     ],
+     [
+      "cannon",
+      5,
+      5
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      2
+     ],
+     [
+      "rifle",
+      5
+     ],
+     [
+      "grenad",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "protect",
+     "tag": "lab",
+     "text": "Laboratoriyani saqlang (Tadqiqot markazi)"
+    },
+    {
+     "type": "survive",
+     "time": 540,
+     "text": "Şifr oçilgunça çidang"
+    },
+    {
+     "type": "capture",
+     "tag": "arxiv",
+     "after": 240,
+     "optional": true,
+     "flag": "beacon",
+     "text": "arxiv omborini tekşiring",
+     "hint": "Şar-muhandisni yaşil belgidagi Ustaxonaga kiriting."
+    }
+   ],
+   "stages": [
+    {
+     "theme": "tun",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "lola",
+         "Şifr oğir. Menga vaqt kerak, qömondon."
+        ]
+       ]
+      },
+      {
+       "at": 90,
+       "attack": [
+        [
+         "rifle",
+         4
+        ],
+        [
+         "ltank",
+         1
+        ]
+       ],
+       "say": [
+        [
+         "tursun",
+         "Yaşiringan joyingiz juda şinam ekan."
+        ]
+       ]
+      },
+      {
+       "at": 165,
+       "attack": [
+        [
+         "rifle",
+         4
+        ],
+        [
+         "grenad",
+         1
+        ]
+       ],
+       "from": "rear",
+       "alert": "Duşman orqadan kelyapti!",
+       "say": [
+        [
+         "sabo",
+         "Orqadagi yölni faqat biz bilamiz. Ular qayerdan bildi?"
+        ]
+       ]
+      },
+      {
+       "at": 240,
+       "say": [
+        [
+         "nodir",
+         "Radio böş emas... Arxivning özi signal beryapti! Tursun uni ataylab bizga qoldirgan."
+        ],
+        [
+         "lola",
+         "Omborga bitta muhandis kiriting. Mayoqni topamiz."
+        ]
+       ]
+      },
+      {
+       "at": 255,
+       "unless": "beacon",
+       "every": 70,
+       "n": 3,
+       "attack": [
+        [
+         "rifle",
+         4
+        ],
+        [
+         "ltank",
+         2
+        ]
+       ],
+       "from": "rear",
+       "alert": "Duşman orqadan kelyapti!"
+      },
+      {
+       "at": 290,
+       "every": 80,
+       "n": 2,
+       "attack": [
+        [
+         "rifle",
+         4
+        ],
+        [
+         "ltank",
+         2
+        ]
+       ]
+      },
+      {
+       "at": 240,
+       "if": "beacon",
+       "say": [
+        [
+         "lola",
+         "Topdim. Xoin yöq ekan. Men odamlarimizdan bekorga şubhalandim."
+        ]
+       ]
+      },
+      {
+       "at": 450,
+       "attack": [
+        [
+         "rifle",
+         5
+        ],
+        [
+         "ltank",
+         3
+        ],
+        [
+         "htank",
+         1
+        ]
+       ],
+       "alert": "Katta hujum boşlandi!"
+      },
+      {
+       "at": 450,
+       "if": "beacon",
+       "say": [
+        [
+         "tursun",
+         "Signal yöqoldi. Demak, topişibdi. Hamma oldinga!"
+        ]
+       ]
+      },
+      {
+       "at": 452,
+       "unless": "beacon",
+       "attack": [
+        [
+         "rifle",
+         4
+        ],
+        [
+         "ltank",
+         2
+        ]
+       ],
+       "from": "rear",
+       "alert": "Duşman orqadan ham kelyapti!",
+       "say": [
+        [
+         "tursun",
+         "Signalingiz juda toza. Hamma tomondan, oldinga!"
+        ]
+       ]
+      },
+      {
+       "at": 533,
+       "say": [
+        [
+         "lola",
+         "Oçildi! Zilzila Qoraqum platosida, uç kunda işga tuşadi."
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "outro": [
+    "General Sabo: \"Mayoqni yöq qilmang.\"",
+    "Lola: \"Nega? U bizni sotdi-ku.\"",
+    "General Sabo: \"Tursun unga işonadi. Endi u biz xohlagan narsani eşitadi.\""
+   ],
+   "lose": "base",
+   "faction": 0
+  },
+  {
+   "id": "kor3",
+   "chapter": "siri",
+   "title": "Yolğon signal",
+   "place": "Qoraqum platosi, şom",
+   "seed": 6380,
+   "size": 80,
+   "theme": "shom",
+   "flagsFrom": "kor2",
+   "briefing": [
+    "Mayoqni böş vodiyga olib bordik va yoqdik. Tursun butun qöşinimiz öşa yerda deb öylaydi va asosiy kuçini jönatdi.",
+    "Plato hozir deyarli himoyasiz, lekin bu uzoqqa çözilmaydi. Zilzila 15 daqiqadan keyin işga tuşadi. Uni yöq qiling yoki boşqaruv markazini egallang.",
+    "Professor Nodir: \"Uni men qurganman. Boşqaruvga bitta muhandis kirsa, öçirib bera olaman.\""
+   ],
+   "player": {
+    "credits": 5000,
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      -3,
+      3
+     ],
+     [
+      "refinery",
+      0,
+      3
+     ],
+     [
+      "barracks",
+      3,
+      -1
+     ],
+     [
+      "factory",
+      3,
+      2
+     ],
+     [
+      "radar",
+      -6,
+      1
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      3
+     ],
+     [
+      "htank",
+      1
+     ],
+     [
+      "rifle",
+      4
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "engineer",
+      2
+     ]
+    ],
+    "easy": 3000
+   },
+   "enemy": {
+    "credits": 1500,
+    "ai": "defend",
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "missile",
+      -4,
+      -4,
+      "device"
+     ],
+     [
+      "tech",
+      -6,
+      1,
+      "control"
+     ],
+     [
+      "power",
+      -6,
+      -2
+     ],
+     [
+      "power",
+      -2,
+      -6
+     ],
+     [
+      "cannon",
+      4,
+      7
+     ],
+     [
+      "cannon",
+      7,
+      4
+     ],
+     [
+      "turret",
+      1,
+      8
+     ],
+     [
+      "turret",
+      8,
+      1
+     ],
+     [
+      "turret",
+      -5,
+      5
+     ],
+     [
+      "cannon",
+      -1,
+      5
+     ],
+     [
+      "turret",
+      5,
+      -4
+     ],
+     [
+      "power",
+      -6,
+      -5
+     ],
+     [
+      "turret",
+      6,
+      6
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      4
+     ],
+     [
+      "htank",
+      1
+     ],
+     [
+      "rifle",
+      9
+     ],
+     [
+      "grenad",
+      3
+     ],
+     [
+      "rocket",
+      4
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "either",
+     "tag": "device",
+     "capture": "control",
+     "text": "Zilzilani töxtating",
+     "hint": "Raketa şaxtasini buzing yoki Tadqiqot markaziga Şar-muhandis kiriting."
+    },
+    {
+     "type": "deadline",
+     "time": 900,
+     "text": "Zilzila işga tuşgunça ulguring"
+    },
+    {
+     "type": "deadline",
+     "time": 600,
+     "optional": true,
+     "text": "10 daqiqadan oldin tugating"
+    }
+   ],
+   "stages": [
+    {
+     "theme": "shom",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "lola",
+         "Ular yolğon signalga ketdi. Yöl oçiq!"
+        ]
+       ]
+      },
+      {
+       "at": 180,
+       "unless": "beacon",
+       "attack": [
+        [
+         "ltank",
+         4
+        ],
+        [
+         "htank",
+         1
+        ],
+        [
+         "rifle",
+         5
+        ],
+        [
+         "rocket",
+         2
+        ]
+       ],
+       "from": "flank",
+       "to": "home",
+       "alert": "Legion qöşini qaytyapti!",
+       "say": [
+        [
+         "tursun",
+         "Böş vodiy... Çiroyli öyin, general. Hamma orqaga!"
+        ]
+       ]
+      },
+      {
+       "at": 300,
+       "if": "beacon",
+       "attack": [
+        [
+         "ltank",
+         4
+        ],
+        [
+         "htank",
+         1
+        ],
+        [
+         "rifle",
+         5
+        ],
+        [
+         "rocket",
+         2
+        ]
+       ],
+       "from": "flank",
+       "to": "home",
+       "alert": "Legion qöşini qaytyapti!",
+       "say": [
+        [
+         "tursun",
+         "Böş vodiy... Çiroyli öyin, general. Hamma orqaga!"
+        ]
+       ]
+      },
+      {
+       "at": 300,
+       "every": 300,
+       "n": 2,
+       "tremor": {
+        "slow": 0.5,
+        "dur": 5
+       }
+      },
+      {
+       "at": 301,
+       "say": [
+        [
+         "nodir",
+         "Bu faqat sinov. Töliq kuçda bu yerda heç narsa tik qolmaydi."
+        ]
+       ]
+      },
+      {
+       "at": 480,
+       "units": [
+        [
+         "laser",
+         2
+        ],
+        [
+         "htank",
+         2
+        ]
+       ],
+       "say": [
+        [
+         "sabo",
+         "Zaxiradagi hamma narsa sizda. Boşqa yöq."
+        ]
+       ]
+      },
+      {
+       "at": 780,
+       "say": [
+        [
+         "lola",
+         "Ikki daqiqa qoldi!"
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "outro": [
+    {
+     "if": "broken",
+     "text": [
+      "Nodir: \"Yigirma yillik mehnatim. Şunday bölgani yaxşi.\"",
+      "General Sabo: \"Çizmalari arxivda qoldi. Ularni yöq qilamizmi, professor?\"",
+      "Lola: \"General... ulardan boşqa narsa ham qursa böladi. Orbitada.\""
+     ]
+    },
+    {
+     "if": "taken",
+     "text": [
+      "Nodir: \"Öçdi. Va'da bering: uni heç qaçon qayta yoqmaysiz.\"",
+      "General Sabo: \"Uni yoqmaymiz. Lekin Lola uning energiya blokini orbitaga moslamoqçi.\""
+     ]
+    },
+    "Polkovnik Tursun: \"Ular bizdan qurolni oldi va endi özinikini quryapti. Şimoliy qal'aga yöl tayyorlang.\""
+   ],
+   "lose": "base",
+   "faction": 0
+  },
+  {
    "id": "lg1",
    "chapter": "legion",
    "title": "Qum böroni",
@@ -1484,6 +2508,18 @@
    "role": "Burgut dovoni",
    "faction": 0,
    "pic": "rifle"
+  },
+  "lola": {
+   "name": "Muhandis Lola",
+   "role": "Şimoliy Ittifoq",
+   "faction": 0,
+   "pic": "engineer"
+  },
+  "nodir": {
+   "name": "Professor Nodir",
+   "role": "Zilzila konstruktori",
+   "faction": 0,
+   "pic": "tech"
   }
  }
 }

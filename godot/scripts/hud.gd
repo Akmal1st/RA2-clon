@@ -44,6 +44,7 @@ var S: Sim
 var cam := Rect2()
 var groups := {}
 var chosen := {}          # world.selected
+var marks: Array[Vector2] = []    # vazifa joylari
 var _bar: Array[Array] = []    # [guruh tugmasi, birliklari]
 var _alert := Vector2.INF
 var _alert_t := -WARN
@@ -57,6 +58,7 @@ func _init() -> void:
 func start(sim: Sim) -> void:
 	S = sim
 	_alert = Vector2.INF
+	marks = []
 	_bar.clear()
 
 func alert(p: Vector2) -> void:
@@ -129,19 +131,21 @@ func _chip(r: Rect2, k: int, l: Array) -> void:
 	draw_rect(Rect2(r.position + Vector2(5, 31), Vector2(40, 3)), Color("0d0b0f"))
 	draw_rect(Rect2(r.position + Vector2(5, 31), Vector2(roundf(40 * f), 3)), Sidebar._hp_color(f))
 
-## Hujum ekrandan tashqarida: chetda o'sha tomonni ko'rsatuvchi strelka
+## Hujum yoki vazifa joyi ekrandan tashqarida: chetda o'sha tomonni ko'rsatuvchi strelka
 func _warning() -> void:
+	for q in marks: _arrow(U.to_screen(q.x, q.y), Color("7fdc7f"), "flag", 0.9, 0)
 	var age := Time.get_ticks_msec() - _alert_t
-	if _alert == Vector2.INF or age > WARN or cam.grow(-20).has_point(_alert): return
-	var d := _alert - cam.get_center()
+	if _alert != Vector2.INF and age <= WARN: _arrow(_alert, Color(1, 0.35, 0.28), "battle", minf(1, (WARN - age) / 1000.0), 3.0 * absf(sin(age / 160.0)))
+
+func _arrow(at: Vector2, c: Color, icon: String, fade: float, out: float) -> void:
+	if cam.grow(-20).has_point(at): return
+	var d := at - cam.get_center()
 	var h := cam.size / 2 - Vector2(34, 34)
 	var p := (cam.size / 2 + d * minf(h.x / maxf(1, absf(d.x)), h.y / maxf(1, absf(d.y)))).round()
 	var a := d.angle()
-	var fade := minf(1, (WARN - age) / 1000.0)
-	var out := 3.0 * absf(sin(age / 160.0))
 	var tip := func(x: float, y: float) -> Vector2: return p + Vector2(x + out, y).rotated(a)
 	draw_colored_polygon(PackedVector2Array([tip.call(30, 0), tip.call(13, -14), tip.call(13, 14)]), Color(0.05, 0.04, 0.06, fade))
-	draw_colored_polygon(PackedVector2Array([tip.call(26, 0), tip.call(15, -9), tip.call(15, 9)]), Color(1, 0.35, 0.28, fade))
+	draw_colored_polygon(PackedVector2Array([tip.call(26, 0), tip.call(15, -9), tip.call(15, 9)]), Color(c, fade))
 	draw_rect(Rect2(p - Vector2(15, 15), Vector2(30, 30)), Color(0.05, 0.04, 0.06, 0.85 * fade))
-	draw_rect(Rect2(p - Vector2(14, 14), Vector2(28, 28)), Color(1, 0.35, 0.28, fade), false, 2)
-	Icons.put(self, "battle", p - Vector2(12, 12), 24, Color(1, 1, 1, fade))
+	draw_rect(Rect2(p - Vector2(14, 14), Vector2(28, 28)), Color(c, fade), false, 2)
+	Icons.put(self, icon, p - Vector2(12, 12), 24, Color(1, 1, 1, fade))
