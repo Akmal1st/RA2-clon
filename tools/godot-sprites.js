@@ -242,7 +242,7 @@ function list(ctx) {
   const put = (key, make, ang, o) => J.push([key, make, ang, o]);
   const hue = hues;
   for (const [kind, d] of Object.entries(U)) {
-    if (d.infantry) { models[kind] = { stride: V.stride(kind) }; for (let q = 0; q < 16; q++) for (const f of [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) put(`i|${kind}|0|${q}|${f}`, () => V.inf(kind, f), q / 16 * TAU, { ...botO(kind), scale: 0.475, lift: f === 5 ? 0 : TB.alt(d) }); continue; }
+    if (d.infantry) { models[kind] = { stride: V.stride(kind) }; for (let q = 0; q < 16; q++) for (const f of [0, 4, 5, ...Array.from({ length: 16 }, (_, i) => 6 + i)]) put(`i|${kind}|0|${q}|${f}`, () => V.inf(kind, f), q / 16 * TAU, { ...botO(kind), scale: 0.475, lift: f === 5 ? 0 : TB.alt(d) }); continue; }
     const land = !d.air && !d.naval, m0 = CARS3.get(kind), [stride, frames] = land ? CARS3.drive(kind) : [0, 1], legs = kind === 'arty' ? 1 : 0; models[kind] = { frames, stride, legs, turret: m0.turret ? m0.pivot : null }; if (m0.turret) models[kind].muzzle = tip(m0.turret); if (m0.rotors) models[kind].rotors = m0.rotors;
     const tilts = CARS3.LEAN[kind], spin = kind === 'drone' ? 4 : 1; if (tilts) Object.assign(models[kind], { tilts, spin }); if (CARS3.JETS[kind]) models[kind].jets = CARS3.JETS[kind]; if (CARS3.WAKE[kind]) models[kind].wake = CARS3.WAKE[kind];
     for (const [fly, lift] of d.plane ? [[1, TB.alt(d)], [0, 3]] : [[1, TB.alt(d)]]) for (let q = 0; q < QN; q++) {

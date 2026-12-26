@@ -16,6 +16,7 @@ var _done := 0       # Sim.cleared dan hisobga olinganlari
 var _t := 0.0
 var _ore: Array = []            # ruda kataklari: rasmga bo'lak-bo'lak bo'yaladi (har kadrda minglab nuqta chizilmasin)
 var _ore_at := 0
+var _spans := {}               # ko'prik kataklari -> hozir butunmi (buzilsa yoki tiklansa radarda ham o'zgaradi)
 var _under := {}                # ruda katagi -> yerining asl rangi
 var aiming := false             # hujum/patrul/superqurol rejimi: chap tugma kamerani surmaydi
 var _ping := Vector2.INF
@@ -36,6 +37,8 @@ func start(sim: Sim) -> void:
 	var mc := Look.map_colors(S.theme)
 	_ore.clear()   # oldingi xaritaning kataklari qolmasin
 	_under.clear()
+	_spans.clear()
+	for r in S.ruins: for i: int in r.tiles: _spans[i] = false
 	_ore_at = 0
 	_ping = Vector2.INF
 	var im := Image.create_empty(S.W, S.H, false, Image.FORMAT_RGB8)
@@ -51,7 +54,9 @@ func start(sim: Sim) -> void:
 					if h > 0: c = c.lerp(Color8(255, 250, 210), 0.13 * h)
 					elif h < 0: c = c.darkened(0.22)
 					if (x + 1 < S.W and S.height[i + 1] < h and not S.ramp[i + 1]) or (y + 1 < S.H and S.height[i + S.W] < h and not S.ramp[i + S.W]): c = c.lerp(Color8(20, 16, 10), 0.5)
-			if S.brg[i]: c = Color("8a6a44")
+			if S.brg[i]:
+				c = Color("8a6a44")
+				_spans[i] = true
 			im.set_pixel(x, y, c)
 	_im = im
 	_paint_ore(1 << 30)
@@ -74,6 +79,16 @@ func _paint_ore(n: int) -> bool:
 		changed = true
 	return changed
 
+func _paint_spans() -> bool:
+	var changed := false
+	for i: int in _spans:
+		var on := S.brg[i] > 0
+		if on == _spans[i]: continue
+		_spans[i] = on
+		_im.set_pixel(i % S.W, i / S.W, Color("8a6a44") if on else Look.map_colors(S.theme)[S.terrain[i]])
+		changed = true
+	return changed
+
 func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0 and is_visible_in_tree():
@@ -86,7 +101,7 @@ func _process(dt: float) -> void:
 				_under.erase(i)
 			_done = S.cleared.size()
 			_base.update(_im)
-		if S and _paint_ore(200): _base.update(_im)
+		if S and (_paint_spans() or _paint_ore(200)): _base.update(_im)
 		tooltip_text = "" if enabled else ("Radar qurilmagan" if no_radar else "") + ("\n" if no_radar and no_power else "") + ("Energiya yetmaydi" if no_power else "")
 		queue_redraw()
 

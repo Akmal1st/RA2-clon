@@ -861,7 +861,7 @@ static func _garrison(S: Sim, b: Ent, dt: float) -> void:
 		var gw: Dictionary = DB.units[g.kind].get("weapon", {})
 		if not gw.is_empty(): max_r = maxf(max_r, gw.range + 1)
 	var t := S.get_ent(b.target)
-	if t == null or t.dead or not S.is_enemy(t.owner, b.owner) or dist_to(b, t) > max_r * T:
+	if t == null or t.dead or not S.is_enemy(t.owner, b.owner) or dist_to(b, t) > max_r * T or not S.spots(b.owner, t):
 		t = null
 		b.target = 0
 	b.scan_t -= dt

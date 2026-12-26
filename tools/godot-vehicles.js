@@ -434,8 +434,8 @@ module.exports = (TB) => {
   const made = new Map(), get = (kind, f = 0, c = 0) => {
     const k = `${kind}|${f}|${c}`; if (!made.has(k)) { const r = DEF[kind](kind === 'arty' ? f : f * drive(kind)[0] / drive(kind)[1], c); if (LIVERY[kind]) LIVERY[kind](r.hull, r.turret); if (EXTRA[kind]) EXTRA[kind](r.hull, r.turret); if (MORE[kind]) MORE[kind](r.hull, r.turret); made.set(k, { hull: r.hull.m, turret: r.turret ? r.turret.m : null, pivot: r.pivot, rotors: r.rotors }); } return made.get(k);
   };
-  // Og'ish kadrlari: [old-orqa, yon] qiyalik (z ga har birlikda qo'shiladigani). Havoda: tekis, o'ngga va chapga burilish, oldinga uchish; kemada: tekis, ikki yonga, tumshug'i past va baland
-  const FLY = (b, p) => [[0, 0], [p / 2, -b], [p / 2, b], ...(p ? [[p, 0]] : [])], SEA = (b, p) => [[0, 0], [0, b], [0, -b], [-p, 0], [p, 0]];
+  // Og'ish kadrlari: [old-orqa, yon] qiyalik (z ga har birlikda qo'shiladigani). Havoda: tekis, o'ngga va chapga burilish, oldinga uchish, keyin shularning yarmi (silliq o'tish uchun); kemada: tekis, ikki yonga, tumshug'i past va baland
+  const FLY = (b, p) => [[0, 0], [p / 2, -b], [p / 2, b], ...(p ? [[p, 0]] : []), [p / 4, -b / 2], [p / 4, b / 2], ...(p ? [[p / 2, 0]] : [])], SEA = (b, p) => [[0, 0], [0, b], [0, -b], [-p, 0], [p, 0]];
   const LEAN = { jet: FLY(0.4, 0), bomber: FLY(0.26, 0), heli: FLY(0.28, -0.2), drone: FLY(0.24, -0.2), gunboat: SEA(0.16, 0.08), cruiser: SEA(0.12, 0.05), destroyer: SEA(0.12, 0.05), sub: SEA(0.1, 0.04) };
   const JETS = { jet: [[-16.5, 1.4, 3.3], [-16.5, -1.4, 3.3]], bomber: [-14, -8, 8, 14].map((y) => [-6, y, 3.6]) }, WAKE = { gunboat: [17, 6.2], cruiser: [23, 7.8], destroyer: [22, 7.4], sub: [19, 4.4] };   // dvigatel soplolari; kemaning yarim uzunligi va eni
   // Modelni qiyalatadi: ustunlar siljiydi (teshik qolmaydi); kemaning suv ostiga tushgani kesiladi. [model, necha birlik pastga surib chizish kerak]

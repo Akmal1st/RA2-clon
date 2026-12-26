@@ -2,6 +2,15 @@
 
 Godot 4 da yozilgan original izometrik real vaqt strategiya (RTS) öyini: baza quriş, ruda yiğiş va qöşin tayyorlaş. Nomi, fraksiyalari, birliklari, grafikasi va ovozlari original.
 
+![Kunduzgi jang: baza va hujum](docs/kadrlar/kunduz.jpg)
+
+| | |
+|---|---|
+| ![Şom](docs/kadrlar/shom.jpg) | ![Tun](docs/kadrlar/tun.jpg) |
+| ![Qiş](docs/kadrlar/qish.jpg) | ![Missiya dialogi](docs/kadrlar/missiya.jpg) |
+
+Kadrlar öyinning özidan olingan.
+
 ## Tayyor dastur
 
 `npm run godot:build` `dist/` papkasida Linux va Windows (64 bit) arxivlarini yasaydi, öyinçiga Godot kerak emas. Yasaş uçun Godot'ning rasmiy eksport şablonlari örnatilgan bölişi kerak (muharrirda: Editor > Manage Export Templates).

@@ -166,6 +166,8 @@ func start(sim: Sim) -> void:
 	mini.start(S)
 	_money = S.players[0].credits
 	_earned.clear()
+	_sel = []   # oldingi o'yindagi obyektlar yangi xaritada chizilmasin
+	_hover = ""
 	_sel_key = 0
 	for c in _grid.get_children(): c.free()
 	_btn.clear()

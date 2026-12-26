@@ -132,6 +132,7 @@ func start(sim: Sim) -> void:
 	_tracks.clear()
 	_track_at.clear()
 	_gaits.clear()
+	_shown.clear()
 	_wakes.clear()
 	_anims.clear()
 	for l in _track_lines: l.clear()
@@ -180,7 +181,37 @@ func _static(x: float, y: float, key: String, tile: int, tree := -1) -> void:
 	it.parts = [[p[0], p[1], it.pos, 1.0]]
 	_statics.append(it)
 
+var clk := 0.0        # ko'rinish soati: S.time kabi, lekin qadamlar orasida ham silliq yuradi
+var _shown := {}      # birlik id -> [oraliq nuqta, ekrandagi joyi (dunyo), oxirgi vaqti, turibdimi]
+const EASE := 0.035   # soniya: birlik ko'rinishda tezligini shu vaqt atrofida oladi va yo'qotadi (qoidalarga ta'sir qilmaydi)
+
+## Ekrandagi joy haqiqiysiga ikki bosqichda silliq ergashadi: yurish, to'xtash, burchak va turtilishlar keskin ko'rinmaydi
+func _glide(e: Ent) -> void:
+	var to := U.to_world(_raw_pos(e))
+	var h: Array = _shown.get(e.id, [])
+	var dt: float = clk - h[2] if h else 0.0
+	if h.is_empty() or dt < 0 or dt > 0.3 or to.distance_squared_to(h[1]) > 4096:
+		_shown[e.id] = [to, to, clk, true]
+		return
+	if dt == 0: return
+	h[2] = clk
+	var k := dt / EASE
+	var q := exp(-k)
+	var a: Vector2 = h[0] - to
+	var b: Vector2 = h[1] - to
+	h[0] = to + a * q
+	h[1] = to + (b + a * k) * q
+	h[3] = to.distance_squared_to(h[1]) < 0.06 and to.distance_squared_to(h[0]) < 0.06
+	if h[3]:
+		h[0] = to
+		h[1] = to
+
 func ent_pos(e: Ent) -> Vector2:
+	var h: Array = _shown.get(e.id, [])
+	return U.to_screen(h[1].x, h[1].y) if h else _raw_pos(e)
+
+## Birlikning qadamlar orasidagi aniq joyi
+func _raw_pos(e: Ent) -> Vector2:
 	if not e.is_unit: return U.to_screen(e.x, e.y)
 	if S.busy(): return U.to_screen(lerpf(e.lx, e.nx, alpha), lerpf(e.ly, e.ny, alpha))
 	return U.to_screen(lerpf(e.lx, e.x, alpha), lerpf(e.ly, e.y, alpha))
@@ -194,6 +225,7 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	if S == null: return
 	view = p_view
 	alpha = p_alpha
+	clk = S.time + _time_lag()
 	var big := view.grow_individual(150, 180, 150, 140)   # yonlari keng: ekrandan tashqaridagi obyektning uzun soyasi ham kiradi
 	_air.clear()
 	_yard.clear()
@@ -203,17 +235,21 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	_now = Vector2(S.time, alpha)
 	if _gaits.size() > 500: _gaits.clear()
 	if _anims.size() > 500: _anims.clear()
+	if _shown.size() > 900: _shown.clear()
 	for e in S.entities:
 		if e.kind == "bridge":
 			if e.seen and big.grow(120).has_point(U.to_screen(e.x, e.y)): _yard_add(e, 1 if e.hp / e.def.hp < 0.5 else 0)
 			continue
 		if not S.visible_to_player(e): continue
+		if e.is_unit:
+			if big.has_point(_raw_pos(e)): _glide(e)
+			else: _shown.erase(e.id)   # ekrandan chiqdi: eski joyi qolib ketmasin
 		var p := ent_pos(e)
 		if not big.has_point(p): continue
 		var it := Item.new()
 		it.e = e
 		it.d = e.x + e.y
-		it.pos = p.round()
+		it.pos = p.round() if not e.is_unit or _shown[e.id][3] else p
 		if e.is_unit:
 			_unit_parts(it)
 			if not e.infantry and not e.naval and not e.is_air() and e.kind != "arty": _track(e)   # arty oyoqda yuradi
@@ -473,19 +509,20 @@ func _part(it: Item, key: String, pos: Vector2, a := 1.0) -> void:
 	it.parts.append([p[0], p[1], pos, a])
 
 ## Birlikning ekranda ko'rsatilgan harakati (kadrlar vaqtdan emas, shundan olinadi):
-## [joyi, bosgan masofasi, tezligi, yo'nalishi, vaqti, burilish tezligi, og'ish kadri, balandligi]
+## [joyi, bosgan masofasi, tezligi, yo'nalishi, vaqti, burilish tezligi, og'ish kadri, balandligi, minora yo'nalishi, og'ishi, og'ish nishoni]
 func _gait(e: Ent) -> Array:
 	var at := U.to_world(ent_pos(e))
 	var t := Time.get_ticks_usec() / 1e6
 	var g: Array = _gaits.get(e.id, [])
 	if g.is_empty() or t - g[4] > 0.5 or at.distance_squared_to(g[0]) > 900:
-		g = [at, float(e.id * 7 % 40), 0.0, e.dir, t, 0.0, 0, e.alt()]
+		g = [at, float(e.id * 7 % 40), 0.0, e.dir, t, 0.0, 0, e.alt(), e.tdir, Vector2.ZERO, 0]
 		_gaits[e.id] = g
 	var dt: float = t - g[4]
 	if not _still and dt > 0:
 		var d: Vector2 = at - g[0]
 		var was: float = g[3]
-		g[3] = U.turn(was, e.dir, 14 * dt) if e.infantry else e.dir
+		g[3] = U.turn(was, e.dir, 14 * dt) if e.infantry else lerp_angle(was, e.dir, 1 - exp(-dt * 20))
+		g[8] = lerp_angle(g[8], e.tdir, 1 - exp(-dt * 24))
 		var turn := U.ang_diff(was, g[3])
 		var go := d.dot(Vector2.from_angle(g[3]))   # orqaga surilsa, oyoq ham orqaga yuradi
 		if not e.infantry and go >= 0: go = maxf(go, absf(turn) * e.radius * 0.6)   # joyida burilganda ham zanjir aylanadi
@@ -494,17 +531,27 @@ func _gait(e: Ent) -> Array:
 		g[0] = at
 		g[5] = lerpf(g[5], turn / dt, 1 - exp(-dt * 10))
 		g[7] = move_toward(g[7], e.alt(), 90 * dt)
-		if not e.infantry and Sprites.models[e.kind].has("tilts"): g[6] = _tilt(e, g)
+		if not e.infantry and Sprites.models[e.kind].has("tilts"):
+			# og'ish silliq o'zgaradi, eng yaqin kadri chiziladi
+			var tilts: Array = Sprites.models[e.kind].tilts
+			g[10] = _tilt(e, g)
+			g[9] = (g[9] as Vector2).lerp(Vector2(tilts[g[10]][0], tilts[g[10]][1]), 1 - exp(-dt * 11))
+			var near := INF
+			for i in tilts.size():
+				var far: float = g[9].distance_squared_to(Vector2(tilts[i][0], tilts[i][1])) * (0.8 if i == g[6] else 1.0)
+				if far < near:
+					near = far
+					g[6] = i
 	g[4] = t
 	return g
 
 ## Og'ish kadri: 1 — o'ngga, 2 — chapga burilish; havoda 3 — oldinga uchish; kemada 3 va 4 — to'lqinda tumshug'i past va baland
 func _tilt(e: Ent, g: Array) -> int:
-	if g[2] > (10.0 if e.naval else 20.0) and absf(g[5]) > (0.35 if g[6] == 1 or g[6] == 2 else 0.8): return 1 if g[5] > 0 else 2
+	if g[2] > (10.0 if e.naval else 20.0) and absf(g[5]) > (0.35 if g[10] == 1 or g[10] == 2 else 0.8): return 1 if g[5] > 0 else 2
 	if e.naval:
 		var w := sin(g[1] / 9.0) if g[2] > 10 else 0.0
 		return 3 if w < -0.5 else 4 if w > 0.5 else 0
-	return 3 if g[2] > 40 and Sprites.models[e.kind].tilts.size() > 3 else 0
+	return 3 if g[2] > 40 and Sprites.models[e.kind].tilts[3][1] == 0 else 0
 
 ## [yurish siklining qismi yoki -1 (oyoqli birlik turibdi), yo'nalish]; to'silib qolgan birlik joyida yugurmaydi
 func _walk(e: Ent) -> Array:
@@ -518,12 +565,12 @@ const LOW := 6.0   # shundan pastda samolyot yerda turgan sprite bilan chiziladi
 
 func _unit_parts(it: Item) -> void:
 	var e := it.e
-	if e.naval: it.pos.y = roundf(it.pos.y + sin(S.time * 2 + e.id) * 0.6)
+	if e.naval: it.pos.y += sin(clk * 2 + e.id) * 0.8
 	var al := 0.4 if e.cloaked else 1.0
 	if e.infantry:
-		if e.is_air(): it.pos.y = roundf(it.pos.y + sin(S.time * 3 + e.id) * 1.2)
+		if e.is_air(): it.pos.y += sin(clk * 3 + e.id) * 1.2
 		var w := _walk(e)
-		_part(it, Sprites.unit_key(e, S.time, w[0], w[1]), it.pos, al)
+		_part(it, Sprites.unit_key(e, clk, w[0], w[1]), it.pos, al)
 		return
 	var m: Dictionary = Sprites.models[e.kind]
 	var pos := it.pos
@@ -531,21 +578,24 @@ func _unit_parts(it: Item) -> void:
 	if m.has("tilts"):
 		var g := _gait(e)
 		var low: bool = e.is_air() and g[7] <= LOW
-		if e.is_air(): pos.y = roundf(pos.y + (3.0 if low else e.def.get("hover", 40.0)) - g[7])   # uchish va qo'nishda silliq ko'tariladi, tushadi
-		_part(it, Sprites.unit_key(e, S.time, -1.0, e.dir, g[6], low), pos, al)
-		if pos != it.pos: it.parts[0].append((it.pos + Sprites.fall(it.pos.y - pos.y)).round())   # soyasi ham birlikka yaqinlashadi (yorug'lik yo'nalishi bo'yicha)
+		if e.is_air(): pos.y += (3.0 if low else e.def.get("hover", 40.0)) - g[7]   # uchish va qo'nishda silliq ko'tariladi, tushadi
+		_part(it, Sprites.unit_key(e, clk, -1.0, g[3], g[6], low), pos, al)
+		if pos != it.pos: it.parts[0].append(it.pos + Sprites.fall(it.pos.y - pos.y))   # soyasi ham birlikka yaqinlashadi (yorug'lik yo'nalishi bo'yicha)
 		if not low: lean = Vector2(m.tilts[g[6]][0], m.tilts[g[6]][1])
 		if m.has("wake"): _wake(e, g, m.wake)
-	else: _part(it, Sprites.unit_key(e, S.time, _walk(e)[0]), pos, al)
+	else:
+		var w := _walk(e)
+		_part(it, Sprites.unit_key(e, clk, w[0], w[1]), pos, al)
 	var pv: Variant = m.turret
-	var turn := Sprites.qdir(e.dir) / 32.0 * TAU
+	var seen: Array = _gaits[e.id]
+	var turn := Sprites.qdir(seen[3]) / 32.0 * TAU
 	if pv != null:
-		var o := Vector2(pv[0], pv[1]).rotated(turn) + _recoil(e)
-		_part(it, "ut|%s|%d|%d|1" % [e.kind, DB.team_id(e.owner), Sprites.qdir(e.tdir)], (pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1])))).round(), al)
+		var o := Vector2(pv[0], pv[1]).rotated(turn) + _recoil(e, seen[8])
+		_part(it, "ut|%s|%d|%d|1" % [e.kind, DB.team_id(e.owner), Sprites.qdir(seen[8])], pos + U.to_screen(o.x, o.y, lean.dot(Vector2(pv[0], pv[1]))).round(), al)
 	var k := 0
 	for r: Array in m.get("rotors", []):
 		var o := Vector2(r[0], r[1]).rotated(turn)
-		_part(it, "rotor|%d" % ((int(S.time * 20) + e.id + k) % 4), (pos + U.to_screen(o.x, o.y, lean.dot(Vector2(r[0], r[1])))).round(), 0.7)
+		_part(it, "rotor|%d" % (posmod(int(clk * 30) + e.id + k, 4)), pos + U.to_screen(o.x, o.y, lean.dot(Vector2(r[0], r[1]))).round(), 0.7)
 		k += 1
 
 const WAKE_LIFE := 2.6
@@ -580,8 +630,8 @@ func _draw_wakes(n: Node2D) -> void:
 			var a: Array = l[i - 1]
 			var b: Array = l[i]
 			if a[1].distance_squared_to(b[1]) > 900: continue
-			var age: float = S.time - a[0]
-			var young: float = S.time - b[0]
+			var age := maxf(0, clk - a[0])
+			var young := maxf(0, clk - b[0])
 			var c := Color(foam, 0.6 * (1 - age / WAKE_LIFE) * b[4])
 			for s: float in [-1, 1]:   # ikki yonga yoyiladigan to'lqin
 				var p: Vector2 = a[1] + a[2] * s * (a[3] * 0.6 + age * 6)
@@ -616,13 +666,13 @@ func _draw_flames() -> void:
 		if not m.has("jets"): continue
 		var g: Array = _gaits.get(it.e.id, [])
 		if g.is_empty() or g[7] <= LOW: continue
-		var turn := Sprites.qdir(it.e.dir) / 32.0 * TAU
+		var turn := Sprites.qdir(g[3]) / 32.0 * TAU
 		var back := Vector2.from_angle(turn + PI)
 		var k: float = clampf(g[2] / it.e.def.speed, 0, 1)
 		for j: Array in m.jets:
 			var o := Vector2(j[0], j[1]).rotated(turn)
 			var p := it.pos + U.to_screen(o.x, o.y, g[7] + j[2] + m.tilts[g[6]][0] * j[0] + m.tilts[g[6]][1] * j[1])
-			var l := (2 + 9 * k) * (0.8 + 0.2 * sin(S.time * 50 + j[1]))
+			var l := (2 + 9 * k) * (0.8 + 0.2 * sin(clk * 50 + j[1]))
 			var tail := back * l
 			_glow.draw_line(p, p + U.to_screen(tail.x, tail.y), Color(1, 0.5, 0.18, 0.55), 3)
 			_glow.draw_line(p, p + U.to_screen(tail.x, tail.y) * 0.5, Color(1, 0.85, 0.6, 0.8), 1.5)
@@ -637,8 +687,8 @@ func _unit_top(e: Ent) -> float:
 ## Otganda minora keskin orqaga tepiladi, so'ng silliq joyiga qaytadi; og'ir qurolniki kuchliroq
 func _recoil(e: Ent, dir := e.tdir) -> Vector2:
 	if e.weapon.is_empty(): return Vector2.ZERO
-	var k := (S.time - e.fired_t) / clampf(e.weapon.rate * 0.6, 0.12, 0.45)
-	if k < 0 or k >= 1: return Vector2.ZERO
+	var k := maxf(clk - e.fired_t, 0) / clampf(e.weapon.rate * 0.6, 0.12, 0.45) if e.fired_t <= S.time else 1.0
+	if k >= 1: return Vector2.ZERO
 	return Vector2(-clampf(0.8 + e.weapon.rate * 0.9, 1.0, 3.5) * (1 - k) * (1 - k), 0).rotated(dir)
 
 var _anims := {}   # bino id -> [minoraning ko'rsatilgan yo'nalishi, aylanuvchi qism kadri, vaqti]
@@ -659,7 +709,7 @@ func _anim(e: Ent) -> Array:
 	if _still or dt <= 0: return a
 	var want := e.tdir
 	# nishon yo'q: minora atrofni kuzatib, sekin u yoq-bu yoqqa buriladi
-	if not e.weapon.is_empty() and e.target == 0 and S.time - e.fired_t > 3 and not _idle(e): want += sin(S.time * 0.45 + e.id * 1.7) * 0.75
+	if not e.weapon.is_empty() and e.target == 0 and S.time - e.fired_t > 3 and not _idle(e): want += sin(clk * 0.45 + e.id * 1.7) * 0.75
 	a[0] = U.turn(a[0], want, (7.0 if e.target else 1.2 if not e.weapon.is_empty() else 3.0) * dt)
 	if (e.kind == "barracks" or not _idle(e)) and not (e.kind == "derrick" and e.owner == 2): a[1] = fposmod(a[1] + SPIN.get(e.kind, 10.0) * dt, 32)   # egasiz neft minorasi ishlamaydi
 	return a
@@ -670,9 +720,9 @@ func _muzzle(id: int) -> Array:
 	if e == null or not Sprites.models.has(e.kind): return []
 	var m: Dictionary = Sprites.models[e.kind]
 	if not m.has("muzzle"): return []
-	var dir: float = e.tdir if e.is_unit else _anims[id][0] if _anims.has(id) else e.tdir
+	var dir: float = _gaits[id][8] if e.is_unit and _gaits.has(id) else e.tdir if e.is_unit else _anims[id][0] if _anims.has(id) else e.tdir
 	var o := Vector2(m.turret[0], m.turret[1])
-	if e.is_unit: o = o.rotated(e.dir)
+	if e.is_unit: o = o.rotated(_gaits[id][3] if _gaits.has(id) else e.dir)
 	return [U.to_world(ent_pos(e)) + o + Vector2.from_angle(dir) * m.muzzle[0], m.turret[2] + m.muzzle[1], dir]
 
 # Mo'rilar (tutun yoki bug'): [x, y, balandligi, kengligi]; nurlanadigan qismlar: [x, y, balandligi, radiusi, rangi]
@@ -687,10 +737,10 @@ func _draw_works() -> void:
 		if e.built < 1:
 			for i in 5:
 				var h := U.hash2(e.id, i, 31)
-				var k := fmod(S.time * 1.3 + h, 1)
+				var k := fmod(clk * 1.3 + h, 1)
 				var at := Vector2(h * 2 - 1, 1 if i % 2 else -1) if i < 3 else Vector2(1 if i % 2 else -1, h * 2 - 1)
 				_spr("puff", e.id + i, it.pos + U.to_screen(at.x * e.w * 15, at.y * e.h * 15, 3 + k * 9), 18 + k * 24, 0.75 * (1 - k), h * 6)
-			var n := int(S.time * 14) + e.id
+			var n := int(clk * 14) + e.id
 			if n % 3 != 0:
 				var p := it.pos + U.to_screen((U.hash2(n / 4, e.id, 32) - 0.5) * e.w * 24, (U.hash2(n / 4, e.id, 33) - 0.5) * e.h * 24, 6 + e.built * 24)
 				_spr("flash", n, p, 13, 1, n)
@@ -701,13 +751,13 @@ func _draw_works() -> void:
 		if e.kind == "factory" and (not S.friends(e.owner, 0) or S.players[e.owner].queues.vehicle.list.is_empty()): continue
 		var v: Array = VENTS[e.kind]
 		for i in 4:
-			var k := fmod(S.time * 0.32 + i / 4.0 + e.id * 0.37, 1)
+			var k := fmod(clk * 0.32 + i / 4.0 + e.id * 0.37, 1)
 			_spr("puff", e.id + i, it.pos + U.to_screen(v[0], v[1], v[2] + k * 24) + Vector2(k * k * 12, 0), (11 + k * 26) * v[3], 0.8 * (1 - k) * minf(1, k * 6), e.id + i + k)
 
 func _draw_fans(n: Node2D, it: Item) -> void:
 	var e := it.e
 	if e.built < 1 or not Sprites.models.has(e.kind): return
-	var turn := e.id * 0.7 if _idle(e) else S.time * 9 + e.id
+	var turn := e.id * 0.7 if _idle(e) else clk * 9 + e.id
 	for f: Array in Sprites.models[e.kind].get("fans", []):
 		var c := it.pos + U.to_screen(f[0], f[1], f[2])
 		for i in 2:
@@ -721,7 +771,7 @@ func _draw_orbs() -> void:
 	for it in _ground:
 		if it.e == null or it.e.is_unit or it.e.built < 1 or not ORBS.has(it.e.kind) or _idle(it.e): continue
 		var o: Array = ORBS[it.e.kind]
-		var k := 0.26 + 0.14 * sin(S.time * 2.4 + it.e.id)
+		var k := 0.26 + 0.14 * sin(clk * 2.4 + it.e.id)
 		if it.e.def.has("superweapon"): k *= 0.3 + 1.2 * it.e.charge / it.e.def.superweapon.charge
 		var r: float = o[3]
 		_glow.draw_texture_rect(_glow_tex, Rect2(it.pos + U.to_screen(o[0], o[1], o[2]) - Vector2(r, r), Vector2(r, r) * 2), false, Color(o[4], k))
@@ -753,7 +803,7 @@ func _building_parts(it: Item) -> void:
 		var c: float = e.charge / e.def.superweapon.charge
 		ck = 2 if c > 0.99 else 1 if c > 0.5 else 0
 	var a := _anim(e)
-	_model_parts(it, kind, DB.team_id(e.owner), stage, dmg, int(S.time * 1.6 + e.id * 0.37) % 2, ck, a[0], _recoil(e, a[0]), int(a[1]))
+	_model_parts(it, kind, DB.team_id(e.owner), stage, dmg, int(clk * 1.6 + e.id * 0.37) % 2, ck, a[0], _recoil(e, a[0]), int(a[1]))
 	# qurilish bosqichlari bir-biriga silliq o'tadi
 	if stage < 5: _part(it, "b|%s|%d|%d|0|0|0" % [kind, DB.team_id(e.owner), stage + 1], it.pos, fmod(e.built * 5, 1))
 
@@ -767,7 +817,10 @@ func _model_parts(it: Item, kind: String, team: int, stage: int, dmg: int, on: i
 		_part(it, "bp|%s|%d|%d" % [kind, team, frame % 32], (it.pos + U.to_screen(m.part[0], m.part[1])).round(), a)
 
 static func _blit(n: Node2D, s: Sprites.Spr, p: Vector2, a := 1.0, tint := 1) -> void:
-	n.draw_texture_rect_region(Sprites.sheet, Rect2(p + s.off, s.src.size), s.src, Color(1 + 4 * tint, 1 + 4 * s.page, 1, a))
+	var q := p.round()
+	if q.distance_squared_to(p) < 0.003: n.draw_texture_rect_region(Sprites.sheet, Rect2(q + s.off, s.src.size), s.src, Color(1 + 4 * tint, 1 + 4 * s.page, 1, a))
+	# pikselning ulushiga siljigan sprite: chetidan 1 piksel keng va shaderda silliqlanadi (modulate.b + 4)
+	else: n.draw_texture_rect_region(Sprites.sheet, Rect2(p + s.off - Vector2.ONE, s.src.size + Vector2(2, 2)), s.src.grow(1), Color(1 + 4 * tint, 1 + 4 * s.page, 5, a))
 
 func _visible_tile_pos(i: int) -> Vector2:
 	return U.to_screen((i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0).round()
@@ -790,13 +843,13 @@ func _draw_shadows() -> void:
 		var k := clampf((f.t + _time_lag()) / f.dur, 0, 1)
 		var s: Sprites.Spr = Sprites.pair(_crash_key(f, k))[1]
 		var hover: float = DB.units[f.kind].get("hover", 40.0)
-		if s: _blit(_shadows, s, (U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k)) + Sprites.fall(f.z * (1 - k * k) - hover)).round())
+		if s: _blit(_shadows, s, (U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k)) + Sprites.fall(f.z * (1 - k * k) - hover)))
 
 func _crash_key(f: Dictionary, k: float) -> String:
 	return "u|%s|%d|%d|%d|0|1" % [f.kind, DB.team_id(f.team), Sprites.qdir(f.dir + k * k * 5), (int(k * 9) % 3) * int(Sprites.models[f.kind].spin)]
 
 func _well_key(w: int) -> String:
-	return "well|%d" % ((int(S.time * 8) + w) % 16)
+	return "well|%d" % ((int(clk * 8) + w) % 16)
 
 func _draw_decals() -> void:
 	if S == null: return
@@ -822,9 +875,9 @@ func _draw_decals() -> void:
 		if not v.has_point(U.to_screen(x * T, y * T)): continue
 		for k in 2:
 			var ph := U.hash2(x, y, 200 + k)
-			var life := fmod(S.time * (0.6 + ph * 0.8) + ph * 5, 3)
+			var life := fmod(clk * (0.6 + ph * 0.8) + ph * 5, 3)
 			if life > 1.2: continue
-			var p := U.to_screen(x * T + fmod(ph * 97 + S.time * 6, T), y * T + U.hash2(x, y, 210 + k) * T).round()
+			var p := U.to_screen(x * T + fmod(ph * 97 + clk * 6, T), y * T + U.hash2(x, y, 210 + k) * T).round()
 			var c := Color(look.water[1]) if life < 0.4 or life > 0.8 else Color(look.foam)
 			n.draw_rect(Rect2(p, Vector2(3, 1)), c)
 			n.draw_rect(Rect2(p + Vector2(1, -1), Vector2.ONE), c)
@@ -1006,7 +1059,7 @@ func _draw_shot(p: Dictionary) -> void:
 			_fx.draw_line(a - d * l * 0.5, a + d * 2, Color("2a2622"), 3)
 			_fx.draw_line(a - d * l * 0.5, a - d * l * 0.2, Color("ffb050"), 2)
 		"rocket":
-			var j := 0.75 + 0.25 * sin(S.time * 70 + p.sx)
+			var j := 0.75 + 0.25 * sin(clk * 70 + p.sx)
 			_fx.draw_rect(Rect2(at[1].round() - Vector2(2, 0), Vector2(4, 1)), Color(0, 0, 0, 0.25))
 			_fx.draw_line(a - d * (5 + 11 * j), a - d * 4, Color(1, 0.5, 0.14, 0.75), 3)
 			_fx.draw_line(a - d * (5 + 5 * j), a - d * 4, Color(1, 0.93, 0.7), 2)
@@ -1110,7 +1163,7 @@ func _draw_effect(f: Dictionary, k: float) -> void:
 		"beam":
 			var q := U.to_screen(f.x2, f.y2, f.z2)
 			var c: Color = f.col if f.has("col") else Color(DB.teams[f.team].light)
-			var w := (1.8 if f.has("wide") else 1.0) * (0.85 + 0.15 * sin(S.time * 90))
+			var w := (1.8 if f.has("wide") else 1.0) * (0.85 + 0.15 * sin(clk * 90))
 			_fx.draw_line(p, q, Color(c, (1 - k) * 0.22), 10 * w)
 			_fx.draw_line(p, q, Color(c, (1 - k) * 0.55), 5 * w * (1 - k * 0.5))
 			_fx.draw_line(p, q, Color(1, 1, 1, 1 - k), 2 * w * (1 - k * 0.4))
@@ -1194,7 +1247,7 @@ func _draw_falling() -> void:
 		var k := clampf((f.t + lag) / f.dur, 0, 1)
 		if f.type == "crash":
 			var at := U.to_screen(lerpf(f.x, f.x2, k), lerpf(f.y, f.y2, k), f.z * (1 - k * k)) + Vector2(0, DB.units[f.kind].get("hover", 40.0))
-			_blit(_upper, Sprites.pair(_crash_key(f, k))[0], at.round(), 1.0, DB.tint(f.team))
+			_blit(_upper, Sprites.pair(_crash_key(f, k))[0], at, 1.0, DB.tint(f.team))
 			continue
 		var kind: String = f.kind + (str(f.floors) if f.kind == "house" and f.floors > 1 else "")
 		var key := "b|%s|%d|5|2|0|0" % [kind, DB.team_id(f.team)]
@@ -1202,7 +1255,7 @@ func _draw_falling() -> void:
 		var spr: Sprites.Spr = Sprites.pair(key)[0]
 		# yerga cho'kadi: pastki qismi kesiladi, qolgani pastga tushadi
 		var cut := roundf(spr.src.size.y * k * k)
-		var shake := Vector2(roundf(sin(S.time * 60) * 1.5 * (1 - k)), 0)
+		var shake := Vector2(roundf(sin(clk * 60) * 1.5 * (1 - k)), 0)
 		_upper.draw_texture_rect_region(Sprites.sheet, Rect2(U.to_screen(f.x, f.y).round() + spr.off + shake + Vector2(0, cut), spr.src.size - Vector2(0, cut)), Rect2(spr.src.position, spr.src.size - Vector2(0, cut)), Color(1 + 4 * DB.tint(f.team), 1 + 4 * spr.page, 1, 1 - k * k * k))
 
 # ---------- Tuman ustidagi belgilar ----------
@@ -1226,8 +1279,8 @@ func _draw_over() -> void:
 			var top: Vector2 = it.parts[0][2] + Vector2(0, (_unit_top(e) if e.is_unit else it.parts[0][0].off.y) - 6)
 			if not e.is_unit:
 				var icon := top - Vector2(30, 3)
-				if e.repairing and fmod(S.time * 3, 1) < 0.6: Icons.put(_over, "repair", top + Vector2(-12, -28), 24, Color("f4f2ea"))
-				elif e.owner == 0 and e.def.power < 0 and S.players[0].low_power and e.built >= 1 and fmod(S.time * 2.5, 1) < 0.6: Icons.put(_over, "bolt", top + Vector2(-12, -28), 24, Color("ffc04a"))
+				if e.repairing and fmod(clk * 3, 1) < 0.6: Icons.put(_over, "repair", top + Vector2(-12, -28), 24, Color("f4f2ea"))
+				elif e.owner == 0 and e.def.power < 0 and S.players[0].low_power and e.built >= 1 and fmod(clk * 2.5, 1) < 0.6: Icons.put(_over, "bolt", top + Vector2(-12, -28), 24, Color("ffc04a"))
 				if not e.garrison.is_empty(): _text(icon, "%d/%d" % [e.garrison.size(), e.gar_cap()], Color(DB.teams[e.owner].light))
 				if e.cap_t > 0: _bar(top + Vector2(-9, 5), 18, e.cap_t / e.def.hold, Color(DB.teams[e.cap_by].light))
 				if e.def.has("income") and e.owner < 2 and e.built >= 1: _bar(top + Vector2(-9, 5), 18, e.inc_t / e.def.income.every, Color("ffc04a"))
@@ -1262,10 +1315,10 @@ func _draw_over() -> void:
 	for st in S.strikes: _draw_strike(st)
 	for q in marks:
 		var c := U.to_screen(q.x, q.y)
-		var k := fmod(S.time * 0.7, 1.0)
+		var k := fmod(clk * 0.7, 1.0)
 		_ellipse(_over, c, 40, Color("9cff9c"))
 		_ellipse(_over, c, 40 + 26 * k, Color(0.61, 1, 0.61, 1 - k))
-		Icons.put(_over, "flag", c - Vector2(12, 30 + 3 * sin(S.time * 3)), 24, Color("9cff9c"))
+		Icons.put(_over, "flag", c - Vector2(12, 30 + 3 * sin(clk * 3)), 24, Color("9cff9c"))
 	_draw_ghost()
 	if marker_t < 0.6:
 		_ellipse(_over, U.to_screen(marker.x, marker.y), (16 * (1 - marker_t / 0.6) + 4) * 1.4, marker_col)
@@ -1363,7 +1416,7 @@ func _draw_orders() -> void:
 			var c := PATROL if u.patrol else Color("ff8a5a") if q.type == "attack" or q.type == "amove" else SEL
 			c.a = 0.55
 			_over.draw_dashed_line(p, to, c, 1, 5)
-			if q.type == "enter" or q.type == "capture": Icons.put(_over, "enter", to - Vector2(6, 14 + absf(sin(S.time * 4)) * 4), 12, SEL)
+			if q.type == "enter" or q.type == "capture": Icons.put(_over, "enter", to - Vector2(6, 14 + absf(sin(clk * 4)) * 4), 12, SEL)
 			else: _over.draw_rect(Rect2(to.round() - Vector2.ONE, Vector2(3, 3)), c)
 			p = to
 
@@ -1371,7 +1424,7 @@ func _draw_strike(st: Dictionary) -> void:
 	var p := U.to_screen(st.x, st.y)
 	var r: float = st.radius * T * 1.414
 	var k := minf(1, st.t / st.delay)
-	var c := Color(1, 0.24, 0.16, 0.6 + 0.4 * sin(S.time * 12))
+	var c := Color(1, 0.24, 0.16, 0.6 + 0.4 * sin(clk * 12))
 	_ellipse(_over, p, r, c)
 	_ellipse(_over, p, r * (1 - k), c)
 	if st.kind == "orbital":

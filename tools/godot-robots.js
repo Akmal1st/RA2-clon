@@ -1,6 +1,6 @@
 // Robot modellari (piyoda birliklar), uslubi foydalanuvchi namunalaridan (robot_1..5): qirrali zirh plitalari, qora mexanizm, havorang visor.
 //   robot_4, robot_5 — android, minomyot-android, soya; robot_2 — gorilla-mex; robot_3 (gavda) + robot_1 (oyoqlar) — kentavr; robot_1 — shtativ-snayper va chayon.
-// TB.VXM.inf(tur, holat) ni almashtiradi. Holat: 0 — turgan, 4 — otish, 5 — yiqilgan (tik modeldan aylantirib yasaladi), 6..13 — yurish siklining 8 kadri.
+// TB.VXM.inf(tur, holat) ni almashtiradi. Holat: 0 — turgan, 4 — otish, 5 — yiqilgan (tik modeldan aylantirib yasaladi), 6..21 — yurish siklining 16 kadri.
 // Yurish: GAIT da har turning qadami; oyoq yerda turganda gavda tezligida orqaga suriladi (sirpanmaydi), V.stride(tur) — bir siklda bosiladigan masofa. +x old tomon, birlik ~ 1 piksel.
 'use strict';
 module.exports = (TB) => {
@@ -317,6 +317,6 @@ module.exports = (TB) => {
     return R;
   };
   V.inf = (kind, pose) => {
-    const key = kind + pose + (TB.FINE || 0); if (!made.has(key)) made.set(key, (pose === 5 ? wreck(kind) : DEF[kind](kind, pose > 5 ? { p: (pose - 6) / 8 } : 0, pose === 4, false, pose)).m); return made.get(key);
+    const key = kind + pose + (TB.FINE || 0); if (!made.has(key)) made.set(key, (pose === 5 ? wreck(kind) : DEF[kind](kind, pose > 5 ? { p: (pose - 6) / 16 } : 0, pose === 4, false, pose)).m); return made.get(key);
   };
 };

@@ -129,18 +129,18 @@ static func qdir(a: float, n: int = QN) -> int:
 func unit_key(e: Ent, time: float, walk := -1.0, dir := e.dir, tilt := 0, low := e.landed) -> String:
 	var team := DB.team_id(e.owner)
 	if e.infantry:
-		var pose := 6 + posmod(int(walk * 8), 8) if walk >= 0 else 0
-		if e.is_air(): pose = 6 + posmod(int(time * 22) + e.id, 8)   # uchar robotning parragi turganda ham aylanadi
+		var pose := 6 + posmod(int(walk * 16), 16) if walk >= 0 else 0
+		if e.is_air(): pose = 6 + posmod(int(time * 44) + e.id, 16)   # uchar robotning parragi turganda ham aylanadi
 		elif walk < 0 and not e.weapon.is_empty() and e.target and e.cool > e.weapon.rate * 0.78: pose = 4
 		return "i|%s|%d|%d|%d" % [e.kind, team, qdir(dir, 16), pose]
 	if models[e.kind].has("tilts"):
 		var spin := int(models[e.kind].spin)
-		return "u|%s|%d|%d|%d|0|%d" % [e.kind, team, qdir(e.dir), 0 if low else tilt * spin + (int(time * 24) + e.id) % spin, 0 if low else 1]
+		return "u|%s|%d|%d|%d|0|%d" % [e.kind, team, qdir(dir), 0 if low else tilt * spin + (int(time * 24) + e.id) % spin, 0 if low else 1]
 	var n := int(models[e.kind].frames)
 	var f := posmod(int(walk * n), n) + int(models[e.kind].legs) if walk >= 0 else 0
 	var cap: float = e.def.get("capacity", 0)
 	var c := U.jround(e.cargo / cap * 4) if cap > 0 else 0
-	return "u|%s|%d|%d|%d|%d|%d" % [e.def.get("hull", e.kind), team, qdir(e.dir), f, c, 0 if e.landed else 1]
+	return "u|%s|%d|%d|%d|%d|%d" % [e.def.get("hull", e.kind), team, qdir(dir), f, c, 0 if e.landed else 1]
 
 func icon_rect(kind: String, faction: int) -> Rect2:
 	return Rect2(ui.icons.find(kind) * 64, faction * 48, 64, 48)

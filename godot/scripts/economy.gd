@@ -516,7 +516,7 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 			u.hs = "toref"
 		"toref":
 			var r := S.get_ent(u.ref_id)
-			if r == null or r.dead:
+			if r == null or r.dead or r.owner != u.owner:   # buzilgan yoki egallab olingan
 				u.hs = "return"
 				u.ref_id = 0
 				return
@@ -531,7 +531,7 @@ static func harvester(S: Sim, u: Ent, dt: float) -> void:
 				u.htimer = 2
 		"unload":
 			var r := S.get_ent(u.ref_id)
-			if r == null or r.dead:
+			if r == null or r.dead or r.owner != u.owner:   # buzilgan yoki egallab olingan
 				u.hs = "return"
 				return
 			u.dir = U.turn(u.dir, -PI / 2, dt * 3)

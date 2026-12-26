@@ -1601,12 +1601,35 @@ func _test_special() -> void:
 	ok(br != null, "xaritada ko'prik yo'q")
 	if br:
 		var tiles := br.tiles
+		# radar ham ko'prikning buzilgani va tiklanganini ko'rsatadi
+		var mini := Minimap.new()
+		mini.start(S)
+		var at := Vector2i(tiles[0] % S.W, tiles[0] / S.W)
+		var whole := mini._im.get_pixelv(at)
 		Combat.kill(S, br, 1, null)
+		mini._paint_spans()
+		ok(not mini._im.get_pixelv(at).is_equal_approx(whole), "buzilgan ko'prik radarda butun")
 		ok(S.brg[tiles[0]] == 0, "ko'prik buzilmadi")
 		var p := S.path.nearest_free(int(br.x / 32), int(br.y / 32), int(br.x / 32), int(br.y / 32), 8)
 		S.create_unit(0, "engineer", p.x * 32 + 16, p.y * 32 + 16)
 		_run(S, 21)
 		ok(S.brg[tiles[0]] == 1, "ko'prik tiklanmadi")
+		mini._paint_spans()
+		ok(mini._im.get_pixelv(at).is_equal_approx(whole), "tiklangan ko'prik radarda yo'q")
+		mini.free()
+	# yig'uvchi egallab olingan zavodga yuk to'kmaydi
+	var rs := S.create_building(0, "refinery", S.starts[0].x - 5, S.starts[0].y + 4)
+	var hv := S.create_unit(0, "harvester", rs.x, (rs.ty + rs.h) * 32 + 16)
+	hv.cargo = 400
+	hv.ref_id = rs.id
+	for state: String in ["toref", "unload"]:
+		rs.owner = 1
+		hv.hs = state
+		hv.cargo = 400
+		Economy.harvester(S, hv, 0.2)
+		ok(hv.hs == "return" and hv.cargo == 400, "yuk raqib zavodiga to'kildi (%s)" % state)
+	rs.dead = true
+	hv.dead = true
 	for e in S.entities: if e.is_unit: e.dead = true
 	_run(S, 0.1)
 	var sw := S.create_building(0, "orbital", S.starts[0].x - 5, S.starts[0].y - 2)
@@ -1955,7 +1978,7 @@ func _test_walk() -> void:
 		if not bot:
 			if m.stride <= 0: continue
 			for q in 32: for f in int(m.frames + m.legs): ok(Sprites.has("u|%s|0|%d|%d|0|1" % [DB.units[kind].get("hull", kind), q, f]), "texnika kadri yo'q: %s %d %d" % [kind, q, f])
-		else: for q in 16: for f in [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]: ok(Sprites.has("i|%s|0|%d|%d" % [kind, q, f]), "robot kadri yo'q: %s %d %d" % [kind, q, f])
+		else: for q in 16: for f in [0] + range(4, 22): ok(Sprites.has("i|%s|0|%d|%d" % [kind, q, f]), "robot kadri yo'q: %s %d %d" % [kind, q, f])
 		var stride: float = Sprites.models[kind].stride
 		if DB.units[kind].get("air", false): continue
 		ok(stride > 3.9 and stride < 30, "qadam o'lchami: %s %.1f" % [kind, stride])
@@ -1979,7 +2002,7 @@ func _test_walk() -> void:
 		var e := S.create_unit(0, kind, 400, 400)
 		e.dir = 0.0
 		for turn: float in [1, -1]:
-			for i in 60:
+			for i in 200:
 				e.dir += turn * 0.01
 				e.x += 0.4
 				e.lx = e.x
@@ -1992,6 +2015,33 @@ func _test_walk() -> void:
 		OS.delay_msec(20)
 		var now: float = v._gait(e)[7]
 		ok(now < h and now > h - 8, "qo'nish sakradi: %s %.0f -> %.0f" % [kind, h, now])
+	# silliq harakat: tekis yurishda kadrlar orasidagi siljish bir xil, boshlanishi keskin emas, to'xtagach aniq joyida turadi
+	var tank := S.create_unit(0, "ltank", 400, 400)
+	var steps: Array[float] = []
+	var from := tank.x
+	v._glide(tank)
+	for i in 60:
+		tank.x = from + (i + 1) * 1.2
+		tank.lx = tank.x
+		v.clk += 1 / 60.0
+		var was := v.ent_pos(tank)
+		v._glide(tank)
+		steps.append(v.ent_pos(tank).distance_to(was))
+	ok(steps[0] < steps[-1] * 0.4 and not v._shown[tank.id][3], "yurish keskin boshlandi: %s" % [steps.slice(0, 5)])
+	ok(absf(steps[30] - steps[-1]) < 0.01, "yurish notekis: %.3f %.3f" % [steps[30], steps[-1]])
+	for i in 40:
+		v.clk += 1 / 60.0
+		v._glide(tank)
+	ok(v._shown[tank.id][3] and v.ent_pos(tank).distance_to(U.to_screen(tank.x, tank.y)) < 0.01, "to'xtagan birlik joyida emas")
+	# ekrandan chiqqan birlikning eski joyi qolib ketmaydi: kamera u yerga borsa, "sharpa" ko'rinmasin
+	S.show_all = true
+	S.compute_visibility()
+	var spot := U.to_screen(tank.x, tank.y)
+	v.refresh(Rect2(spot - Vector2(100, 100), Vector2(200, 200)), 1)
+	tank.x += 600
+	tank.lx = tank.x
+	v.refresh(Rect2(spot - Vector2(100, 100), Vector2(200, 200)), 1)
+	ok(not v._ground.any(func(q: WorldView.Item) -> bool: return q.e == tank), "ekrandan ketgan birlik eski joyida chizildi")
 	# har bir birlik va bino haqiqatan chiziladi: tanlangan kadrlar atlasda bor
 	for kind: String in DB.units:
 		for down: bool in [false, true]:

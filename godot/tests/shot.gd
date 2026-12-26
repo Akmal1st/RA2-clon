@@ -725,6 +725,11 @@ func _convenience(S: Sim, units: Array[Ent]) -> void:
 	ok(pl.dead and not rd.dead, "bosilgan bino sotildi")
 	await _hit(KEY_ESCAPE)
 	ok(m.tool == "" and not m.menu.visible, "Esc rejimni tugatdi")
+	# tugma bosilgan holda menyu ochilsa, tanlash ramkasi osilib qolmaydi
+	m._drag = Vector2(200, 200)
+	m.show_menu()
+	ok(m._drag == Vector2.INF, "menyu ochilganda ramka bekor bo'ladi")
+	m.menu.close()
 	# tanlangan binoni sotish ikki bosishda, pauza yozuvi
 	m.world.selected = {rd.id: true}
 	await _hit(KEY_DELETE)

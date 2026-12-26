@@ -137,7 +137,14 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_CLOSE_REQUEST: autosave()
-		NOTIFICATION_EXIT_TREE: _stop_demo()
+		NOTIFICATION_EXIT_TREE:
+			_stop_demo()
+			# dastur yopilishidan oldin umumiy rasmlar bo'shatiladi, aks holda jurnalga "leaked" xatosi yoziladi
+			for shape: int in TOOL_CURSOR.repair + TOOL_CURSOR.sell + ENTER_CURSOR.values(): Input.set_custom_mouse_cursor(null, shape)
+			Icons._cache.clear()
+			Icons._hi.clear()
+			WorldView._craters.clear()
+			WorldView._glow_tex = null
 
 func _place_fps() -> void:
 	fps.place(SIDE + 10.0 if side.visible else 10.0)
@@ -169,6 +176,12 @@ func set_full(on: bool) -> void:
 	Store.write("settings", settings)
 
 func show_menu() -> void:
+	# tugma menyu ustida qo'yib yuborilsa hodisasi kelmaydi: boshlangan ramka, devor va surish osilib qolmasin
+	_drag = Vector2.INF
+	_pan = Vector2.INF
+	_panned = false
+	_cam_v = Vector2.ZERO
+	world.wall_from = Vector2i(-1, -1)
 	menu.open("pause" if S else "main")
 
 func hide_menu() -> void:
@@ -381,18 +394,23 @@ func home() -> void:
 func to_world(m: Vector2) -> Vector2:
 	return U.to_world(cam + m)
 
+var _cam_v := Vector2.ZERO   # kamera tezligi: silliq oladi va silliq to'xtaydi
 func _move_cam(dt: float) -> void:
-	var sp: float = 900.0 * settings.scroll * dt
+	var sp: float = 900.0 * settings.scroll
+	var to := Vector2.ZERO
 	var d := Vector2(int(Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_LEFT)), int(Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_UP)))
-	cam += d * sp
+	to += d * sp
 	var m := get_viewport().get_mouse_position()
 	var full := get_viewport().get_visible_rect()
 	if _panned and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		cam += (m - _pan) * 5 * dt
+		to += (m - _pan) * 5
 	elif edge_scroll and _drag == Vector2.INF and get_window().has_focus() and full.has_point(m):
 		var e := Vector2(int(m.x > full.size.x - 6) - int(m.x < 10), int(m.y > full.size.y - 10) - int(m.y < 6))
 		_edge_t = _edge_t + dt if e != Vector2.ZERO else 0.0
-		cam += e * sp * (1 + minf(1.5, _edge_t * 1.2))
+		to += e * sp * (1 + minf(1.5, _edge_t * 1.2))
+	_cam_v = _cam_v.lerp(to, 1 - exp(-dt * 14))
+	if to == Vector2.ZERO and _cam_v.length_squared() < 100: _cam_v = Vector2.ZERO
+	if _cam_v != Vector2.ZERO: cam += _cam_v * dt
 	_clamp_cam()
 
 var _over_t := 0.0
@@ -439,7 +457,8 @@ func _process(dt: float) -> void:
 	world.marker_t += dt
 	var c := cam
 	if S.shake > 0.3:
-		c += Vector2(randf() - 0.5, randf() - 0.5) * S.shake
+		var t := Time.get_ticks_msec() / 1000.0
+		c += Vector2(sin(t * 67) + sin(t * 41), sin(t * 59 + 1) + sin(t * 37 + 2)) * 0.25 * S.shake
 		S.shake *= pow(0.05, dt)
 	world.position = -c.round()
 	var v := Rect2(cam, _view_size())
@@ -852,8 +871,9 @@ func do_action(a: String) -> void:
 			for b in selected():
 				if b.is_unit or b.owner != 0: continue
 				match a:
-					"evac": Combat.evacuate(S, b)
+					"evac": if not b.garrison.is_empty(): Combat.evacuate(S, b)
 					"primary":
+						if not b.def.has("produces"): continue
 						S.players[0].primary[b.def.produces] = b.id
 						Snd.play("plan")
 						notify("Asosiy bino tanlandi")

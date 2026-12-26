@@ -235,7 +235,7 @@ func _row(i: int) -> void:
 		_pick(DB.c.DIFFICULTY.values().map(func(d: Dictionary) -> String: return d.name), levels.find(q.difficulty), func(d: int) -> void: q.difficulty = levels[d], 76, "Qiyinlik", r)
 	else:
 		# ko'rinmas o'rinbosar: jamoa ustuni boshqa qatorlar bilan bir chiziqda tursin
-		var gap := _pick(DB.c.DIFFICULTY.values().map(func(d: Dictionary) -> String: return d.name), 1, Callable(), 76, "", r)
+		var gap := _pick(DB.c.DIFFICULTY.values().map(func(d: Dictionary) -> String: return d.name), 1, func(_d: int) -> void: pass, 76, "", r)
 		gap.modulate.a = 0
 		gap.disabled = true
 		gap.mouse_filter = MOUSE_FILTER_IGNORE
