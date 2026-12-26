@@ -19,7 +19,7 @@ Yoki Godot muharririda `godot/project.godot` faylini oçing.
 ## Öyin
 
 - **Tezkor jang:** 8 tagaça öyinçi (siz va kompyuterlar), jamoalar, 5 xil xarita ölçami, 3 qiyinlik darajasi, 6 xil körinişi: tong, kunduz, şom, tun, kuz va qiş.
-- **Kampaniya:** öquv maşğuloti va 6 ta missiya.
+- **Kampaniya:** öquv maşğuloti va 7 ta missiya. "Oxirgi zavod" missiyasi rolik bilan boşlanadi, törtta bosqiçi, dialoglari va tanlovi bor.
 - **Fraksiyalar:** Şimoliy Ittifoq va Qizil Qum Legioni, har birida 5 tadan koloniya va özining superquroli.
 - **Imkoniyatlar:** iqtisod va energiya, devor va minoralar, suvga quriş, tepalik va örmon taktikasi, neft va kuzatuv minoralari, buziladigan daraxt va binolar, yaxşilaşlar, robot çiqadigan maşinalar, garnizon, samolyotlar, veteranlik.
 - **Saqlaş:** 3 ta joy va avtosaqlaş.

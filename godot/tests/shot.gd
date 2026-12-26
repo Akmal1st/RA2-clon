@@ -94,6 +94,43 @@ func _menus() -> void:
 	_shot("menu_end")
 	await _press("Keyingi missiya")
 	ok(m.menu.page == "briefing", "keyingi missiya")
+	_shot("zavod_brifing")
+	await _press("Boşlaş")
+	await _wait(2.5)
+	ok(m._cut != null and m.S == null, "missiya oldi sahnasi")
+	_shot("zavod_sahna")
+	await _hit(KEY_SPACE)
+	await _wait(1.5)
+	S = m.S
+	ok(m._cut == null and S != null and S.mission.id == "zavod", "sahna o'tkazib yuborildi, missiya boshlandi")
+	ok(m.talk.visible and m.talk.busy(), "dialog oynasi")
+	await _wait(1.5)
+	_shot("zavod_dialog")
+	m.talk.clear()
+	S.mission.done[1] = true
+	S.mission.done[2] = true
+	await _wait(3.5)
+	ok(S.mission.stage == 1 and m._look == "shom" and not m._veil.visible, "bosqich almashdi, kun vaqti o'zgardi")
+	S.mission.since = S.time - 200
+	m.talk.clear()
+	await _wait(1.2)
+	for i in 6:
+		await _click(MOUSE_BUTTON_LEFT, m.talk.global_position + Vector2(40, 40))
+		await _wait(0.15)
+		if m.talk._now.has("choice"): break
+	await _wait(0.8)
+	ok(m.talk._now.has("choice"), "tanlov oynasi")
+	_shot("zavod_tanlov")
+	var tanks: int = S.entities.filter(func(e: Ent) -> bool: return e.kind == "htank" and e.owner == 0).size()
+	var opts: Array = m.talk.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.is_queued_for_deletion())
+	if opts.size() == 2: await _click(MOUSE_BUTTON_LEFT, opts[1].get_global_rect().get_center())
+	await _wait(0.4)
+	ok(S.entities.filter(func(e: Ent) -> bool: return e.kind == "htank" and e.owner == 0).size() == tanks + 1, "tanlov tugmasi: og'ir tank")
+	for i in S.mission.done.size(): if i < 8: S.mission.done[i] = true
+	S.mission.stage = 3
+	await _wait(1.8)
+	ok(m.menu.page == "end" and not m.talk.visible, "zavod g'alabasi, dialog yashirindi")
+	_shot("zavod_yakun")
 	# past oyna: masshtabsiz, oynaning o'zi kichrayadi
 	var full := get_window().size
 	get_window().size = Vector2i(960, 540)

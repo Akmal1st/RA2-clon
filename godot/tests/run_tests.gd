@@ -100,6 +100,69 @@ func _old_saves() -> void:
 	Store.dir = keep
 	ok(n >= 10, "eski saqlashlar soni: %d" % n)
 
+## Bosqichli missiya: voqealar, tanlov, artilleriya, saqlash, yutish va yutqazish
+func _stages() -> void:
+	for q: Dictionary in Campaign.data.MISSIONS:
+		for st: Dictionary in q.get("stages", []):
+			ok(Look.ALL.has(st.theme), q.id + ": bosqich mavzusi")
+			for ev: Dictionary in st.events:
+				var acts: Array = [ev] + ev.get("choice", {}).get("options", [])
+				for a: Dictionary in acts:
+					for l: Array in a.get("say", []): ok(Campaign.data.SPEAKERS.has(l[0]), q.id + ": gapiruvchi " + l[0])
+					for u: Array in a.get("units", []) + a.get("attack", []): ok(DB.c.UNITS.has(u[0]), q.id + ": birlik " + u[0])
+	var m := Campaign.get_mission("zavod")
+	var S := Sim.for_mission(m, "normal")
+	ok(Campaign.hud(S).size() == 4, "1-bosqich vazifalari: %d" % Campaign.hud(S).size())
+	ok(Campaign._tagged(S, "zavod").hp < Campaign._tagged(S, "zavod").max_hp, "bino shikastlangan holda boshlanadi")
+	_run(S, 2.1)
+	ok(S.events.any(func(e: Dictionary) -> bool: return e.type == "say" and e.who == "zuhra"), "dialog voqeasi")
+	for e in S.entities: if e.kind == "power" and e.owner == 0: e.hp = e.max_hp
+	Campaign._add_units(S, 0, [["rifle", 5]], S.starts[0].x + 2, S.starts[0].y + 9)
+	_run(S, 1.1)
+	ok(S.mission.stage == 1 and S.theme == "shom" and S.over == "", "2-bosqich boshlandi")
+	# artilleriya
+	S.mission.since = S.time - 24
+	_run(S, 2.1)
+	ok(S.strikes.size() == 1 and S.strikes[0].kind == "shell", "artilleriya nishoni")
+	var at := Vector2(S.strikes[0].x, S.strikes[0].y)
+	_run(S, 6)
+	ok(S.strikes.is_empty() and S.entities.any(func(e: Ent) -> bool: return e.owner == 0 and not e.is_unit and e.hp < e.max_hp and U.hyp(e.x - at.x, e.y - at.y) < 100), "artilleriya zarar beradi")
+	# tanlov: saqlab ochilgandan keyin ham turadi, bir marta ishlaydi
+	S.mission.since = S.time - 200
+	_run(S, 1.1)
+	ok(S.mission.choice.get("options", []).size() == 2, "tanlov taklifi")
+	var S2 := Sim.restore(bytes_to_var(var_to_bytes(S.serialize())))
+	ok(S2.mission == S.mission, "bosqich holati saqlanadi")
+	S2.close()
+	var n := Campaign.fighters(S)
+	Campaign.choose(S, 1)
+	Campaign.choose(S, 1)
+	ok(Campaign.fighters(S) == n + 1 and S.mission.choice.is_empty(), "tanlov: og'ir tank")
+	_run(S, 2)
+	ok(S.mission.choice.is_empty(), "tanlov takrorlanmaydi")
+	S.mission.since = S.time - 421
+	_run(S, 1.1)
+	ok(S.mission.stage == 2 and Campaign.hud(S).size() == 4, "3-bosqich")
+	Campaign._add_units(S, 0, [["rifle", 15]], S.starts[1].x, S.starts[1].y)
+	for e in S.entities: if e.owner == 1: e.dead = true
+	_run(S, 1.1)
+	ok(S.mission.stage == 3 and S.over == "", "4-bosqich")
+	S.mission.since = S.time - 20
+	S.players[0].stats.buildings_lost = 1
+	_run(S, 1.1)
+	ok(S.over == "win" and not S.mission.done[-1] and S.mission.done[0], "g'alaba, qo'shimcha vazifasiz")
+	Campaign.record(S)
+	S.close()
+	var it2 := Sim.for_mission(Campaign.get_mission("it2"), "normal")
+	ok(it2.mission.sent >= 15, "jo'natilgan birliklar keyingi missiyaga o'tadi")
+	it2.close()
+	S = Sim.for_mission(m, "normal")
+	Campaign._tagged(S, "zavod").dead = true
+	_run(S, 1.1)
+	ok(S.over == "loss", "zavod buzilsa mag'lubiyat")
+	S.close()
+	Store.write("campaign", {})
+
 func _campaign() -> void:
 	for g: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://tests/missions.json")):
 		var S := Sim.for_mission(Campaign.get_mission(g.id), "normal")
@@ -149,13 +212,14 @@ func _campaign() -> void:
 	var hud := Campaign.hud(S)
 	ok(S.mission.done[0] and S.mission.done[1] and not S.mission.done[2] and hud.size() == 3 and hud[2].hint != "", "o'quv: ketma-ketlik")
 	S.close()
+	_stages()
 	# Progress va statistika
 	S = Sim.for_mission(Campaign.get_mission("it1"), "hard")
 	ok(not Campaign.unlocked("it2"), "it2 boshida ochiq")
 	S.over = "win"
 	Campaign.record(S)
 	Store.record_result(S)
-	ok(Campaign.unlocked("it2") and Campaign.progress().stars.it1 == 3 and Campaign.next("it1").id == "it2" and Campaign.next("tut").id == "it1", "progress")
+	ok(Campaign.unlocked("it2") and Campaign.progress().stars.it1 == 3 and Campaign.next("it1").id == "zavod" and Campaign.unlocked("zavod") and Campaign.next("tut").id == "it1", "progress")
 	var p := Store.profile()
 	ok(p.wins == 1 and p.history.size() == 1, "statistika")
 	S.close()

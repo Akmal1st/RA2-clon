@@ -274,11 +274,15 @@ func _briefing_page() -> void:
 	_title(q.title)
 	for t: String in q.briefing: _text(t, Color("ddd3d8"), 14, 560)
 	_text("Vazifalar", Color("ffc04a"), 16)
-	for o: Dictionary in (q.objectives.slice(0, 1) if q.get("seq", false) else q.objectives): _text("• " + o.text, Color("f1e7da"), 14, 560)
+	for o: Dictionary in (q.objectives.slice(0, 1) if q.get("seq", false) else q.objectives.filter(func(x: Dictionary) -> bool: return int(x.get("stage", 0)) == 0)): _text("• Qöşimça: " + o.text if o.get("optional", false) else "• " + o.text, Color("f1e7da"), 14, 560)
 	if q.get("seq", false): _text("Keyingi vazifalar birin-ketin oçiladi", Color("978da1"), 13)
+	elif q.has("stages"): _text("%d bosqiç: keyingi vazifalar yöl-yölakay oçiladi. Qiyinlik: %s" % [q.stages.size(), DB.c.DIFFICULTY[_camp_diff].name], Color("978da1"), 13)
 	else: _text("Qiyinlik: " + DB.c.DIFFICULTY[_camp_diff].name, Color("978da1"), 13)
 	var r := _row()
 	_button("Orqaga", open.bind("campaign"), r)
+	if q.get("intro", false): _button("Rolik", func() -> void: m.play_intro(func() -> void:
+		m._start_demo()
+		open("briefing", q.id)), r)
 	_button("Boşlaş", func() -> void: m.start_mission(q.id, _camp_diff), r, true)
 
 func _pause_page() -> void:
@@ -489,6 +493,7 @@ func _end_page() -> void:
 			var st := StarRow.new(Campaign.stars_for(id, S.difficulty), 24)
 			st.size_flags_horizontal = SIZE_SHRINK_CENTER
 			_box.add_child(st)
+			for t: String in Campaign.get_mission(id).get("outro", []): _text(t, Color("ddd3d8"), 14, 520)
 	else: _title(("Barça raqiblar" if S.sides.size() > 2 else str(DB.c.FACTIONS[S.players[1].faction].name)) + " tor-mor etildi" if win else "Bazangiz vayron qilindi", 14)
 	var s := S.players[0].stats
 	_stat_grid([["Ball", S.score()], ["Vaqt", U.fmt_time(S.time)], ["Tayyorlangan birlik", s.units_built], ["Yöq qilingan duşman", s.units_killed],

@@ -203,6 +203,503 @@
    "theme": "tong"
   },
   {
+   "id": "zavod",
+   "chapter": "ittifoq",
+   "title": "Oxirgi zavod",
+   "place": "Oqtoş vodiysi, tun",
+   "seed": 4190,
+   "size": 64,
+   "side": true,
+   "intro": true,
+   "theme": "tun",
+   "briefing": [
+    "Qömondon, Oqtoş zavodi olti kundan beri qurşovda. Aloqa yöq, yordam ham bölmaydi: butun qöşin Burgut dovonida.",
+    "Zavodda bitta soğ robot va uçta dastgoh qoldi. Legion taslim bölişingizni kutyapti.",
+    "Zuhra opa: \"Bitta robot yetadi. U ikkinçisini yiğişga yordam beradi.\""
+   ],
+   "player": {
+    "credits": 2500,
+    "base": [
+     [
+      "hq",
+      0,
+      0,
+      "",
+      0.6
+     ],
+     [
+      "power",
+      -3,
+      0,
+      "",
+      0.35
+     ],
+     [
+      "power",
+      -3,
+      3,
+      "",
+      0.35
+     ],
+     [
+      "refinery",
+      0,
+      3,
+      "",
+      0.5
+     ],
+     [
+      "barracks",
+      3,
+      -1,
+      "",
+      0.6
+     ],
+     [
+      "factory",
+      3,
+      2,
+      "zavod",
+      0.5
+     ],
+     [
+      "radar",
+      -3,
+      -3,
+      "",
+      0.5
+     ],
+     [
+      "turret",
+      6,
+      4,
+      "",
+      0.6
+     ],
+     [
+      "turret",
+      4,
+      6,
+      "",
+      0.6
+     ],
+     [
+      "wall",
+      8,
+      -2
+     ],
+     [
+      "wall",
+      8,
+      -1
+     ],
+     [
+      "wall",
+      8,
+      0
+     ],
+     [
+      "wall",
+      8,
+      1
+     ],
+     [
+      "wall",
+      8,
+      2
+     ],
+     [
+      "wall",
+      8,
+      3
+     ],
+     [
+      "wall",
+      -2,
+      8
+     ],
+     [
+      "wall",
+      -1,
+      8
+     ],
+     [
+      "wall",
+      0,
+      8
+     ],
+     [
+      "wall",
+      1,
+      8
+     ],
+     [
+      "wall",
+      2,
+      8
+     ],
+     [
+      "wall",
+      3,
+      8
+     ]
+    ],
+    "units": [
+     [
+      "rifle",
+      1
+     ],
+     [
+      "engineer",
+      1
+     ]
+    ]
+   },
+   "enemy": {
+    "credits": 0,
+    "ai": "off",
+    "base": [
+     [
+      "hq",
+      0,
+      0
+     ],
+     [
+      "power",
+      -3,
+      0
+     ],
+     [
+      "power",
+      0,
+      -3
+     ],
+     [
+      "barracks",
+      -3,
+      3
+     ],
+     [
+      "factory",
+      3,
+      3
+     ],
+     [
+      "turret",
+      2,
+      6
+     ],
+     [
+      "turret",
+      6,
+      2
+     ],
+     [
+      "cannon",
+      5,
+      5
+     ]
+    ],
+    "units": [
+     [
+      "ltank",
+      2
+     ],
+     [
+      "rifle",
+      5
+     ],
+     [
+      "rocket",
+      2
+     ],
+     [
+      "grenad",
+      2
+     ]
+    ]
+   },
+   "objectives": [
+    {
+     "type": "protect",
+     "tag": "zavod",
+     "always": true,
+     "text": "Texnika zavodini saqlang"
+    },
+    {
+     "type": "fix",
+     "kind": "power",
+     "n": 2,
+     "stage": 0,
+     "text": "Ikkala elektr stansiyasini ta'mirlang",
+     "hint": "G tugmasini bosing, keyin stansiyalarni bosing."
+    },
+    {
+     "type": "train",
+     "kind": "rifle",
+     "n": 5,
+     "stage": 0,
+     "text": "Androidlarni 5 taga yetkazing"
+    },
+    {
+     "type": "survive",
+     "time": 420,
+     "stage": 1,
+     "text": "Bombardimonga çidang"
+    },
+    {
+     "type": "army",
+     "n": 15,
+     "stage": 2,
+     "text": "15 ta jangovar birlik töplang"
+    },
+    {
+     "type": "destroyAll",
+     "stage": 2,
+     "text": "Legion lagerini buzing"
+    },
+    {
+     "type": "reach",
+     "n": 6,
+     "r": 7,
+     "stage": 3,
+     "text": "Kolonnani vodiy oğziga olib çiqing",
+     "hint": "Jangovar birliklarni buzilgan lager yoniga yuboring.",
+     "wait": 16
+    },
+    {
+     "type": "noLoss",
+     "always": true,
+     "optional": true,
+     "text": "heç bir binoni yöqotmang"
+    }
+   ],
+   "stages": [
+    {
+     "theme": "tun",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "zuhra",
+         "Avval çiroq. Qoronğida dastgoh yurmaydi."
+        ],
+        [
+         "zuhra",
+         "Keyin robotlar. Legion hali tegmayapti, bu vaqt bizga kerak."
+        ]
+       ]
+      },
+      {
+       "at": 75,
+       "say": [
+        [
+         "tursun",
+         "Zavodni butun topşiring, ustalar omon qoladi. Öylab köring."
+        ],
+        [
+         "zuhra",
+         "Öylayapmiz, polkovnik. Şoşiltirmang."
+        ]
+       ]
+      },
+      {
+       "at": 240,
+       "every": 80,
+       "n": 6,
+       "attack": [
+        [
+         "rifle",
+         2
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "theme": "shom",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "tursun",
+         "Demak, vaqtni çözibsiz. Tomini oçing ularning!"
+        ],
+        [
+         "zuhra",
+         "Beşta robot bor endi. Kelaversin."
+        ]
+       ]
+      },
+      {
+       "at": 25,
+       "every": 50,
+       "n": 8,
+       "shell": {
+        "delay": 5,
+        "dmg": 110
+       }
+      },
+      {
+       "at": 45,
+       "every": 90,
+       "n": 4,
+       "attack": [
+        [
+         "rifle",
+         3
+        ],
+        [
+         "grenad",
+         1
+        ]
+       ]
+      },
+      {
+       "at": 75,
+       "attack": [
+        [
+         "rifle",
+         1
+        ]
+       ],
+       "say": [
+        [
+         "zuhra",
+         "Har zarbadan keyin buzilganini ta'mirlang. Dastgoh töxtamasin."
+        ]
+       ]
+      },
+      {
+       "at": 200,
+       "say": [
+        [
+         "zuhra",
+         "Omborda bitta oğir tank uçun temir bor. Yo zavod tomini yopamiz, yo tank yiğamiz."
+        ]
+       ],
+       "choice": {
+        "text": "Oxirgi temirni nimaga işlatamiz?",
+        "options": [
+         {
+          "text": "Zavod tomini yopiş",
+          "hint": "Texnika zavodining HP si töliq tiklanadi",
+          "heal": "zavod",
+          "say": [
+           [
+            "zuhra",
+            "Töğri. Tom butun bölsa, işlayveramiz."
+           ]
+          ]
+         },
+         {
+          "text": "Oğir tank yiğiş",
+          "hint": "Darhol bitta Oğir tank çiqadi",
+          "units": [
+           [
+            "htank",
+            1
+           ]
+          ],
+          "near": "zavod",
+          "say": [
+           [
+            "zuhra",
+            "Töğri. Zirh devorda emas, yurganda foydaliroq."
+           ]
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "at": 260,
+       "every": 80,
+       "n": 2,
+       "attack": [
+        [
+         "ltank",
+         1
+        ],
+        [
+         "rifle",
+         1
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "theme": "kun",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "sabo",
+         "Bu kim? Oqtoş? Biz sizlarni... Keçiring. Neçta robotingiz bor?"
+        ],
+        [
+         "zuhra",
+         "Sanab ulgurmayapmiz, general."
+        ],
+        [
+         "sabo",
+         "Dovonda ahvol oğir. Yordam yubora olmayman."
+        ],
+        [
+         "zuhra",
+         "Biz yordam söramayapmiz. Yordam yuboryapmiz."
+        ]
+       ]
+      },
+      {
+       "at": 70,
+       "every": 90,
+       "n": 4,
+       "attack": [
+        [
+         "rifle",
+         2
+        ],
+        [
+         "ltank",
+         1
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "theme": "tong",
+     "events": [
+      {
+       "at": 1,
+       "say": [
+        [
+         "tursun",
+         "Bitta robotdan boşlaşgan edi. Bittadan."
+        ],
+        [
+         "zuhra",
+         "Töxtang. Yelkasiga tamğani bosaylik."
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "outro": [
+    "Askar: \"General, yangi robotlar keldi. Yelkasida yozuvi bor: Temir Vodiyda yasalgan.\"",
+    "General Sabo: \"Xaritada bunday joy yöq.\"",
+    "Askar: \"Endi bor, general.\""
+   ],
+   "lose": "base",
+   "faction": 0
+  },
+  {
    "id": "it2",
    "chapter": "ittifoq",
    "title": "Dovonni uşlab tur",
@@ -371,7 +868,8 @@
    ],
    "lose": "base",
    "faction": 0,
-   "theme": "shom"
+   "theme": "shom",
+   "carry": "zavod"
   },
   {
    "id": "it3",
@@ -961,5 +1459,31 @@
    "faction": 1,
    "theme": "qish"
   }
- ]
+ ],
+ "SPEAKERS": {
+  "zuhra": {
+   "name": "Zuhra opa",
+   "role": "zavod ustaboşisi",
+   "faction": 0,
+   "pic": "factory"
+  },
+  "sabo": {
+   "name": "General Sabo",
+   "role": "Şimoliy Ittifoq",
+   "faction": 0,
+   "pic": "hq"
+  },
+  "tursun": {
+   "name": "Polkovnik Tursun",
+   "role": "Qizil Qum Legioni",
+   "faction": 1,
+   "pic": "htank"
+  },
+  "askar": {
+   "name": "Askar",
+   "role": "Burgut dovoni",
+   "faction": 0,
+   "pic": "rifle"
+  }
+ }
 }

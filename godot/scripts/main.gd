@@ -44,6 +44,10 @@ var _pause := Label.new()
 var _obj_box := PanelContainer.new()
 var _radar := Minimap.new()       # katta radar (M)
 var _drag_to := Vector2.ZERO
+var talk := Talk.new()            # missiya dialoglari
+var _veil := ColorRect.new()      # bosqich almashganda (kun vaqti) qora parda
+var _look := ""                   # ekrandagi kun vaqti
+var _cut: Cutscene
 var _roster := Control.new()      # uch va undan ko'p tomonli jangda ishtirokchilar ro'yxati
 var _auto_t := 60.0
 
@@ -76,6 +80,14 @@ func _ready() -> void:
 	ui.add_child(_roster)
 	ui.add_child(hud)
 	ui.move_child(top, -1)   # xabarlar bosilsin: guruhlar qatori ustida
+	_veil.color = Color("08070b")
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.visible = false
+	ui.add_child(_veil)
+	ui.move_child(_veil, 1)   # xarita ustida, panel va dialoglar ostida
+	ui.add_child(talk)
+	talk.chosen.connect(func(i: int) -> void: if S: Campaign.choose(S, i))
 	hud.group_clicked.connect(func(k: int) -> void: _group(k, false, false))
 	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause.text = "PAUZA  ·  P: davom etiş"
@@ -196,6 +208,37 @@ func new_battle(seed_: int, size: int, list: Array, theme := "kun") -> void:
 	notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring")
 
 func start_mission(id: String, difficulty: String) -> void:
+	# sahna birinchi safar o'zi ko'rsatiladi, keyin faqat brifingdagi tugma bilan
+	var seen: Array = settings.get("intros", [])
+	if Campaign.get_mission(id).get("intro", false) and not seen.has(id):
+		settings.intros = seen + [id]
+		Store.write("settings", settings)
+		play_intro(_begin_mission.bind(id, difficulty))
+	else: _begin_mission(id, difficulty)
+
+## Missiya oldi sahnasi; tugagach (yoki o'tkazib yuborilgach) then chaqiriladi
+func play_intro(then: Callable) -> void:
+	_stop_demo()
+	Store.flush()
+	if S: S.close()
+	S = null
+	hud.start(null)
+	talk.clear()
+	side.visible = false
+	_radar.visible = false
+	_obj_box.visible = false
+	_pause.visible = false
+	world.stop()
+	hide_menu()
+	_cut = Cutscene.new()
+	_cut.quality = settings.gfx
+	_cut.done.connect(func() -> void:
+		_cut.queue_free()
+		_cut = null
+		then.call())
+	add_child(_cut)
+
+func _begin_mission(id: String, difficulty: String) -> void:
 	start_sim(Sim.for_mission(Campaign.get_mission(id), difficulty))
 
 func load_slot(slot: String) -> bool:
@@ -223,6 +266,11 @@ func start_sim(sim: Sim) -> void:
 	_cancel_modes()
 	_drag = Vector2.INF
 	world.start(S)
+	_look = S.theme
+	_veil.visible = false
+	_veil.color.a = 0
+	talk.clear()
+	talk.faction = S.faction
 	side.start(S)
 	_radar.start(S)
 	_radar.visible = false
@@ -246,6 +294,8 @@ func quit_to_menu() -> void:
 	if S: S.close()
 	S = null
 	hud.start(null)
+	talk.clear()
+	_veil.visible = false
 	side.visible = false
 	_radar.visible = false
 	_obj_box.visible = false
@@ -368,6 +418,7 @@ func _process(dt: float) -> void:
 	if S == null:
 		_run_demo(dt)
 		return
+	_scenery(dt)
 	if not menu.visible:
 		_move_cam(dt)
 		if not paused: _run(dt)
@@ -408,8 +459,27 @@ func _process(dt: float) -> void:
 		_radar.no_radar = side.mini.no_radar
 		_radar.no_power = side.mini.no_power
 		_refresh_objectives()
+		talk.offer(S.mission.get("choice", {}))
 		_roster.visible = not menu.visible and S.sides.size() > 2
 		_roster.queue_redraw()
+
+## Missiya bosqichi kun vaqtini almashtirsa: ekran qorayadi, yer yangidan chiziladi va asta ochiladi
+func _scenery(dt: float) -> void:
+	talk.held = menu.visible
+	talk.position = Vector2(floorf((_view_size().x - talk.size.x) / 2), get_viewport().get_visible_rect().size.y - talk.size.y - 58)
+	if _look != S.theme:
+		_veil.visible = true
+		_veil.color.a = minf(1, _veil.color.a + dt * 2.5)
+		if _veil.color.a < 1: return
+		_look = S.theme
+		var chosen := world.selected.duplicate()
+		world.start(S)
+		world.selected.assign(chosen)
+		side.mini.start(S)
+		_radar.start(S)
+	elif _veil.visible and world.terrain.done():
+		_veil.color.a = maxf(0, _veil.color.a - dt * 1.2)
+		_veil.visible = _veil.color.a > 0
 
 ## Menyu foni: tayyor bazali kichik xarita, kamera ustida asta aylanadi
 func _start_demo() -> void:
@@ -477,6 +547,9 @@ func _run(dt: float) -> void:
 		_acc = minf(_acc + dt * settings.speed, U.TICK)
 	else: _advance(S, dt * settings.speed, 10)
 	for ev in S.events:
+		if ev.type == "say":
+			talk.say(ev.who, ev.text)
+			continue
 		notify(ev.text, Color("ff8a6a") if ev.type == "alert" else Color("9cff9c") if ev.type == "ready" else Color("f1e7da"), Vector2(ev.get("x", INF), ev.get("y", INF)))
 		if ev.get("x", INF) != INF:
 			last_event = Vector2(ev.x, ev.y)
@@ -879,6 +952,9 @@ func _escape() -> void:
 	elif S and not _cancel_modes(): show_menu()
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if _cut:
+		if (ev is InputEventKey and not ev.echo or ev is InputEventMouseButton) and ev.pressed: _cut.stop()
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		_escape()
 		return

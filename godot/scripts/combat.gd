@@ -523,20 +523,22 @@ static func update_strikes(S: Sim, dt: float) -> void:
 		k.t += dt
 		if k.t < k.delay or k.done: continue
 		k.done = true
+		var shell: bool = k.kind == "shell"   # missiyadagi artilleriya o'qi: kichik, tumanga qaramaydi
 		var r: float = k.radius * T
 		for e in S.entities:
-			if e.dead or (e.owner != 2 and not S.is_enemy(e.owner, k.owner)) or not S.seen_by(k.owner, e): continue
+			if e.dead or (e.owner != 2 and not S.is_enemy(e.owner, k.owner)) or not shell and not S.seen_by(k.owner, e): continue
 			var d := _blast_dist(k.x, k.y, e)
 			if d < r: damage(S, e, k.dmg * (1 - d / r * 0.55), "super", null, k.owner, Vector2(k.x, k.y))
 		S.hurt_wood(k.x, k.y, r, k.dmg, 0.55)
-		for i in 16:
+		for i in 5 if shell else 16:
 			var a := randf() * TAU
 			var rr := randf() * r
 			S.fx("exp", k.x + cos(a) * rr, k.y + sin(a) * rr, 0.9, 22 + randf() * 20, 0, -randf() * 0.5)
 		S.fx("shock", k.x, k.y, 1.2, r * 1.4)
 		S.fx("scorch", k.x, k.y, 60, r * 0.8)
-		S.sound("nuke")
-		S.shake = 14
+		if shell: S.sound("bigboom", k.x, k.y)
+		else: S.sound("nuke")
+		S.shake = 6 if shell else 14
 	S.strikes = S.strikes.filter(func(k: Dictionary) -> bool: return k.t < k.delay + 0.1)
 
 ## Buzilgan ko'prik yonida 20 soniya turgan muhandis uni tiklaydi

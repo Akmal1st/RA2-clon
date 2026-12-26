@@ -196,6 +196,7 @@ def new_air(v): d = 1.0; return mix(d, (0, 0.7, turbine(d, line(d, (0, 250), (1.
 # ---------- Interfeys ----------
 def click(v): return mix(0.09, (0, 1.0, tick(2300)), (0.045, 0.5, tick(1700)))
 def tab(v): return mix(0.1, (0, 0.7, noise(0.05, 600, 3000) * fade(0.05, 0.02, 0.02)), (0.045, 0.9, tick(1500)))
+def talk(v): return mix(0.24, (0, 0.6, noise(0.07, 900, 3600) * fade(0.07, 0.004, 0.03)), (0.05, 0.35, note(1320, 0.07, 0.03, 0.3)), (0.1, 0.5, noise(0.13, 700, 2600) * fade(0.13, 0.02, 0.1)))   # ratsiya ochildi
 def queue(v): return mix(0.26, (0, 0.9, tick(1900)), (0.03, 0.5, servo(0.14, 240, 620)), (0.15, 0.7, clank(0.1, 900, 0.018)))
 def cancel(v): return mix(0.26, (0, 0.9, tick(1900)), (0.03, 0.5, servo(0.18, 560, 180)), (0.17, 0.5, thump(0.08, 190, 90, 0.02)))
 def plan(v): return mix(0.3, (0, 0.8, noise(0.16, 1800, 7000) * fade(0.16, 0.09, 0.05)), (0.15, 0.6, note(1175, 0.14, 0.03, 0.2)))
@@ -241,7 +242,7 @@ LEVEL = {
     'orbital': (1, -20), 'launch': (1, -18), 'armed': (1, -21),
     'build': (1, -22), 'wall': (1, -24), 'deploy': (1, -21), 'bridge': (1, -23), 'repair': (1, -26), 'sell': (1, -23), 'cash': (1, -28), 'unload': (3, -31), 'capture': (1, -23), 'enter': (1, -25), 'leave': (1, -25), 'takeoff': (1, -24), 'land': (1, -26), 'cloak': (1, -28),
     'rank': (1, -24), 'research': (1, -25), 'upgrade': (1, -22), 'ready': (1, -22), 'goal': (1, -21), 'new_bot': (1, -27), 'new_veh': (1, -27), 'new_ship': (1, -27), 'new_air': (1, -28),
-    'click': (1, -30), 'tab': (1, -31), 'queue': (1, -28), 'cancel': (1, -28), 'plan': (1, -29), 'error': (1, -26), 'aim': (1, -27), 'stop': (1, -26), 'hold': (1, -25), 'safety': (1, -27), 'march': (1, -26), 'alert': (1, -21), 'win': (1, -18), 'lose': (1, -18),
+    'click': (1, -30), 'tab': (1, -31), 'talk': (1, -30), 'queue': (1, -28), 'cancel': (1, -28), 'plan': (1, -29), 'error': (1, -26), 'aim': (1, -27), 'stop': (1, -26), 'hold': (1, -25), 'safety': (1, -27), 'march': (1, -26), 'alert': (1, -21), 'win': (1, -18), 'lose': (1, -18),
     'sel_bot': (2, -27), 'sel_veh': (2, -26), 'sel_ship': (1, -26), 'sel_air': (1, -28), 'go_bot': (2, -26), 'go_veh': (2, -25), 'go_ship': (1, -26), 'go_air': (1, -27), 'att_bot': (1, -26), 'att_veh': (1, -25), 'att_ship': (1, -25), 'att_air': (1, -27),
     'sel_bld': (1, -27), 'sel_power': (1, -28), 'sel_prod': (1, -26), 'sel_ore': (1, -28), 'sel_radar': (1, -27), 'sel_guard': (1, -27),
 }
