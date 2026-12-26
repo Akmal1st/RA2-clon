@@ -213,7 +213,7 @@ func _target(from: Vector2, naval := false) -> Vector2:
 	var bd := 1e9
 	for e in S.entities:
 		if not S.is_enemy(e.owner, me) or e.dead or e.is_air() or e.kind == "wall" or not _known(e): continue
-		if naval and not _near_water(e.x, e.y, 4): continue
+		if naval and not _near_water(e.x, e.y, 5 if _sea() else 4): continue
 		var d := U.hyp(e.x - from.x, e.y - from.y) + (300.0 if e.is_unit else 0.0)
 		if d < bd:
 			bd = d
@@ -324,6 +324,7 @@ func _think_base(p: Player, army: Array[Ent], harvesters: int, bpos: Vector2) ->
 		_towers(army)
 
 func _think_extra(p: Player, army: Array[Ent], bpos: Vector2, home: Vector2) -> void:
+	if _sea(): _sail(bpos)
 	if smart() and tactics:
 		_crews(army, bpos)
 		_air(army)
@@ -437,6 +438,7 @@ func _build(p: Player, cat: String, hq: Ent, base: Vector2, home: Vector2) -> vo
 		if cat == "defense" and smart() and c.get(names.AA, 0) < _aa_need() and S.time >= skip.get(names.AA, 0) and Economy.blocked(S, me, names.AA) == "":
 			next = names.AA
 			_use("aa")
+		elif cat == "building" and _sea() and c.has("turret") and not c.has("shipyard") and p.stats.harvested > 2500 and S.time >= skip.get("shipyard", 0) and Economy.blocked(S, me, "shipyard") == "": next = "shipyard"
 		else: for step in (SMART_PLAN if smart() else PLAN):
 			var k: String = names.get(step[0], step[0])
 			if Economy.cat_of(k) != cat or S.time < skip.get(k, 0): continue
@@ -544,13 +546,82 @@ func _train(p: Player, harvesters: int) -> void:
 		var first: bool = smart() and tech and not made.has(planes[0]) and _can(planes[0])   # o'z samolyotini hech bo'lmasa bir marta sinaydi
 		if first: k = planes[0]
 		if Economy.enqueue(S, me, k if first or (tech and randf() < 0.5 and _can(k)) else "heli"): made[k] = true
-	if c.has("shipyard") and p.queues.naval.list.is_empty() and p.credits > 1200 and randf() < 0.4:
+	if c.has("shipyard") and _sea() and _fleet().size() < mini(FLEET_MAX, 2 + int(S.time / 150)):
+		if p.queues.naval.list.is_empty() and p.credits > 500 + reserve: _sea_ship(p, c)
+	elif c.has("shipyard") and p.queues.naval.list.is_empty() and p.credits > 1200 and randf() < 0.4:
 		var ships: Array[String] = ["gunboat"]
 		if c.has("radar"): ships.append("destroyer")
 		if tech: ships.append("cruiser" if f == 0 else "sub")
 		var ship: String = ships.pick_random()
 		if smart() and tech and not made.has(ships[-1]): ship = ships[-1]
 		if Economy.enqueue(S, me, ship): made[ship] = true
+
+# ---------- Dengiz xaritasi (yarim orol): flot ----------
+const FLEET_MAX := 7
+var _raid_t := 0.0        # flot keyingi yurishi
+var _coast := {}          # dushman raqami -> uning bazasi yaqinidagi suv
+
+## Dengizli xarita: raqib ertaroq Kema zavodi quradi va flotni alohida boshqaradi. Boshqa xaritalarda eski mantiq
+func _sea() -> bool:
+	return S.gen == 6 and _water == 1 and _can_use("sea")
+
+func _fleet() -> Array[Ent]:
+	return S.entities.filter(func(e: Ent) -> bool: return e.owner == me and e.naval and e.is_unit and not e.dead)
+
+func _sea_ship(p: Player, c: Dictionary) -> void:
+	var ships: Array[String] = ["gunboat"]
+	if _can("destroyer"): ships.append_array(["destroyer", "destroyer"])   # qirg'oqdagi binolarni uzoqdan uradi
+	var own := "cruiser" if p.faction == 0 else "sub"
+	if _can(own) and (own == "sub" or enemy.keys().any(func(k: String) -> bool: return DB.units[k].get("air", false))): ships.append(own)
+	var ship := _pick(ships)
+	if Economy.enqueue(S, me, ship):
+		made[ship] = true
+		_use("sea")
+
+## Dushman bazasiga eng yaqin suv (bo'lmasa INF)
+func _shore(p: int) -> Vector2:
+	if not _coast.has(p):
+		var h: Vector2i = S.starts[p]
+		var best := Vector2.INF
+		var bd := 1e9
+		for y in range(maxi(1, h.y - 18), mini(S.H - 1, h.y + 19)):
+			for x in range(maxi(1, h.x - 18), mini(S.W - 1, h.x + 19)):
+				var d := U.hyp(x - h.x, y - h.y)
+				if d < bd and S.terrain[y * S.W + x] == U.Ter.WATER and S._open_water(x, y, 1, 1) >= Sim.YARD_WATER:
+					bd = d
+					best = Vector2(x + 0.5, y + 0.5) * T
+		_coast[p] = best
+	return _coast[p]
+
+## Flot: bazani dengizdan himoya qiladi, yetarli bo'lsa birga yurishga chiqadi, shikastlangani zavod yoniga qaytadi
+func _sail(base: Vector2) -> void:
+	if mode == "defend": return
+	var yard := _built("shipyard")
+	var ready_: Array[Ent] = []
+	var strike: Array[Ent] = []
+	for u in _fleet():
+		if u.wave:
+			if u.hp < u.max_hp * 0.35 and yard:
+				u.wave = false
+				var back := S.path.nearest_free(int(yard.x / T), int(yard.y / T), int(u.x / T), int(u.y / T), 8, Pathfinder.WATER)
+				if back.x >= 0: S.order_move(u, back.x * T + T / 2.0, back.y * T + T / 2.0)
+			else: strike.append(u)
+		elif u.hp >= u.max_hp * 0.35 and u.order == "idle" and u.target == 0: ready_.append(u)
+	if S.time - attacked_t < 4 and _near_water(attacked.x, attacked.y, 6):
+		for u in ready_: if U.hyp(u.x - attacked.x, u.y - attacked.y) < T * 26: S.order_move(u, attacked.x, attacked.y, true)
+		return
+	for u in strike:
+		if u.order != "idle" or u.target != 0: continue
+		var t := _target(Vector2(u.x, u.y), true)
+		if t == Vector2.INF or U.hyp(t.x - u.x, t.y - u.y) <= T * 2: t = _shore(foe)
+		if t != Vector2.INF and U.hyp(t.x - u.x, t.y - u.y) > T * 3: S.order_move(u, t.x, t.y, true)
+		else: u.wave = false
+	if ready_.size() < (2 if S.time > _raid_t + 90 else 3) or S.time < _raid_t: return
+	var t := _target(Vector2(ready_[0].x, ready_[0].y), true)
+	if t == Vector2.INF: t = _shore(foe)
+	if t == Vector2.INF: return
+	_send(ready_, t)
+	_raid_t = S.time + 60
 
 ## Superqurol: o'yinchining eng zich to'plamiga
 func _super() -> void:
@@ -653,7 +724,7 @@ func _army(p: Player, army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 				S.order_move(u, (s.tx + s.w / 2.0) * T + (randf() - 0.5) * T * 3, (s.ty + s.h + 1.5) * T)
 			elif u.retreat and (u.hp >= u.max_hp * 0.9 or s == null): u.retreat = false
 			if u.retreat: continue
-		if guards.has(u.id): continue
+		if guards.has(u.id) or (u.naval and _sea()): continue
 		if u.wave:
 			# Hujumdagi birliklarga yangi nishon
 			if u.order == "idle" and u.target == 0:
@@ -670,7 +741,7 @@ func _army(p: Player, army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 		idle.append(u)
 		if u.order == "idle" and u.target == 0 and U.hyp(u.x - gather.x, u.y - gather.y) > T * 5:
 			S.order_move(u, gather.x + (randf() - 0.5) * T * 4, gather.y + (randf() - 0.5) * T * 4, true)
-	if not ships.is_empty() and S.time >= next_wave - 1:
+	if not ships.is_empty() and S.time >= next_wave - 1 and not _sea():
 		var t := _target(Vector2(ships[0].x, ships[0].y), true)
 		if t != Vector2.INF: _send(ships, t)
 	if mode != "defend" and S.time >= next_wave and idle.size() >= wave_size:
@@ -1001,6 +1072,7 @@ func _smart_army(army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 			elif u.retreat and (u.hp >= u.max_hp * 0.9 or s == null): u.retreat = false
 			if u.retreat: continue
 		if guards.has(u.id) or raid.has(u.id) or u.plane or u.id == patroller: continue
+		if u.naval and _sea(): continue
 		if u.naval:
 			if u.wave:
 				if u.order == "idle" and u.target == 0:
@@ -1019,7 +1091,7 @@ func _smart_army(army: Array[Ent], base: Vector2, gather: Vector2) -> void:
 		if u.order == "idle" and u.target == 0 and U.hyp(u.x - gather.x, u.y - gather.y) > T * 5:
 			S.order_move(u, gather.x + (randf() - 0.5) * T * 4, gather.y + (randf() - 0.5) * T * 4, true)
 	if not wave.is_empty(): _lead(wave, center / wave.size(), gather)
-	if not ships.is_empty() and S.time >= next_wave - 1:
+	if not ships.is_empty() and S.time >= next_wave - 1 and not _sea():
 		var t := _target(Vector2(ships[0].x, ships[0].y), true)
 		if t != Vector2.INF: _send(ships, t)
 	if mode == "defend" or S.time < next_wave or idle.size() < wave_size: return

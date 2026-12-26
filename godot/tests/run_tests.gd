@@ -908,7 +908,34 @@ func _wood() -> void:
 	ok(count.call(S) < was and S.ai.used.get("wood", 0) > 0, "raqib daraxt kesmadi")
 	S.close()
 
+## Yarim orol: raqib vaqtida Kema zavodi quradi, floti yurishga chiqadi; vodiyda va oson darajada bu mantiq ishlamaydi
+func _sea_ai() -> void:
+	seed(5)
+	var S := Sim.new(8, 64, 0, "normal", "", "", true, true, 6)
+	S.players[1].credits = 9000
+	S.players[1].stats.harvested = 3000
+	# o'yinchi bazasi buzilmaydi: aks holda o'yin flot yig'ilguncha tugab qoladi
+	for e in S.entities: if e.owner == 0 and not e.is_unit:
+		e.max_hp = 1e8
+		e.hp = 1e8
+	var yard := 0.0
+	var sailed := false
+	while S.time < 420 and not sailed and S.over == "":
+		S.step(0.1)
+		S.events.clear()
+		S.sounds.clear()
+		if yard == 0 and S.ai._find("shipyard"): yard = S.time
+		for u in S.ai._fleet(): sailed = sailed or u.wave
+	ok(yard > 0 and yard < 300, "yarim orolda Kema zavodi: %d s" % yard)
+	ok(sailed, "yarim orolda flot yurishga chiqmadi (%d s, kema %d)" % [S.time, S.ai._fleet().size()])
+	ok(S.ai._shore(0) != Vector2.INF, "dushman bazasi yaqinidagi suv")
+	for q: Array in [["normal", 3], ["easy", 6]]:
+		var X := Sim.new(8, 64, 0, q[0], "", "", true, true, q[1])
+		X.ai._water = 1
+		ok(not X.ai._sea(), "flot mantig'i faqat yarim orolda: %s %d" % q)
+
 func _aiuse() -> void:
+	_sea_ai()
 	var S := Sim.new(777, 64, 1, "normal", "", "")
 	var ai := S.ai
 	var hq := S.starts[1]

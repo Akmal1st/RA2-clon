@@ -100,6 +100,14 @@ int kind_at(vec2 w) {
 	int t = type_at(warp(w));
 	return t == 5 ? type_at(w) : t;
 }
+// Orqa va yon chetgacha masofa (piksel, 9 — uzoq): devori ko'rinmaydigan jarlik tosh qirra bo'lib ajralib tursin
+float back_edge(vec2 w, float h0) {
+	for (float q = 1.0; q <= 8.0; q += 1.0) {
+		if (h0 - he_at(w - vec2(q)) >= 0.75) return q;
+		if (h0 - he_at(w + vec2(q, -q) * 0.5) >= 0.75 || h0 - he_at(w + vec2(-q, q) * 0.5) >= 0.75) return q;
+	}
+	return 9.0;
+}
 float hash(int x, int y, int s) {
 	uint h = uint(x) * 374761393u + uint(y) * 668265263u + uint(s) * 2246822519u;
 	h = (h ^ (h >> 13u)) * 1274126177u;
@@ -373,12 +381,21 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 			bool edge = abs(he_at(w + vec2(0.7)) - h0) >= 0.75 || abs(he_at(w - vec2(0.7)) - h0) >= 0.75 || abs(he_at(w + sx) - h0) >= 0.75 || abs(he_at(w - sx) - h0) >= 0.75;
 			if (sl == 0 && t != 2) {
 				// chetda yer yorib chiqqan toshlar
-				float oc = hash(int(floor(s.x / 7.0)), int(floor(s.y / 5.0)), 95);
+				// (qatorlar har xil surilgan, toshlar ustma-ust terilib qolmaydi)
+				float orow = floor(s.y / 5.0), osx = s.x + 7.0 * hash(int(orow), 6, 97);
+				float oc = hash(int(floor(osx / 7.0)), int(orow), 95), od = hash(int(floor(osx / 7.0)), int(orow), 98);
 				bool brink = h0 - he_at(w + vec2(5.0)) >= 0.75 || h0 - he_at(w - vec2(5.0)) >= 0.75 || h0 - he_at(w + vec2(4.0, -4.0)) >= 0.75 || h0 - he_at(w + vec2(-4.0, 4.0)) >= 0.75;
-				vec2 of = (fract(s / vec2(7.0, 5.0)) - 0.5) * vec2(7.0, 5.0);
-				float ol = length(of / vec2(3.4, 2.4));
+				vec2 of = (fract(vec2(osx, s.y) / vec2(7.0, 5.0)) - 0.5) * vec2(7.0, 5.0);
+				float ol = length(of / (vec2(3.4, 2.4) * (0.6 + 0.4 * od)));
+				float be = back_edge(w, h0), wide = 3.6 + 3.0 * b.g;
 				if (edge) col = mix(col, ink, 0.4);
-				if (brink && oc < 0.34 && ol < 1.0) col = mix(wall_l, rock[2], 0.5) * (ol > 0.78 ? 0.5 : of.y < -0.3 ? 1.22 : 0.92);
+				if (!edge && be <= wide) {
+					// tosh qirra: tepasi yorug', ichki cheti to'q, ora-orada yoriq
+					float cr = hash(int(floor((s.x + s.y * 0.6 + a.b * 9.0) / 6.0)), 7, 96), gp = hash(p.x, p.y, 99);
+					vec3 st = mix(wall_l, rock[2], 0.45) * (0.86 + 0.26 * cr) * (gp > 0.9 ? 1.1 : gp < 0.1 ? 0.88 : 1.0);
+					col = be < 2.0 ? st * 1.16 : wide - be < 1.0 ? mix(st, ink, 0.45) : fract((s.x + s.y * 0.6 + a.b * 9.0) / 6.0) < 0.14 ? st * 0.68 : st;
+				}
+				else if (brink && oc < 0.26 && ol < 1.0) col = mix(wall_l, rock[2], 0.5) * (ol > 0.78 ? 0.5 : of.y < -0.3 ? 1.22 : 0.92);
 				else if (edge) {}
 				else if (drip > 0.0 && (h0 - he_at(w + vec2(3.0)) >= 0.75 || h0 - he_at(w + vec2(5.0)) >= 0.75)) col = mix(rim, grass[2], 0.4);
 				else if (h0 - he_at(w - vec2(2.6)) >= 0.75 || h0 - he_at(w + vec2(2.0, -2.0)) >= 0.75 || h0 - he_at(w + vec2(-2.0, 2.0)) >= 0.75) col = mix(col, rim, 0.3);   // orqa va yon chet
