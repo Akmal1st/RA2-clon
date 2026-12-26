@@ -1198,14 +1198,17 @@ func _crew() -> void:
 
 ## Yangi xarita generatori qoidalari (map_gen2.gd)
 func _maps() -> void:
-	for size: int in [48, 64, 80]:
+	for kind: Array in [[48, 3], [64, 3], [80, 3], [48, 4], [64, 4], [48, 5], [64, 5], [48, 6], [64, 6]]:
+		var size: int = kind[0]
+		var gen: int = kind[1]   # 3 — vodiy, 4 — cho'l, 5 — qish, 6 — yarim orol
 		var sum := [0, 0, 0, 0, 0]
 		var slow := 0
 		for seed_ in range(1, 21):
 			var t0 := Time.get_ticks_msec()
-			var m := MapGen2.new(seed_ * 37, size)
+			var m := MapGen3.new(seed_ * 37, size, true, gen) if gen == 6 else MapGen2.new(seed_ * 37, size, true, gen)
 			slow = maxi(slow, Time.get_ticks_msec() - t0)
-			var n := "xarita %d/%d: " % [seed_ * 37, size]
+			var n := "xarita %d/%s: " % [seed_ * 37, kind]
+			var wet := 0
 			var seen: PackedByteArray = m._reach(m._at(m.starts[0]))[1]
 			ok(seen[m._at(m.starts[1])] == 1, n + "bazalar bog'lanmagan")
 			for w in m.wells: ok(seen[w] == 1 and m.ore[w] > 0, n + "konga yo'l yo'q")
@@ -1213,11 +1216,13 @@ func _maps() -> void:
 			var open := 0
 			var got := 0
 			for i in m.N:
-				var j := m.N - 1 - i
+				var j := m._mir(i)
 				if m.terrain[i] != m.terrain[j] or m.height[i] != m.height[j] or m.ramp[i] != m.ramp[j] or m.ore[i] != m.ore[j]: bad["simmetriya"] = i
 				if m.terrain[i] == U.Ter.EDGE: continue
 				var x := i % m.W
 				var y := i / m.W
+				if m.ice[i] and (m.terrain[i] != U.Ter.GRASS or m.ore[i] > 0 or m.ice[j] != 1): bad["muz"] = i
+				wet += int(m.ice[i] == 1 or (gen in [4, 6] and m.terrain[i] == U.Ter.WATER))
 				if m.terrain[i] < 2:
 					open += 1
 					got += seen[i]
@@ -1233,10 +1238,12 @@ func _maps() -> void:
 					var q := [m.height[i], m.height[i + 1], m.height[i + m.W], m.height[i + m.W + 1]]
 					if q[0] == q[3] and q[1] == q[2] and q[0] != q[1] and m.terrain[i + 1] != U.Ter.EDGE and m.terrain[i + m.W] != U.Ter.EDGE and m.terrain[i + m.W + 1] != U.Ter.EDGE: bad["burchak"] = i
 			ok(bad.is_empty(), n + str(bad))
+			if gen > 3: ok(wet > size * size / 100, n + ("voha yo'q" if gen == 4 else "muz yo'q" if gen == 5 else "dengiz yo'q"))
+			if gen == 6: _peninsula(m, n)
 			ok(got > open * 0.93, n + "yetib bo'lmaydigan yer %d%%" % (100 - got * 100 / open))
-			ok(m.bridges.size() > 0 or size == 48, n + "ko'prik yo'q")
+			ok(m.bridges.size() > 0 or size == 48 or gen > 3, n + "ko'prik yo'q")
 		var all: int = sum[0] + sum[1] + sum[2] + sum[4]
-		print("xarita %d: suv %d%%, tepalik %d%%, pastlik %d%%, qiyalik kataklari o'rtacha %d, eng sekin %d ms" % [size, sum[0] * 100 / all, sum[1] * 100 / all, sum[2] * 100 / all, sum[3] / 20, slow])
+		print("xarita %s: suv %d%%, tepalik %d%%, pastlik %d%%, qiyalik kataklari o'rtacha %d, eng sekin %d ms" % [kind, sum[0] * 100 / all, sum[1] * 100 / all, sum[2] * 100 / all, sum[3] / 20, slow])
 	# generator raqami saqlanadi, eski saqlash eski xaritada ochiladi
 	var S := Sim.new(5, 48)
 	var d := S.serialize()
@@ -1246,15 +1253,49 @@ func _maps() -> void:
 	var S3 := Sim.restore(d)
 	ok(S3.gen == 1 and S3.terrain != S.terrain, "eski saqlash")
 	for q: Sim in [S, S2, S3]: q.close()
+	# muz: yuriladi, lekin qurib bo'lmaydi; saqlashdan keyin ham shunday
+	S = Sim.new(37, 64, 0, "normal", "", "", true, true, 5)
+	S2 = Sim.restore(bytes_to_var(var_to_bytes(S.serialize())))
+	ok(S2.gen == 5 and S2.ice == S.ice and S2.terrain == S.terrain, "qishki xarita saqlanadi")
+	var at := -1
+	for i in S.W * S.H:
+		if at < 0 and S.ice[i] and S.ice[i + 1] and S.ice[i + S.W] and S.ice[i + S.W + 1]: at = i
+	ok(S2.why_not("power", at % S.W, at / S.W) == "Muz ustiga qurib bölmaydi", "muzga qurilmaydi")
+	ok(S2.path.nearest_free(at % S.W, at / S.W, at % S.W, at / S.W, 1) == Vector2i(at % S.W, at / S.W), "muzdan yuriladi")
+	for q: Sim in [S, S2]: q.close()
 	ok(MapGen2.new(5, 48, true, 2).height != MapGen2.new(5, 48).height and MapGen2.new(5, 64, true, 2).height == MapGen2.new(5, 64).height, "gen 3 faqat kichik xaritani o'zgartiradi")
+
+## Yarim orol: dengiz bitta (kemalar aylanib o'tadi), konlarning ko'pi uning ustida va bazalardan uzoqda
+func _peninsula(m: MapGen3, n: String) -> void:
+	var seen := {}
+	var parts := []
+	for s in m.N:
+		if m.terrain[s] != U.Ter.WATER or seen.has(s): continue
+		var q := [s]
+		seen[s] = true
+		while not q.is_empty():
+			var i: int = q.pop_back()
+			for d: int in [1, -1, m.W, -m.W]:
+				var j := m._near(i, d)
+				if j < 0 or seen.has(j) or m.terrain[j] != U.Ter.WATER: continue
+				seen[j] = true
+				q.append(j)
+		parts.append(s)
+	ok(parts.size() == 1, n + "dengiz %d bo'lak" % parts.size())
+	var far := Array(m.wells).filter(func(w: int) -> bool: return m.starts.all(func(s: Vector2i) -> bool: return U.hyp(w % m.W - s.x, w / m.W - s.y) > 14)).size()
+	ok(far >= (2 if m.size < 64 else 4), n + "yarim orolda kon kam: %d" % far)
+	for s in m.starts:
+		var sea := false
+		for i in m.N: if m.terrain[i] == U.Ter.WATER and U.hyp(i % m.W - s.x, i / m.W - s.y) < 14: sea = true
+		ok(sea, n + "bazadan dengiz uzoq")
 
 ## Ko'p bazali va katta xaritalar
 func _bigmaps() -> void:
-	for q: Array in [[64, 4], [96, 2], [96, 6], [128, 8], [160, 8]]:
+	for q: Array in [[64, 4, 3], [96, 2, 3], [96, 6, 3], [128, 8, 3], [160, 8, 3], [64, 4, 4], [96, 6, 4], [160, 8, 4], [64, 4, 5], [96, 6, 5], [160, 8, 5], [96, 4, 6], [96, 6, 6], [128, 8, 6], [160, 8, 6], [128, 2, 6]]:
 		var slow := 0
-		for seed_ in range(1, 6):
+		for seed_ in range(1, 6 if q[2] == 3 else 4):
 			var t0 := Time.get_ticks_msec()
-			var m := MapGen2.new(seed_ * 41, q[0], true, 3, q[1])
+			var m := MapGen3.new(seed_ * 41, q[0], true, 6, q[1]) if q[2] == 6 else MapGen2.new(seed_ * 41, q[0], true, q[2], q[1])
 			slow = maxi(slow, Time.get_ticks_msec() - t0)
 			var n := "xarita %d/%s: " % [seed_ * 41, q]
 			var seen: PackedByteArray = m._reach(m._at(m.starts[0]))[1]
@@ -1266,7 +1307,7 @@ func _bigmaps() -> void:
 				for j in i: ok(U.hyp(s.x - m.starts[j].x, s.y - m.starts[j].y) > 28, n + "bazalar yaqin")
 				for y in range(-5, 6): for x in range(-5, 6): ok(m.terrain[m._at(s + Vector2i(x, y))] < 2 and m.height[m._at(s + Vector2i(x, y))] == 0, n + "baza %d joyi tekis emas" % i)
 			for w in m.wells: ok(seen[w] == 1 and m.ore[w] > 0, n + "konga yo'l yo'q")
-			for i in m.N / 2: if m.terrain[i] != m.terrain[m.N - 1 - i] or m.height[i] != m.height[m.N - 1 - i]:
+			for i in m.N / 2: if m.terrain[i] != m.terrain[m._mir(i)] or m.height[i] != m.height[m._mir(i)]:
 				ok(false, n + "simmetriya")
 				break
 		print("xarita %s: eng sekin %d ms" % [q, slow])
@@ -2060,7 +2101,7 @@ func _test_look() -> void:
 	for id: String in Look.ALL:
 		var q := Look.of(id)
 		ok(q.keys() == Look.ALL.kun.keys(), "mavzu maydonlari: " + id)
-		ok(Sprites.suns.has(id), "mavzu quyoshi: " + id)
+		ok(Sprites.suns.has(id) or id == "chol", "mavzu quyoshi: " + id)   # cho'lda quyosh kunduzgidek
 		Sprites.set_theme(id)
 		var lone := 0
 		for s: String in Sprites._s: if Sprites.pair(s)[1] == null and not s.begins_with("rotor"): lone += 1

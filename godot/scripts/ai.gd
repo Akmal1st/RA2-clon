@@ -278,8 +278,6 @@ func begin(dt: float) -> void:
 		if miners >= 3 and built < 9000 + p.stats.harvested * 0.35: _short = false
 		if miners: _had_miner = true
 		_broke = miners == 0 and _had_miner and hq != null and _rescue(p)
-	if not _broke: for cat: String in ["building", "defense"]: _build(p, cat, hq, bpos, home)
-	elif p.queues.building.ready: _build(p, "building", hq, bpos, home)
 	var army: Array[Ent] = []
 	var harvesters := 0
 	for e in S.entities:
@@ -298,7 +296,9 @@ func more() -> bool:
 	var home: Vector2 = _ctx.home
 	var hq: Ent = _ctx.hq
 	_todo += 1
-	match _todo - 1:
+	match _todo - 3:   # qurilish joyini qidirish og'ir: ikki turkum alohida bo'lakda
+		-1: if not _broke or p.queues.building.ready: _build(p, "building", hq, bpos, home)
+		0: if not _broke: _build(p, "defense", hq, bpos, home)
 		1: _think_base(p, army, _ctx.harvesters, bpos)
 		2: if smart(): _save_miners()
 		3: _think_extra(p, army, bpos, home)

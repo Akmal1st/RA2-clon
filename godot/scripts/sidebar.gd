@@ -580,7 +580,11 @@ func _refresh_actions(sel: Array[Ent]) -> void:
 			["hold", "hold", "Joyida tur: faqat yetgan nişonga otadi (X)", "X", BLUE, own.all(func(e: Ent) -> bool: return e.stance == Ent.HOLD)],
 			["cease", "cease", "Öt oçma: buyruqsiz otmaydi (C)", "C", Color("ff8a5a"), own.all(func(e: Ent) -> bool: return e.stance == Ent.CEASE)],
 			["march", "march", "Saf: guruh teng tezlikda yuradi (F)", "F", GREEN, march]]
-		if own.any(func(v: Ent) -> bool: return own.any(func(u: Ent) -> bool: return Combat.can_board(u, v))): a.append(["board", "board", "Robotlar maşinalarga çiqsin (B)", "B", GOLD])
+		# har tur va holatdan bittasi yetadi: katta guruhda hamma juftlik tekshirilmaydi
+		var uniq := {}
+		for e: Ent in own: uniq[[e.kind, e.garrison.is_empty(), e.owner]] = e
+		var some: Array = uniq.values()
+		if some.any(func(v: Ent) -> bool: return some.any(func(u: Ent) -> bool: return Combat.can_board(u, v))): a.append(["board", "board", "Robotlar maşinalarga çiqsin (B)", "B", GOLD])
 		elif own.any(func(v: Ent) -> bool: return not v.garrison.is_empty()): a.append(["board", "unboard", "Robotni maşinadan tuşiriş (B)", "B", GOLD])
 		if sel.any(func(e: Ent) -> bool: return e.kind == "mcv"): a.append(["deploy", "deploy", "Ştabni joylaştiriş (D)", "D", GOLD])
 	elif b:

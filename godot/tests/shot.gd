@@ -43,6 +43,7 @@ func _press(text: String) -> void:
 	ok(false, "tugma topilmadi: " + text)
 
 func _menus() -> void:
+	while m._job >= 0: await get_tree().process_frame
 	ok(m.demo != null and m.S == null, "menyu fonidagi jang")
 	await _wait(1.0)
 	ok(m.demo.time > 0.5, "fon jangi yuradi")
@@ -63,6 +64,8 @@ func _menus() -> void:
 	await _press("1. Birinçi uçqun")
 	_shot("menu_briefing")
 	await _press("Boşlaş")
+	ok((m._battle_job or m.S != null) and m._veil.visible, "jang fonda tayyorlanadi, oyna qotmaydi")
+	while m.S == null: await get_tree().process_frame
 	await _wait(0.4)
 	var S: Sim = m.S
 	ok(S != null and S.mission.id == "it1" and not m.menu.visible, "missiya boshlandi")
@@ -83,6 +86,7 @@ func _menus() -> void:
 	await _wait(0.1)
 	ok(m.menu.page == "confirm", "yuklashdan oldin so'raladi")
 	await _press("Ha")
+	while m.S == null: await get_tree().process_frame
 	await _wait(0.2)
 	S = m.S
 	ok(not m.menu.visible and S.entities.size() == n and S.mission.id == "it1", "saqlash va yuklash")
@@ -100,8 +104,17 @@ func _menus() -> void:
 	ok(m._cut != null and m.S == null, "missiya oldi sahnasi")
 	_shot("zavod_sahna")
 	await _hit(KEY_SPACE)
-	await _wait(1.5)
+	while m.S == null: await get_tree().process_frame
+	await get_tree().process_frame
 	S = m.S
+	var t0: float = S.time
+	ok(m._loading and m._veil.visible and m._wait_text.visible, "yer chizilguncha yuklash yozuvi")
+	_shot("yuklash")
+	await _wait(0.1)
+	ok(not m._loading or S.time == t0, "yuklashda jang kutadi")
+	while m._loading: await get_tree().process_frame
+	await _wait(1.5)
+	ok(not m._veil.visible and S.time > t0, "yuklash tugadi, jang boshlandi")
 	ok(m._cut == null and S != null and S.mission.id == "zavod", "sahna o'tkazib yuborildi, missiya boshlandi")
 	ok(m.talk.visible and m.talk.busy(), "dialog oynasi")
 	await _wait(1.5)
@@ -139,6 +152,7 @@ func _menus() -> void:
 	await _wait(0.4)
 	_shot("siri_boblar")
 	m.start_mission("kor1", "normal")
+	while m.S == null: await get_tree().process_frame
 	await _wait(2.5)
 	S = m.S
 	ok(S.mission.id == "kor1" and m.world.marks.size() == 1 and m.hud.marks.size() == 1, "vazifa joyi belgisi")
@@ -173,6 +187,7 @@ func _menus() -> void:
 	await _wait(0.2)
 	_shot("past_menu")
 	await _press("Oxirgi öyinni")
+	while m._job >= 0: await get_tree().process_frame
 	ok(m.S != null, "oxirgi o'yinni davom ettirish")
 	# tezkor jang: 8 o'yinchi qo'shish, rang, koloniya, joy
 	m.quit_to_menu()
@@ -200,10 +215,26 @@ func _menus() -> void:
 	for i in 5: lb.remove(1)
 	lb._refresh()
 	ok(lb.rows.size() == 3, "o'yinchini olib tashlash")
+	# xarita turi: cho'lda kun vaqti tanlanmaydi
+	var kinds: OptionButton = lb.find_child("Tur", true, false)
+	kinds.select(1)
+	kinds.item_selected.emit(1)
+	await _wait(0.1)
+	ok(lb.land == 1 and lb._time.disabled, "cho'l xaritasi tanlandi")
+	_shot("lobbi_chol")
+	kinds.select(3)
+	kinds.item_selected.emit(3)
+	await _wait(0.1)
+	ok(lb.land == 3 and not lb._time.disabled and lb._size.is_item_disabled(1), "yarim orol: kun vaqti bor, 3 o'yinchiga kichik xarita yo'q")
+	ok(m.menu._box.get_parent().size.x <= 960, "yarim orol sahifasi sig'adi: %s" % m.menu._box.get_parent().size)
+	_shot("lobbi_orol")
+	kinds.select(1)
+	kinds.item_selected.emit(1)
 	lb.go()
 	await _wait(0.6)
-	ok(m.S != null and m.S.sides.size() == 3 and m.S.size == 128, "uch tomonli jang boshlandi")
-	ok(m.settings.last.players.size() == 3, "tanlov eslab qolindi")
+	while m._job >= 0: await get_tree().process_frame
+	ok(m.S != null and m.S.sides.size() == 3 and m.S.size == 128 and m.S.gen == 4 and m.S.theme == "chol", "uch tomonli jang cho'lda boshlandi")
+	ok(m.settings.last.players.size() == 3 and m.settings.last.land == 1, "tanlov eslab qolindi")
 	_shot("uch_tomon")
 	for q in ["campaign", "stats", "help", "new", "pause", "settings", "load"]:
 		m.menu.open(q)
@@ -676,9 +707,12 @@ func _convenience(S: Sim, units: Array[Ent]) -> void:
 	var foe := S.create_unit(1, "rifle", hv.x + 60, hv.y)
 	foe.stance = Ent.CEASE
 	S.compute_visibility()
+	m.paused = true
+	await _wait(0.1)   # yangi birlik ekrandagi ro'yxatga tushsin
+	m.paused = false
 	hv.order = "idle"
 	m.command(U.to_screen(foe.x, foe.y, 9) - m.cam)
-	ok(hv.order == "idle", "yig'uvchi hujumga bormaydi")
+	ok(hv.order == "idle", "yig'uvchi hujumga bormaydi: %s, nishon %s" % [hv.order, m.pick(U.to_screen(foe.x, foe.y, 9) - m.cam)])
 	foe.dead = true
 	hv.dead = true
 	# radar: o'ng tugma buyruq beradi, kamera joyida qoladi

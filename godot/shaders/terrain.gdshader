@@ -245,7 +245,7 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 		float an = hash(p.x / 3, p.y / 2, 72) * 6.283;
 		vec2 o = w + vec2(cos(an), sin(an)) * ch * ch * 16.0;
 		int e = type_at(o);
-		if ((e == 0 || e == 3 || e == 4) && t != 1 && abs(he_at(o) - h0) < 0.1) t = e;
+		if ((e == 0 || e == 3 || e == 4) && t != 1 && t != 7 && abs(he_at(o) - h0) < 0.1) t = e;
 		vec2 cw = w + vec2((floor(bx) + 0.5) * 16.0 - mod(row, 2.0) * 8.0, (row + 0.5) * 11.0) - j;
 		int st = type_at(cw);
 		if (st == 1 && hash(int(floor(bx)), int(row), 73) < 0.45 && (type_at(cw + vec2(17.0, 0.0)) != 1 || type_at(cw - vec2(17.0, 0.0)) != 1 || type_at(cw + vec2(0.0, 13.0)) != 1 || type_at(cw - vec2(0.0, 13.0)) != 1)) st = 0;   // chetda ayrim toshlar yo'q
@@ -294,6 +294,22 @@ vec3 ground(vec2 s, ivec2 p, int m, float pick, inout float sea) {
 			if (o > 0) sea = 1.0;
 		}
 		if (hash(p.x / 9, p.y / 5, 31) < 0.01 && p.y % 5 == 2) col = mix(col, foam, 0.75);
+	} else if (t == 7) {
+		// muz: silliq yuza, siniq yoriqlar (ikki qatlam), qor uyumlari, cheti oqish
+		col = mix(water[1], water[2], 0.3 + 0.35 * v);
+		if (fract((s.x * 0.5 + s.y) / 46.0 + a.g * 0.6) < 0.1 && b.g > 0.45) col = mix(col, foam, 0.3);       // yaltiroq
+		for (int k = 0; k < 2; k++) {
+			vec2 G = k == 0 ? vec2(92.0, 56.0) : vec2(38.0, 24.0), z = (s + (vec2(a.b, b.b) - 0.5) * 7.0) / G;
+			ivec2 c = ivec2(floor(z));
+			float d1 = 9.0, d2 = 9.0;
+			for (int i = 0; i < 9; i++) { ivec2 e = c + ivec2(i % 3 - 1, i / 3 - 1); float d = length(vec2(e) + vec2(hash(e.x, e.y, 111 + k), hash(e.x, e.y, 113 + k)) - z); if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d); }
+			float w1 = (d2 - d1) * G.y;
+			if (k == 0 ? w1 < 1.3 : w1 < 0.8 && a.r > 0.52) col = mix(col, foam, k == 0 ? 0.85 : 0.5);
+			else if (k == 0 && w1 < 3.2) col = mix(col, water[0], 0.45);
+		}
+		if (n1 + (ch - 0.5) * 0.16 > 0.62) col = mix(grass[1], foam, 0.25);                                     // qor uyumi
+		if (!plain) { if (!(type_at(w + vec2(2.0, 0.0)) == 7 && type_at(w - vec2(2.0, 0.0)) == 7 && type_at(w + vec2(0.0, 2.0)) == 7 && type_at(w - vec2(0.0, 2.0)) == 7)) col = mix(water[0], ink, 0.2);
+			else if (!(type_at(w + vec2(7.0, 0.0)) == 7 && type_at(w - vec2(7.0, 0.0)) == 7 && type_at(w + vec2(0.0, 7.0)) == 7 && type_at(w - vec2(0.0, 7.0)) == 7)) col = mix(col, foam, 0.55); }
 	}
 	if (t != 2) {
 		sea = 1.0;
@@ -420,7 +436,7 @@ void fragment() {
 		vec4 ti = cell(ivec2(floor(w / T)));
 		int t = kind_at(w);
 		float pick = 0.0;
-		int m = t == 2 || t == 6 || t == 1 ? 0 : stamp(p, t, false, pick);
+		int m = t == 2 || t == 6 || t == 1 || t == 7 ? 0 : stamp(p, t, false, pick);
 		if (m == 0 && (t == 0 || t == 3 || t == 4)) m = stamp(p, t, true, pick);
 		vec3 col;
 		float sea = 1.0;

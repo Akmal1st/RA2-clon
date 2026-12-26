@@ -35,6 +35,7 @@ func ping(p: Vector2) -> void:
 func start(sim: Sim) -> void:
 	S = sim
 	var mc := Look.map_colors(S.theme)
+	var frost := Color(Look.of(S.theme).water[1])
 	_ore.clear()   # oldingi xaritaning kataklari qolmasin
 	_under.clear()
 	_spans.clear()
@@ -46,7 +47,7 @@ func start(sim: Sim) -> void:
 		for x in S.W:
 			var i := y * S.W + x
 			var t := S.terrain[i]
-			var c := mc[t]
+			var c := mc[t] if not S.ice[i] else frost
 			if t != 5 and t != 2 and t != 6:
 				var h := S.height[i]
 				if S.ramp[i]: c = c.lerp(Color8(200, 170, 110), 0.55)

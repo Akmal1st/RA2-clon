@@ -4,7 +4,7 @@ extends VBoxContainer
 ## o'ngda tanlangan o'yinchining koloniya kartalari va xarita sxemasi.
 ## Qator: {faction, colony ("" — tasodifiy), difficulty, team, color, pos}; 0-qator — odam
 
-signal start(seed_: int, size: int, lobby: Array, theme: String)
+signal start(seed_: int, size: int, lobby: Array, theme: String, gen: int)
 signal cancel
 
 const SIZES: Array[int] = [48, 64, 96, 128, 160]
@@ -17,6 +17,8 @@ var rows: Array = []
 var size_i := 1
 var sel := 0              # koloniyasi tanlanayotgan qator
 var time_of := "kun"      # Look.NAMES kaliti yoki "" — tasodifiy
+var land := 0             # Look.LANDS raqami yoki -1 — tasodifiy
+var _time: OptionButton
 var moved := false        # joylar qo'lda almashtirilgan
 var _list := VBoxContainer.new()
 var _cards := GridContainer.new()
@@ -73,9 +75,13 @@ func _init(last: Dictionary) -> void:
 	_size.tooltip_text = "Xarita ölçami"
 	_size.item_selected.connect(func(i: int) -> void: size_i = i; _refresh())
 	opts.add_child(_size)
-	var times: Array = Look.NAMES.keys() + [""]
-	var pick := _pick(Look.NAMES.values() + ["Tasodifiy vaqt"], times.find(time_of), func(i: int) -> void: time_of = times[i], 0, "Kun vaqti yoki fasl: faqat köriniş, qoidalar özgarmaydi", opts)
+	var kinds := _pick(Look.LANDS.map(func(q: Array) -> String: return q[0]) + ["Tasodifiy tur"], land if land >= 0 else Look.LANDS.size(), func(i: int) -> void: land = i if i < Look.LANDS.size() else -1; _grow(), 0, "Xarita turi", opts)
+	kinds.name = "Tur"
+	for i in Look.LANDS.size(): kinds.set_item_tooltip(i, Look.LANDS[i][1])
+	var times: Array = Look.times() + [""]
+	var pick := _pick(Look.times().map(func(k: String) -> String: return Look.NAMES[k]) + ["Tasodifiy vaqt"], times.find(time_of), func(i: int) -> void: time_of = times[i], 0, "Kun vaqti yoki fasl: faqat köriniş, qoidalar özgarmaydi", opts)
 	pick.name = "Vaqt"
+	_time = pick
 	_seed.placeholder_text = "Xarita raqami"
 	_seed.tooltip_text = "Böş qoldirilsa, xarita tasodifiy böladi"
 	opts.add_child(_seed)
@@ -100,7 +106,8 @@ func _load(last: Dictionary) -> void:
 	for q: Dictionary in last.get("players", []):
 		rows.append({faction = int(q.faction), colony = str(q.colony), difficulty = str(q.difficulty), team = int(q.team), color = int(q.color), pos = int(q.pos)})
 	time_of = str(last.get("theme", "kun"))
-	if time_of != "" and not Look.NAMES.has(time_of): time_of = "kun"
+	land = clampi(int(last.get("land", 0)), -1, Look.LANDS.size() - 1)
+	if time_of != "" and not time_of in Look.times(): time_of = "kun"
 	moved = last.get("moved", false) and not rows.is_empty()
 	if rows.size() < 2:
 		var f := int(last.get("faction", 0))
@@ -124,7 +131,8 @@ func slots() -> int:
 	return Sim.slots_for(rows.size())
 
 ## n o'yinchi sig'adigan eng kichik o'lcham
-static func min_size(n: int) -> int:
+static func min_size(n: int, kind := 0) -> int:
+	if kind == 3 and n > 2: return 2 if n <= 6 else 3   # yarim orol: yon quruqliklarga joy kerak
 	return 0 if n <= 2 else 1 if n <= 4 else 2 if n <= 6 else 3
 
 func add() -> void:
@@ -147,7 +155,7 @@ func remove(i: int) -> void:
 	_grow()
 
 func _grow() -> void:
-	size_i = maxi(size_i, min_size(rows.size()))
+	size_i = maxi(size_i, min_size(rows.size(), land))
 
 ## Joylar: ittifoqchilar yonma-yon, qolganlari doira bo'ylab teng oraliqda
 func _seat() -> void:
@@ -180,8 +188,11 @@ func _refresh() -> void:
 	for i in range(rows.size(), MAX): _free_slot(i)
 	_add.disabled = rows.size() >= MAX
 	_size.select(size_i)
-	for i in SIZES.size(): _size.set_item_disabled(i, i < min_size(rows.size()))
-	_info.text = "%d / %d öyinçi" % [rows.size(), MAX]
+	for i in SIZES.size(): _size.set_item_disabled(i, i < min_size(rows.size(), land))
+	_info.text = ("Temirga boy yarim orol\n" if land == 3 else "") + "%d / %d öyinçi" % [rows.size(), MAX]
+	# cho'l va qishning o'zi mavzu: kun vaqti faqat vodiyda tanlanadi
+	_time.disabled = land > 0 and Look.LANDS[land][2] != ""
+	_time.tooltip_text = "%s xaritasining öz körinişi bor" % Look.LANDS[land][0] if _time.disabled else "Kun vaqti yoki fasl: faqat köriniş, qoidalar özgarmaydi"
 	# koloniya kartalari
 	var q: Dictionary = rows[sel]
 	_who.text = "%s: koloniyani tanlang" % name_of(sel)
@@ -313,21 +324,15 @@ func _card(id: String) -> void:
 
 # ---------- Xarita sxemasi ----------
 func spot_at(k: int) -> Vector2:
-	var half: Array = MapGen2.SPOTS[slots()]
-	var q: Array = half[k % half.size()]
-	var s := Vector2(q[0], q[1]) * (1.0 if k < half.size() else -1.0)
+	var s := MapGen2.seats(slots(), maxi(land, 0))[k]
 	return _map.custom_minimum_size / 2 + s * (_map.custom_minimum_size / 2 - Vector2(14, 14))
 
 func _draw_map() -> void:
 	var box := Rect2(Vector2.ZERO, _map.custom_minimum_size)
 	_map.draw_rect(box, Color("121016"))
-	# xarita rombi va kataklari
 	var o := box.size / 2
-	_map.draw_colored_polygon(PackedVector2Array([Vector2(o.x, 2), Vector2(box.size.x - 2, o.y), Vector2(o.x, box.size.y - 2), Vector2(2, o.y)]), Color("2a3a2a"))
-	for i in range(1, 6):
-		var f := i / 6.0
-		_map.draw_line(Vector2(o.x, 2).lerp(Vector2(2, o.y), f), Vector2(box.size.x - 2, o.y).lerp(Vector2(o.x, box.size.y - 2), f), Color("354a34"))
-		_map.draw_line(Vector2(o.x, 2).lerp(Vector2(box.size.x - 2, o.y), f), Vector2(2, o.y).lerp(Vector2(o.x, box.size.y - 2), f), Color("354a34"))
+	if land == 3: _draw_coast(box)
+	else: _draw_grid(box, o)
 	_map.draw_rect(box, Color("6a6076"), false, 1)
 	var font := UiTheme.font(12)
 	for k in slots():
@@ -343,6 +348,26 @@ func _draw_map() -> void:
 		var t := "S" if who == 0 else str(who)
 		_map.draw_string_outline(font, p + Vector2(-10, 5), t, HORIZONTAL_ALIGNMENT_CENTER, 20, UiTheme.px(12), 4, Color.BLACK)
 		_map.draw_string(font, p + Vector2(-10, 5), t, HORIZONTAL_ALIGNMENT_CENTER, 20, UiTheme.px(12))
+
+## Yarim orol sxemasi: shimoldagi quruqlik, yonlari (3+ o'yinchi) va dengizdagi boy konlar
+func _draw_coast(box: Rect2) -> void:
+	var c := box.size
+	var ground := Color("3d5a34")
+	_map.draw_rect(box, Color("1e4a6c"))
+	_map.draw_rect(Rect2(0, 0, c.x, c.y * 0.36), ground)
+	if slots() > 2: for x: float in [0.0, 0.8]: _map.draw_rect(Rect2(c.x * x, 0, c.x * 0.2, c.y), ground)
+	var p := PackedVector2Array()
+	for q: Array in [[0.44, 0.34], [0.44, 0.5], [0.36, 0.6], [0.36, 0.8], [0.44, 0.9], [0.56, 0.9], [0.64, 0.8], [0.64, 0.6], [0.56, 0.5], [0.56, 0.34]]: p.append(Vector2(q[0], q[1]) * c)
+	_map.draw_colored_polygon(p, ground)
+	for q: Array in [[0.5, 0.5], [0.43, 0.66], [0.57, 0.66], [0.5, 0.8]]: _map.draw_rect(Rect2((Vector2(q[0], q[1]) * c).round() - Vector2(3, 2), Vector2(6, 4)), GOLD)
+
+## Xarita rombi va kataklari
+func _draw_grid(box: Rect2, o: Vector2) -> void:
+	_map.draw_colored_polygon(PackedVector2Array([Vector2(o.x, 2), Vector2(box.size.x - 2, o.y), Vector2(o.x, box.size.y - 2), Vector2(2, o.y)]), Color(["2a3a2a", "5a4428", "46566a", "24465e"][maxi(land, 0)]))
+	for i in range(1, 6):
+		var f := i / 6.0
+		_map.draw_line(Vector2(o.x, 2).lerp(Vector2(2, o.y), f), Vector2(box.size.x - 2, o.y).lerp(Vector2(o.x, box.size.y - 2), f), Color(["354a34", "6e5634", "5a6c82", "35607c"][maxi(land, 0)]))
+		_map.draw_line(Vector2(o.x, 2).lerp(Vector2(box.size.x - 2, o.y), f), Vector2(2, o.y).lerp(Vector2(o.x, box.size.y - 2), f), Color(["354a34", "6e5634", "5a6c82", "35607c"][maxi(land, 0)]))
 
 func _map_input(ev: InputEvent) -> void:
 	if not (ev is InputEventMouseButton and ev.button_index == 1 and ev.pressed): return
@@ -373,7 +398,10 @@ func go() -> void:
 		var o := q.duplicate()
 		if o.colony == "": o.colony = DB.colonies_of(o.faction).pick_random()
 		return o)
-	start.emit(int(_seed.text) if _seed.text.is_valid_int() else randi_range(1, 999999), SIZES[size_i], list, time_of if time_of != "" else Look.NAMES.keys().pick_random())
+	var l := land if land >= 0 else int(range(Look.LANDS.size()).filter(func(k: int) -> bool: return size_i >= min_size(rows.size(), k)).pick_random())
+	var time := time_of if time_of != "" else str(Look.times().pick_random())
+	if Look.LANDS[l][2] != "": time = Look.LANDS[l][2]
+	start.emit(int(_seed.text) if _seed.text.is_valid_int() else randi_range(1, 999999), SIZES[size_i], list, time, 3 + l)
 
 func memory() -> Dictionary:
-	return {size = size_i, theme = time_of, players = rows.duplicate(true), moved = moved}
+	return {size = size_i, theme = time_of, land = land, players = rows.duplicate(true), moved = moved}

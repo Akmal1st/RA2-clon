@@ -5,6 +5,7 @@ extends Node2D
 
 ## Bo'laklar alohida teksturalar: ekrandan tashqaridagisi chizilmaydi, yuklashda har kadrga kichik ish tushadi.
 
+const ICE := 7   # shader uchun yer turi (Sim da GRASS + ice)
 const CHUNK := Vector2i(1024, 768)
 var _todo: Array[SubViewport] = []
 var _parts: Array[Array] = []   # [SubViewport, sohasi]
@@ -19,6 +20,9 @@ func _process(_dt: float) -> void:
 		_wait = 2
 	elif _wait > 0: _wait -= 1
 
+func progress() -> float:
+	return 1.0 - float(_todo.size()) / maxi(1, _parts.size())
+
 func done() -> bool:
 	return _todo.is_empty() and _wait == 0   # oxirgi bo'lak kadr oxirida chiziladi
 
@@ -26,8 +30,10 @@ func done() -> bool:
 func set_calm(on: bool) -> void:
 	for m in _mats: m.set_shader_parameter("calm", on)
 
-func build(S: Sim) -> void:
-	for c in get_children(): c.queue_free()
+var ready_ := {}   # oldindan (boshqa oqimda) hisoblangan `prepare` natijasi
+
+## Shaderga beriladigan jadvallar. Sahnaga tegmaydi, shuning uchun boshqa oqimda ham ishlaydi (main._make)
+static func prepare(S: Sim) -> Dictionary:
 	var W := S.W
 	var H := S.H
 	var he := PackedFloat32Array()
@@ -70,12 +76,20 @@ func build(S: Sim) -> void:
 		na[i * 4] = big[i]
 		na[i * 4 + 1] = mid[i]
 		na[i * 4 + 2] = small[i]
+	return {of = S, data = data.to_byte_array(), noise = na.to_byte_array()}
+
+func build(S: Sim) -> void:
+	for c in get_children(): c.queue_free()
+	var got: Dictionary = ready_ if ready_.get("of") == S else prepare(S)
+	ready_ = {}
+	var W := S.W
+	var H := S.H
 	var size := Vector2i(S.rect.size)
 	_origin = S.rect.position
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
-	m.set_shader_parameter("tiles", _tex(W, H, Image.FORMAT_RGBAF, data))
-	var nt := _tex(256, 256, Image.FORMAT_RGBAF, na)
+	m.set_shader_parameter("tiles", _tex(W, H, Image.FORMAT_RGBAF, got.data))
+	var nt := _tex(256, 256, Image.FORMAT_RGBAF, got.noise)
 	m.set_shader_parameter("noise_a", nt)
 	m.set_shader_parameter("noise_l", nt)
 	var q := Look.of(S.theme)
@@ -129,8 +143,9 @@ func _chunk(r: Rect2i, m: ShaderMaterial, nt: Texture2D, q: Dictionary) -> SubVi
 	return vp
 
 ## Chiziladigan yer turi: maysa yoki o'rmon ichidagi yakka qum katagi atrofiga qo'shiladi (faqat ko'rinish)
-func _look(S: Sim, x: int, y: int) -> int:
+static func _look(S: Sim, x: int, y: int) -> int:
 	var i := y * S.W + x
+	if S.ice[i]: return ICE
 	var t := U.Ter.TREE as int if S.felled.has(i) else S.terrain[i]   # yiqitilgan o'rmon yeri saqlashdan keyin ham o'sha rangda
 	if t != 1 or x == 0 or y == 0 or x == S.W - 1 or y == S.H - 1: return t
 	var a := S.terrain[i - 1]
@@ -138,7 +153,7 @@ func _look(S: Sim, x: int, y: int) -> int:
 	return a if a == S.terrain[i + 1] and a == S.terrain[i - S.W] and a == S.terrain[i + S.W] else t
 
 ## Qiyalik katagi: yuqoriga yo'nalish (1: +x, 2: -x, 3: +y, 4: -y), yuqori yarmi uchun +4; qiyalik bo'lmasa 0
-func _slope(S: Sim, x: int, y: int) -> int:
+static func _slope(S: Sim, x: int, y: int) -> int:
 	var i := y * S.W + x
 	if not S.ramp[i]: return 0
 	for k in 4:
@@ -160,11 +175,11 @@ func image() -> Image:
 		im.blit_rect(q, Rect2i(Vector2i.ZERO, q.get_size()), c[1].position)
 	return im
 
-func _tex(w: int, h: int, f: Image.Format, d: PackedFloat32Array) -> ImageTexture:
-	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, f, d.to_byte_array()))
+func _tex(w: int, h: int, f: Image.Format, d: PackedByteArray) -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, f, d))
 
 ## Takrorlanuvchi qiymat shovqini 256x256
-func _noise(R: U.Rng, cell: int) -> PackedFloat32Array:
+static func _noise(R: U.Rng, cell: int) -> PackedFloat32Array:
 	var gn := 256 / cell
 	var gv := PackedFloat32Array()
 	gv.resize(gn * gn)

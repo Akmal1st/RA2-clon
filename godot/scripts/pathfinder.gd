@@ -312,7 +312,7 @@ func find(sx: int, sy: int, gx: int, gy: int, mode := LAND, wide := false, avoid
 	gy = goal.y
 	var target := gy * W + gx
 	if start == target: return PackedInt32Array()
-	var far := N >= 14000 and mode != AIR and maxi(absi(sx - gx), absi(sy - gy)) > 40
+	var far := S.gen > 1 and mode != AIR and maxi(absi(sx - gx), absi(sy - gy)) > (40 if N >= 14000 else 28)
 	if far:
 		var got := _share(sx, sy, gx, gy, mode, wide, avoid)
 		if not got.is_empty(): return got
@@ -499,6 +499,7 @@ func smooth(from: Vector2, pts: PackedVector2Array, r: float, mode: int, avoid :
 	while i < pts.size():
 		var j := i
 		for k in range(mini(pts.size() - 1, i + 12), i, -1):
+			work += 6   # chiziq tekshiruvi ham yo'l qidirish me'yoriga kiradi (Sim.PATH_WORK)
 			if clear_line(cur, pts[k], r, mode, false, avoid):
 				j = k
 				break

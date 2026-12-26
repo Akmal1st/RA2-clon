@@ -228,10 +228,10 @@ func _new_page() -> void:
 	_title("Tezkor jang")
 	var l := Lobby.new(m.settings.get("last", {}))
 	l.cancel.connect(back)
-	l.start.connect(func(n: int, size_: int, list: Array, theme: String) -> void:
+	l.start.connect(func(n: int, size_: int, list: Array, theme: String, gen: int) -> void:
 		m.settings.last = l.memory()
 		Store.write("settings", m.settings)
-		m.new_battle(n, size_, list, theme))
+		m.launch(m.make_battle.bind(n, size_, list, theme, gen), m.first_tip))
 	_box.add_child(l)
 
 func _campaign_page() -> void:
@@ -461,7 +461,8 @@ const HELP: Array[Array] = [
 	["Devor", "Navbatsiz va arzon: $25. Ikonkani bosib, xaritada sudrab çiziq torting: hamma kataklar birdan quriladi, narxi yonida körinadi. Shift bilan sudralsa, törtburçak halqa böladi. Rejim yoniq qoladi, öng tugma yoki Esc tugatadi. Oğir qurollar (töp, raketa) devorni buzadi, öq va olov buzmaydi."],
 	["Suvga quriş", "Kema zavodi faqat suvga quriladi va yonida oçiq suv talab qiladi. Elektr stansiyasi, pulemyot, töp va relsli minoralar, zenit va raketa minoralari suvga ham quriladi: ostida ponton paydo böladi. Quruqlikdagi qöşin ularga yaqin kela olmaydi, lekin ponton quriliş maydonini kengaytirmaydi. Dengiz qal'asi qirğoqda yoki suvda turadi."],
 	["Minoralar", "Hamma minora 360° otadi. Yerga qarşi: pulemyot (piyodalarga), töp (texnikaga), relsli töp, Qum girdobi, gaubitsa va Dengiz qal'asi; ular havodagilarga ota olmaydi. Havoga qarşi: Temir qalqon (samolyotlarga, 9 katak) va Zenit (dron va vertolyotlarga, 6 katak); ular yerga ota olmaydi. Şuning uçun ikkala turdan ham quring. Ikonka burçagidagi tank belgisi yerga, samolyot belgisi havoga qarşi ekanini bildiradi."],
-	["Kun vaqti", "Tezkor jang sahifasida tong, kunduz, şom, tun, kuz yoki qiş tanlanadi, tasodifiysi ham bor. Bu faqat köriniş: köriş masofasi, tezlik va zarar hamma vaqtda bir xil. Kampaniyada har missiyaning öz vaqti bor."],
+	["Xarita turlari", "Vodiy: köllar, tepaliklar va örmonlar. Çöl: suv faqat vohalarda, şuning uçun kema deyarli qurilmaydi; quruq özan, yassi tepalar va jarlar köp. Qişki: muzlagan köllar ustidan hamma yuradi, lekin muzga bino qurib bölmaydi va u yerda pana joy yöq. Temirga boy yarim orol: boy oltinrang konlar dengizga çözilgan yarim orolda zich joylaşgan, unga quruqlikdan tor böyin orqali kiriladi. Kim uni egallasa, daromadi köp böladi, lekin kemalar uni uç tomondan ötga tutadi."],
+	["Kun vaqti", "Vodiy xaritasida tong, kunduz, şom, tun, kuz yoki qiş tanlanadi, tasodifiysi ham bor. Bu faqat köriniş: köriş masofasi, tezlik va zarar hamma vaqtda bir xil. Kampaniyada har missiyaning öz vaqti bor."],
 	["Joy taktikasi", "Tepalikdan pastdagi nişonga 1 katak uzoqroq otiladi va zarar 15% köp. Pastdan tepalik usti körinmaydi: razvedka yoki havo birligi kerak. Lekin tepadan otgan birlik 2 soniya özini foş qiladi. Örmon yonidagi piyoda 25% kam zarar oladi (olovdan himoya yöq). Texnika yondan +15%, orqadan +30% zarar oladi. Tanlangan birlik yonidagi sariq uçburçak: tepalikda, yaşil nuqta: örmon himoyasida."],
 	["Daraxt va binolarni buziş", "Har bir daraxt va har bir neytral bino buziladi. Birliklarni tanlab, A ni bosing va daraxt yoki binoni bosing (yoki Ctrl+öng tugma); Shift bilan bir neçtasini navbatga qöyiş mumkin. Portlaşlar, olov va superqurol yaqindagi daraxtlarni özi yiqitadi, olov ularga ikki baravar kuçli. Katakdagi hamma daraxt yiqilsa, u yerdan yuriş va u yerga quriş mumkin, lekin örmon himoyasi yöqoladi."],
 	["Xarita uçun kuraş", "Neft minorasini Şar-muhandis egallaydi: har 10 soniyada $50. Buzilsa, qayta tiklanmaydi. Kuzatuv minorasi yonida jangovar birlik 4 soniya tursa, sizga ötadi va uzoqni körsatadi. Bazadan uzoqdagi oltinrang ruda boy: undan 1,5 baravar köp pul tuşadi."],
@@ -504,7 +505,7 @@ func _end_page() -> void:
 		_button("Yangi jang", open.bind("new"), r)
 		_button("Şu xaritada qayta", func() -> void: 
 			if S.lobby.is_empty(): m.new_game(S.seed_, S.size, S.faction, S.difficulty, S.players[0].colony)
-			else: m.new_battle(S.seed_, S.size, S.lobby), r, true)
+			else: m.launch(m.make_battle.bind(S.seed_, S.size, S.lobby, S.theme, S.gen), m.first_tip), r, true)
 		return
 	_button("Kampaniya", open.bind("campaign"), r)
 	var nx := Campaign.next(id) if win else {}

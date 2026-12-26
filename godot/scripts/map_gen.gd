@@ -21,6 +21,7 @@ var ore := PackedInt32Array()
 var height := PackedInt32Array()
 var ramp := PackedByteArray()
 var road := PackedByteArray()
+var ice := PackedByteArray()       # muz: ustidan yuriladi, lekin qurib bo'lmaydi (yer turi GRASS)
 var starts: Array[Vector2i] = []
 var wells := PackedInt32Array()
 var bridges: Array[PackedInt32Array] = []
@@ -33,7 +34,7 @@ func _init(seed_: int, size_: int, relief := true) -> void:
 	W = 2 * a + 1
 	H = W
 	N = W * H
-	terrain.resize(N); ore.resize(N); height.resize(N); ramp.resize(N); road.resize(N)
+	terrain.resize(N); ore.resize(N); height.resize(N); ramp.resize(N); road.resize(N); ice.resize(N)
 	_generate(relief)
 
 static func passable(t: int) -> bool:

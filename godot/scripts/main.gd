@@ -45,6 +45,8 @@ var _obj_box := PanelContainer.new()
 var _radar := Minimap.new()       # katta radar (M)
 var _drag_to := Vector2.ZERO
 var talk := Talk.new()            # missiya dialoglari
+var _loading := false             # yangi jang: yer chizilyapti, vaqt to'xtab turadi
+var _wait_text := Label.new()
 var _veil := ColorRect.new()      # bosqich almashganda (kun vaqti) qora parda
 var _look := ""                   # ekrandagi kun vaqti
 var _cut: Cutscene
@@ -84,6 +86,12 @@ func _ready() -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil.visible = false
+	_wait_text.theme = UiTheme.get_theme()
+	UiTheme.type(_wait_text, 19)
+	_wait_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wait_text.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_wait_text.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_veil.add_child(_wait_text)
 	ui.add_child(_veil)
 	ui.move_child(_veil, 1)   # xarita ustida, panel va dialoglar ostida
 	ui.add_child(talk)
@@ -132,7 +140,26 @@ func _ready() -> void:
 	world.quality = settings.gfx
 	if settings.full: set_full(true)
 	menu.open("main")
+	_warm_shaders()
 	_start_demo.call_deferred()
+
+## Shaderlar birinchi kadrda (dastur ochilayotganda) tayyorlanadi: aks holda menyu ochilgach yarim soniya qotib qoladi
+func _warm_shaders() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(16, 16)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for n: String in ["terrain", "terrain_show", "fog", "fog_show", "team", "shadow"]:
+		var c := TextureRect.new()
+		c.texture = Sprites.sheet
+		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.size = Vector2(16, 16)
+		c.material = ShaderMaterial.new()
+		(c.material as ShaderMaterial).shader = load("res://shaders/%s.gdshader" % n)
+		vp.add_child(c)
+	add_child(vp)
+	await get_tree().create_timer(0.5).timeout
+	vp.queue_free()
 
 func _notification(what: int) -> void:
 	match what:
@@ -195,6 +222,7 @@ func toggle_radar() -> void:
 	_radar.position = Vector2((_view_size().x - w) / 2, (get_viewport().get_visible_rect().size.y - w / 2) / 2)
 
 func new_game(seed_: int, size: int, faction := 0, difficulty := "normal", colony := "") -> void:
+	_drop_job()
 	start_sim(Sim.new(seed_, size, faction, difficulty, colony))
 	notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring")
 
@@ -214,10 +242,70 @@ func _draw_roster() -> void:
 		y += 17
 
 ## Tezkor jang: ishtirokchilar ro'yxati bilan (lobby.gd, Sim.lobby)
-func new_battle(seed_: int, size: int, list: Array, theme := "kun") -> void:
-	var sim := Sim.new(seed_, size, int(list[0].faction), "normal", list[0].colony, "", true, true, 3, list)
+## Og'ir tayyorgarlik (xarita yaratish, yer jadvallari) boshqa oqimda: oyna qotmaydi. Bir vaqtda bittasi, chunki `Sim.new` umumiy `DB.teams` ni o'zgartiradi
+var _job := -1
+var _made: Sim
+var _made_land := {}   # yer jadvallari
+var _made_view := {}   # daraxt, qoya va suv ro'yxati
+var _then := Callable()
+var _battle_job := false   # jang tayyorlanyapti (menyu foni emas)
+
+func _make(make: Callable, then: Callable) -> void:
+	_drop_job()
+	_then = then
+	_job = WorkerThreadPool.add_task(func() -> void:
+		var d: Sim = make.call()
+		d.path.warm()
+		_made_land = TerrainView.prepare(d)
+		_made_view = WorldView.prepare(d)
+		_made = d, true)
+
+func _check_job() -> void:
+	if _job < 0 or not WorkerThreadPool.is_task_completed(_job): return
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	_battle_job = false
+	var d := _made
+	_made = null
+	world.terrain.ready_ = _made_land
+	world.ready_ = _made_view
+	_made_land = {}
+	_made_view = {}
+	_then.call(d)
+
+func _drop_job() -> void:
+	if _job < 0: return
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	_battle_job = false
+	_made.close()
+	_made = null
+	_made_land = {}
+	_made_view = {}
+
+## Jangni fonda tayyorlab, keyin boshlaydi; shu payt "Xarita tayyorlanmoqda" pardasi turadi
+func launch(make: Callable, then := Callable()) -> void:
+	_leave()
+	_make(make, func(d: Sim) -> void:
+		start_sim(d)
+		if then.is_valid(): then.call())
+	_battle_job = true
+	_veil.visible = true
+	_veil.color.a = 1
+	_wait_text.visible = true
+	_wait_text.text = "Xarita tayyorlanmoqda"
+
+func make_battle(seed_: int, size: int, list: Array, theme: String, gen: int) -> Sim:
+	var sim := Sim.new(seed_, size, int(list[0].faction), "normal", list[0].colony, "", true, true, gen, list)
 	sim.theme = theme
-	start_sim(sim)
+	return sim
+
+func new_battle(seed_: int, size: int, list: Array, theme := "kun", gen := 3) -> void:
+	_drop_job()
+	start_sim(make_battle(seed_, size, list, theme, gen))
+	first_tip()
+
+func first_tip() -> void:
 	notify("Maslahat: avval Elektr stansiyasi, keyin Ruda zavodi quring")
 
 func start_mission(id: String, difficulty: String) -> void:
@@ -231,18 +319,7 @@ func start_mission(id: String, difficulty: String) -> void:
 
 ## Missiya oldi sahnasi; tugagach (yoki o'tkazib yuborilgach) then chaqiriladi
 func play_intro(then: Callable) -> void:
-	_stop_demo()
-	Store.flush()
-	if S: S.close()
-	S = null
-	hud.start(null)
-	talk.clear()
-	side.visible = false
-	_radar.visible = false
-	_obj_box.visible = false
-	_pause.visible = false
-	world.stop()
-	hide_menu()
+	_leave()
 	_cut = Cutscene.new()
 	_cut.quality = settings.gfx
 	_cut.done.connect(func() -> void:
@@ -251,17 +328,33 @@ func play_intro(then: Callable) -> void:
 		then.call())
 	add_child(_cut)
 
+## Hozirgi jang va menyu fonini yopadi: ekran keyingi sahna uchun bo'sh
+func _leave() -> void:
+	_stop_demo()
+	Store.flush()
+	if S: S.close()
+	S = null
+	_under = null
+	hud.start(null)
+	talk.clear()
+	side.visible = false
+	_radar.visible = false
+	_obj_box.visible = false
+	_pause.visible = false
+	world.stop()
+	hide_menu()
+
 func _begin_mission(id: String, difficulty: String) -> void:
-	start_sim(Sim.for_mission(Campaign.get_mission(id), difficulty))
+	launch(func() -> Sim: return Sim.for_mission(Campaign.get_mission(id), difficulty))
 
 func load_slot(slot: String) -> bool:
 	var d := Store.load_game(slot)
 	if d.is_empty(): return false
-	start_sim(Sim.restore(d.sim))
-	cam = d.cam
-	groups = d.get("groups", {})
-	_clamp_cam()
-	notify("Öyin yuklandi")
+	launch(func() -> Sim: return Sim.restore(d.sim), func() -> void:
+		cam = d.cam
+		groups = d.get("groups", {})
+		_clamp_cam()
+		notify("Öyin yuklandi"))
 	return true
 
 func start_sim(sim: Sim) -> void:
@@ -271,6 +364,7 @@ func start_sim(sim: Sim) -> void:
 	S = sim
 	S.path.warm()
 	_begun = false
+	_under = null
 	for c in _notes.get_children(): c.queue_free()
 	groups = {}
 	last_event = Vector2.INF
@@ -280,8 +374,10 @@ func start_sim(sim: Sim) -> void:
 	_drag = Vector2.INF
 	world.start(S)
 	_look = S.theme
-	_veil.visible = false
-	_veil.color.a = 0
+	# yer chizilib bo'lguncha (katta xaritada 2-3 s) jang kutadi: aks holda birinchi soniyalar uzilib-uzilib ko'rinadi
+	_loading = true
+	_veil.visible = true
+	_veil.color.a = 1
 	talk.clear()
 	talk.faction = S.faction
 	side.start(S)
@@ -306,6 +402,7 @@ func quit_to_menu() -> void:
 	Store.flush()
 	if S: S.close()
 	S = null
+	_under = null
 	hud.start(null)
 	talk.clear()
 	_veil.visible = false
@@ -435,20 +532,25 @@ func _process(dt: float) -> void:
 	hud.cam = Rect2(cam, _view_size())
 	hud.groups = groups
 	hud.chosen = world.selected
+	_check_job()
 	if S == null:
 		_run_demo(dt)
 		return
 	_scenery(dt)
 	if not menu.visible:
 		_move_cam(dt)
-		if not paused: _run(dt)
+		if not paused and not _loading: _run(dt)
 		elif S.busy():
 			S.finish()
 			_acc = 0
 	_pause.visible = paused and not menu.visible
 	var m := get_viewport().get_mouse_position()
 	var over_ui := m.x > get_viewport().get_visible_rect().size.x - SIDE or menu.visible or hud._has_point(m)
-	var h: Ent = null if over_ui else _tool_target(m) if tool != "" else pick(m)
+	# sichqoncha ostidagi obyekt ikki kadrda bir marta qidiriladi
+	_pick_turn = not _pick_turn
+	if _pick_turn or over_ui or tool != "": _under = null if over_ui else _tool_target(m) if tool != "" else pick(m)
+	elif _under and _under.dead: _under = null
+	var h := _under
 	world.hover = h.id if h else 0
 	var tree: Ent = pick_tree(m) if h == null and not over_ui and (attack_mode or Input.is_key_pressed(KEY_CTRL)) and not _own_units().is_empty() else null
 	world.aim_tree = tree.id if tree else 0
@@ -484,9 +586,15 @@ func _process(dt: float) -> void:
 		_roster.visible = not menu.visible and S.sides.size() > 2
 		_roster.queue_redraw()
 
+var _fast_veil := false
+var _under: Ent
+var _pick_turn := false
+
 ## Missiya bosqichi kun vaqtini almashtirsa: ekran qorayadi, yer yangidan chiziladi va asta ochiladi
 func _scenery(dt: float) -> void:
-	talk.held = menu.visible
+	talk.held = menu.visible or _loading
+	_wait_text.visible = _loading
+	if _loading: _wait_text.text = "Xarita tayyorlanmoqda %d%%" % roundi(world.terrain.progress() * 100)
 	talk.position = Vector2(floorf((_view_size().x - talk.size.x) / 2), get_viewport().get_visible_rect().size.y - talk.size.y - 58)
 	if _look != S.theme:
 		_veil.visible = true
@@ -499,15 +607,21 @@ func _scenery(dt: float) -> void:
 		side.mini.start(S)
 		_radar.start(S)
 	elif _veil.visible and world.terrain.done():
-		_veil.color.a = maxf(0, _veil.color.a - dt * 1.2)
+		_veil.color.a = maxf(0, _veil.color.a - dt * (3.0 if _loading or _fast_veil else 1.2))
+		_fast_veil = _loading or _fast_veil and _veil.color.a > 0
+		_loading = false
 		_veil.visible = _veil.color.a > 0
 
 ## Menyu foni: tayyor bazali kichik xarita, kamera ustida asta aylanadi
 func _start_demo() -> void:
-	if S or demo: return
-	var d := Sim.new(randi() % 100000, 64, 0, "normal")
+	if S or demo or _job >= 0: return
+	_make(_new_demo, _show_demo)
+
+func _new_demo() -> Sim:
+	var land := randi() % Look.LANDS.size()
+	var d := Sim.new(randi() % 100000, 64, 0, "normal", "", "", true, true, 3 + land)
 	d.show_all = true
-	d.theme = Look.NAMES.keys().pick_random()
+	d.theme = Look.LANDS[land][2] if Look.LANDS[land][2] != "" else Look.times().pick_random()
 	d.rival = AI.new(d, 0)
 	for o in 2:
 		var st := d.starts[o]
@@ -523,6 +637,9 @@ func _start_demo() -> void:
 			var q := d.path.nearest_free(d.W / 2 + (i % 5 - 2) * 2, d.H / 2 + (4 if o else -4) + i / 5 * 2, d.W / 2, d.H / 2, 12)
 			if q.x >= 0: d.create_unit(o, ["htank", "rifle", "ltank", "rocket", "arty"][i % 5], q.x * T + T / 2.0, q.y * T + T / 2.0)
 	d.compute_visibility()
+	return d
+
+func _show_demo(d: Sim) -> void:
 	demo = d
 	_acc = 0
 	_begun = false
@@ -530,6 +647,7 @@ func _start_demo() -> void:
 	menu.shade()
 
 func _stop_demo() -> void:
+	_drop_job()
 	if demo == null: return
 	world.stop()
 	demo.close()
@@ -603,12 +721,24 @@ func _run(dt: float) -> void:
 ## Vaqtni oldinga suradi. Keyingi qadam oldindan boshlanib, unga qadar qolgan kadrlarga teng bo'linadi: og'ir qadam bitta kadrga tushmaydi
 var _cost := 4000.0   # qadam narxi: so'nggi og'ir qadamlarga qarab (mks)
 var _spent := 0
+var _slip := 0       # tayyor bo'lmagan qadam necha kadr kechikdi
 var _begun := false   # keyingi qadam oldindan boshlangan
 func _advance(q: Sim, dt: float, most: int) -> void:
 	_acc += dt
 	var n := 0
+	var first := Time.get_ticks_usec()
 	while _acc >= U.TICK and n < most:
 		var t := Time.get_ticks_usec()
+		# sekin protsessorda bir kadrda bir necha og'ir qadamni quvish kadrni yana cho'zadi: o'yin biroz sekinlashsin, lekin qotmasin
+		if n > 0 and t - first + _cost > 14000: break
+		# og'ir qadam ulgurmadi: qolgani bitta kadrga tiqilmaydi, natijasi bir-ikki kadr kechikadi (keyingi qadamlar yetib oladi)
+		if n == 0 and _begun and q.pending() and _slip < 3 and _acc < U.TICK * 2.5:
+			q.advance(t + 4000)
+			if q.pending():
+				_slip += 1
+				_spent += Time.get_ticks_usec() - t
+				return
+		_slip = 0
 		if _begun: q.finish()
 		else:
 			_spent = 0
@@ -662,7 +792,7 @@ func pick(m: Vector2) -> Ent:
 	# ekrandagi obyektlar ro'yxati tayyor: butun xaritani aylanib chiqish shart emas
 	for it: WorldView.Item in world._ground + world._air:
 		var e := it.e
-		if not e.is_unit or e.dead: continue
+		if not e.is_unit or e.dead or absf(it.pos.x - p.x) > 60 or absf(it.pos.y - p.y) > 90: continue
 		var z := e.alt() + 4 if e.is_air() else 9.0 if e.infantry else 7.0
 		var d := ((p - U.to_screen(e.x, e.y, z)) * Vector2(0.8, 1)).length()
 		if d < bd and d < (11.0 if e.infantry else e.radius * 1.4 + 4) and S.visible_to_player(e):
@@ -977,6 +1107,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if _cut:
 		if (ev is InputEventKey and not ev.echo or ev is InputEventMouseButton) and ev.pressed: _cut.stop()
 		return
+	if _battle_job: return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		_escape()
 		return

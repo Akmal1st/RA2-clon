@@ -11,7 +11,7 @@ var size: int
 var faction: int
 var difficulty: String
 var relief := true
-var gen := 3              # xarita generatori: 1 — birinchisi, etalonli (kampaniya, eski saqlashlar), 2 va 3 — MapGen2 (3: kichik xaritada ko'proq tepalik)
+var gen := 3              # xarita generatori: 1 — birinchisi, etalonli (kampaniya, eski saqlashlar), 2 va 3 — MapGen2 (3: kichik xaritada ko'proq tepalik), 4 — cho'l, 5 — qish, 6 — yarim orol (MapGen3, chap-o'ng simmetrik)
 var mission := {}                       # {id, done, failed}: kampaniya; bo'sh — tezkor jang
 var players: Array[Player] = []
 var ai: AI
@@ -31,6 +31,7 @@ var sounds: Array[Array] = []           # [nom, x, y]: ovoz qismi uchun
 var explored := PackedByteArray()
 var vis: Array[PackedByteArray] = []     # ega -> u (va ittifoqchilari) ko'rayotgan kataklar
 var _vis_n := 0
+var ice := PackedByteArray()             # muz kataklari (qishki xarita): yurish mumkin, qurib bo'lmaydi; xaritadan qayta yasaladi
 var cover := PackedByteArray()           # o'rmon yonidagi kataklar: piyodaga himoya
 var vis_ver := 0
 var over := ""                          # "win" / "loss"
@@ -76,9 +77,9 @@ func _init(p_seed: int, p_size: int, p_faction := 0, p_difficulty := "normal", c
 	for o in sides: if o > 2: bots.append(AI.new(self, o))
 	relief = p_relief
 	gen = p_gen
-	var m := MapGen.new(seed_, size, relief) if gen == 1 else MapGen2.new(seed_, size, relief, gen, slots)
+	var m := MapGen.new(seed_, size, relief) if gen == 1 else MapGen3.new(seed_, size, relief, gen, slots) if gen == 6 else MapGen2.new(seed_, size, relief, gen, slots)
 	W = m.W; H = m.H
-	terrain = m.terrain; ore = m.ore; height = m.height; ramp = m.ramp
+	terrain = m.terrain; ore = m.ore; height = m.height; ramp = m.ramp; ice = m.ice
 	wells = m.wells; starts = _seats(m.starts); rect = m.rect; bridge_spots = m.bridges
 	bld.resize(W * H)
 	brg.resize(W * H)
@@ -145,8 +146,8 @@ func _seats(spots: Array[Vector2i]) -> Array[Vector2i]:
 
 ## Baza qaragan tomon (xarita markaziga), 45 daraja aniqlikda
 func facing(owner: int) -> float:
-	if owner == 0 and lobby.is_empty(): return -PI / 4
-	if owner == 2 or lobby.is_empty(): return PI * 3 / 4
+	if owner == 0 and lobby.is_empty() and gen != 6: return -PI / 4
+	if owner == 2 or lobby.is_empty() and gen != 6: return PI * 3 / 4
 	var d := Vector2(W, H) / 2 - Vector2(starts[owner])
 	return roundf(d.angle() / (PI / 4)) * PI / 4
 
@@ -278,7 +279,7 @@ func _place_neutral() -> void:
 		if not _pair_ok("house", p, 12): continue
 		var floors := 1 + floori(R.next() * 3)
 		create_building(2, "house", p.x, p.y).floors = floors
-		create_building(2, "house", W - 2 - p.x, H - 2 - p.y).floors = floors
+		create_building(2, "house", _twin(p, 2).x, _twin(p, 2).y).floors = floors
 		placed += 2
 	var shops := 2 if big and size >= 128 else 1
 	for tries in 80:
@@ -287,7 +288,7 @@ func _place_neutral() -> void:
 		var p := Vector2i(floori(fx * W), floori(fy * H))
 		if not _pair_ok("workshop", p, 14): continue
 		create_building(2, "workshop", p.x, p.y)
-		create_building(2, "workshop", W - 2 - p.x, H - 2 - p.y)
+		create_building(2, "workshop", _twin(p, 2).x, _twin(p, 2).y)
 		shops -= 1
 		if shops <= 0: break
 
@@ -314,7 +315,7 @@ func _place_points() -> void:
 					best = p
 			if best.x < 0: continue
 			create_building(2, kind, best.x, best.y)
-			create_building(2, kind, W - w - best.x, H - w - best.y)
+			create_building(2, kind, _twin(best, w).x, _twin(best, w).y)
 
 ## Atrofi ochiq, bazadan borib bo'ladi va boshqa nuqtaga yaqin emas
 func _point_open(p: Vector2i, w: int) -> bool:
@@ -333,7 +334,7 @@ func _point_open(p: Vector2i, w: int) -> bool:
 ## bo'sh konlar boshlang'ich ruda bilan to'ldiriladi. JS bilan bir xil xarita uchun map_gen.gd o'zgartirilmaydi.
 func _fill_wells() -> void:
 	for w in wells:
-		var m := W * H - 1 - w
+		var m := _mir(w)
 		if w > m: continue
 		var cx := w % W
 		var cy := w / W
@@ -350,7 +351,7 @@ func _fill_wells() -> void:
 			var d := U.hyp(i % W - cx, i / W - cy)
 			if U.hash2(i % W, i / W, 71) >= 1.1 - d / (r + 1): continue
 			var v := U.jround((300 if _rich[w] else 200) + U.hash2(i % W, i / W, 72) * 150 - d * 25)
-			for k: int in [i, W * H - 1 - i]: if terrain[k] < 2 and not ramp[k]: ore[k] = v
+			for k: int in [i, _mir(i)]: if terrain[k] < 2 and not ramp[k]: ore[k] = v
 
 ## Boy ruda: ikkala bazadan ham uzoq konlar. Yig'uvchi undan 1.5 baravar pul oladi
 const RICH_BONUS := 0.5
@@ -368,9 +369,16 @@ func _make_rich() -> void:
 func is_rich(i: int) -> bool:
 	return _rich[i] == 1 and mission.is_empty()
 
+## Xarita simmetriyasi: bw x bw o'lchamli bino va katakning juftligi
+func _twin(p: Vector2i, bw: int) -> Vector2i:
+	return Vector2i(p.y, p.x) if gen == 6 else Vector2i(W - bw - p.x, H - bw - p.y)
+
+func _mir(i: int) -> int:
+	return i % W * W + i / W if gen == 6 else W * H - 1 - i
+
 func _pair_ok(kind: String, p: Vector2i, far: float) -> bool:
 	var bw := int(DB.buildings[kind].w)
-	var m := Vector2i(W - bw - p.x, H - bw - p.y)
+	var m := _twin(p, bw)
 	if absi(p.x - m.x) < 4 and absi(p.y - m.y) < 4: return false
 	for s in starts:
 		if U.hyp(s.x - p.x, s.y - p.y) < far or U.hyp(s.x - m.x, s.y - m.y) < far: return false
@@ -403,6 +411,7 @@ func why_not(kind: String, tx: int, ty: int, owner := 2, near_base := false, ign
 			if on_water:
 				if terrain[i] != U.Ter.WATER: return "Butunlay suvda bölişi kerak"
 			elif terrain[i] >= 2: return "Suv va quruqlik çegarasi" if near_base and terrain[i] == U.Ter.WATER and d.get("float", false) else "Bu yerga qurib bölmaydi"
+			elif ice[i]: return "Muz ustiga qurib bölmaydi"
 			elif ramp[i] or height[i] != h0: return "Yer tekis emas"
 	if near_base and not _near_own_base(owner, tx, ty, bw, bh, 8 if on_water else 6 if d.get("wall", false) else 3): return "Bazadan uzoq"
 	if d.get("coastal", false) and not on_water and not _touches_water(tx, ty, bw, bh): return "Suv yonida yoki suvda qurilişi kerak"
@@ -566,7 +575,7 @@ var ore_seen := {}              # ruda bo'lgan kataklar (chizish uchun: butun xa
 
 ## Buyruq yo'li. Katta xaritada butun guruh bir qadamda yo'l qidirsa, o'yin tutiladi: me'yordan oshgani navbatga qoladi
 func route(u: Ent, px: float, py: float) -> void:
-	if path.N < 14000 or u.mode == Pathfinder.AIR or (path.work < PATH_WORK and _path_q.is_empty()):
+	if gen == 1 or u.mode == Pathfinder.AIR or (path.work < PATH_WORK and _path_q.is_empty()):
 		set_path(u, px, py)
 		return
 	u.pi = 0
@@ -929,16 +938,27 @@ func _fit_slots(units: Array[Ent], goal: Vector2, fwd: Vector2, lat: Vector2, of
 		var p: Vector2 = goal + lat * off[u].x + fwd * off[u].y
 		if mode == Pathfinder.AIR or good.call(p): out[u] = p
 		else: left.append(u)
+	var taken := PackedVector2Array(out.values())
+	var known := {}   # nomzod joy yaroqlimi: bir xil oraliqdagi birliklar uchun bir marta tekshiriladi
 	for u in left:
 		var p: Vector2 = goal + lat * off[u].x + fwd * off[u].y
 		var best := Vector2.INF
 		for ring in range(1, 15):
 			for k in 12:
 				var c: Vector2 = goal + Vector2.from_angle(k * TAU / 12 + ring * 0.26) * ring * gap[u] * 0.5
-				if (best != Vector2.INF and c.distance_squared_to(p) >= best.distance_squared_to(p)) or not good.call(c): continue
-				if out.values().all(func(o: Vector2) -> bool: return o.distance_to(c) >= gap[u] * 0.9): best = c
+				if best != Vector2.INF and c.distance_squared_to(p) >= best.distance_squared_to(p): continue
+				if known.get(c) == false: continue
+				var near := false
+				for o in taken:
+					if o.distance_to(c) < gap[u] * 0.9:
+						near = true
+						break
+				if near: continue   # arzon tekshiruv avval
+				if not known.has(c): known[c] = good.call(c)
+				if known[c]: best = c
 			if best != Vector2.INF and ring > 4: break
 		out[u] = best if best != Vector2.INF else p
+		taken.append(out[u])
 	return out
 
 ## Umumiy yo'l bir marta qidiriladi, har birlik unga o'z yon oralig'ida parallel yuradi. Tor joyda oraliq yarmiga yoki nolga siqiladi (tight: shunday oxirgi nuqta).
@@ -1240,6 +1260,11 @@ func _clear_wood(i: int) -> void:
 	bld_ver += 1
 	if path: path.changed(Rect2i(x, y, 1, 1))
 
+func water_near(x: int, y: int, r: int) -> bool:
+	for yy in range(maxi(0, y - r), mini(H, y + r + 1)):
+		for xx in range(maxi(0, x - r), mini(W, x + r + 1)): if terrain[yy * W + xx] == U.Ter.WATER: return true
+	return false
+
 func _near_tree(x: int, y: int) -> bool:
 	for yy in range(maxi(0, y - 1), mini(H, y + 2)):
 		for xx in range(maxi(0, x - 1), mini(W, x + 2)):
@@ -1389,6 +1414,10 @@ func step(dt: float) -> void:
 
 func busy() -> bool:
 	return _stage >= 0
+
+## Boshlangan qadamda hali hisoblanadigan ish bormi
+func pending() -> bool:
+	return _stage >= 0 and _stage < DONE
 
 func begin(dt: float) -> void:
 	finish()

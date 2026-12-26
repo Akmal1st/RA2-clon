@@ -269,7 +269,7 @@ function list(ctx) {
     }
   }
   for (const pre of NAT.PRE) for (let v = 0; v < NAT.KINDS; v++) for (let q = 6; q <= 10; q++) put(`${pre}tree|${v}|${q}`, null, 0, () => NAT.tree(v, q / 8 * 0.95, pre));
-  for (const pre of ['', 'w']) for (let v = 0; v < 6; v++) for (let q = 3; q <= 6; q++) put(`${pre}rock|${v}|${q}`, null, 0, () => NAT.rock(v, q / 4 * 1.12, pre === 'w'));
+  for (const pre of ['', 'w', 'd']) for (let v = 0; v < 6; v++) for (let q = 3; q <= 6; q++) put(`${pre}rock|${v}|${q}`, null, 0, () => NAT.rock(v, q / 4 * 1.12, pre === 'w', pre === 'd'));
   for (const k of ['ore', 'rich']) for (let n = 1; n <= 5; n++) for (let v = 0; v < 6; v++) put(`${k}|${n}|${v}`, null, 0, () => NAT.ore(n, v, k));
   for (let f = 0; f < 16; f++) put('well|' + f, () => B.part('minerig', f), 0, { car: 2, team: 2, mud: 0.8, swap: { 8: 7 } });
   return { J, models };

@@ -6,7 +6,17 @@ class_name Look
 ## Soya yo'nalishi va uzunligi: tools/godot-sprites.js dagi SUNS (Sprites.suns).
 ## Yangi mavzu: shu ro'yxatga yoziladi, boshqa kodga tegilmaydi. Yer ranglari uchtadan: to'q, o'rta, yorug'.
 
-const NAMES := {tong = "Tong", kun = "Kunduz", shom = "Şom", tun = "Tun", kuz = "Kuz", qish = "Qiş"}
+const NAMES := {tong = "Tong", kun = "Kunduz", shom = "Şom", tun = "Tun", kuz = "Kuz", qish = "Qiş", chol = "Çöl"}
+## Xarita turlari (tartibi MapGen2.land bilan bir xil, Sim.gen = 3 + raqami): nomi, izohi, o'z mavzusi ("" — kun vaqti tanlanadi)
+const LANDS := [["Vodiy", "Köllar, tepaliklar va örmonlar", ""],
+	["Çöl", "Suv deyarli yöq: kema qurilmaydi. Quruq özan, yassi tepalar, jar va köpriklar", "chol"],
+	["Qişki", "Muzlagan köllar: ustidan yurasiz, lekin qurib bölmaydi. Baland toğlar va qalin arçazor", "qish"],
+	["Yarim orol", "Temirga boy yarim orol: boy konlar dengizga çözilgan yarim orolda, unga tor böyin orqali kiriladi. Atrofi dengiz: kemalar foydali. 3 va undan köp öyinçiga katta xarita kerak", ""]]
+
+## Vodiy xaritasida tanlanadigan mavzular
+static func times() -> Array:
+	return NAMES.keys().filter(func(k: String) -> bool: return k != "chol")
+
 const ALL := {
 	tong = {
 		grass = ["9db68c", "aac299", "b9cea8"], sand = ["c6bdb4", "d2cac1", "ddd6ce"], forest = ["83a48b", "8fae96", "9bb8a2"], rock = ["b0b8ae", "bbc3b9", "c7cec5"],
@@ -38,6 +48,11 @@ const ALL := {
 		water = ["6fa9d2", "93c4e2", "cfe6f2"], chasm = "4c5078", left = "a2a3bc", right = "76789a", ramp = "c9c7ce", ink = "23264e", lip = "f6faff", rim = "ffffff", foam = "ffffff",
 		cliff_shade = Vector3(0.68, 0.72, 0.88), slab = 0.6, drip = 1.0, grid = 0.0, flowers = 0.0, tufts = 0.25,
 		shadow = Color(0.16, 0.2, 0.46, 0.36), night = 0.0, dim = Vector3.ONE, glow = 0.25, wood = ["b98a5c", "96694a", "5c4038"], dirt = Color(0.3, 0.32, 0.45, 0.2), track = Color(0.36, 0.42, 0.58), pre = "w", rocks = "w"},
+	chol = {   # quyoshi kunduzniki: SUNS da alohida yozuvi yo'q
+		grass = ["cf9c58", "d9aa66", "e5bb7a"], sand = ["b08460", "bf946e", "d0a884"], forest = ["a78f50", "b39b5a", "bfa866"], rock = ["b0805a", "bd8f68", "ca9f78"],
+		water = ["1c7688", "319ea6", "86d8cc"], chasm = "38141e", left = "cf9068", right = "9c5e4a", ramp = "d8b48c", ink = "3c1c26", lip = "e6c07c", rim = "ffe4a4", foam = "ffffff",
+		cliff_shade = Vector3(0.6, 0.48, 0.62), slab = 0.5, drip = 0.0, grid = 0.0, flowers = 0.0, tufts = 0.35,
+		shadow = Color(0.2, 0.06, 0.2, 0.46), night = 0.0, dim = Vector3.ONE, glow = 0.25, wood = ["b98c5a", "8f6844", "5a4034"], dirt = Color(0.32, 0.16, 0.12, 0.2), track = Color(0.42, 0.24, 0.16), pre = "d", rocks = "d"},
 }
 
 static func of(id: String) -> Dictionary:

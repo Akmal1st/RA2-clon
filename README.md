@@ -27,7 +27,7 @@ Yoki Godot muharririda `godot/project.godot` faylini oçing.
 
 ## Öyin
 
-- **Tezkor jang:** 8 tagaça öyinçi (siz va kompyuterlar), jamoalar, 5 xil xarita ölçami, 3 qiyinlik darajasi, 6 xil körinişi: tong, kunduz, şom, tun, kuz va qiş.
+- **Tezkor jang:** 8 tagaça öyinçi (siz va kompyuterlar), jamoalar, 5 xil xarita ölçami, 3 qiyinlik darajasi, 4 xil xarita turi: vodiy (6 xil körinişi: tong, kunduz, şom, tun, kuz va qiş), çöl (vohalar, quruq özan, jarlar) va qişki (muzlagan köllar ustidan yuriladi) va Temirga boy yarim orol (boy konlar dengizga çözilgan yarim orolda).
 - **Kampaniya:** öquv maşğuloti va 10 ta missiya. "Temir yurak siri" bobida bitta missiyadagi natija keyingisiga ötadi: omon qolgan birliklar va topilgan mayoq. "Oxirgi zavod" missiyasi rolik bilan boşlanadi, törtta bosqiçi, dialoglari va tanlovi bor.
 - **Fraksiyalar:** Şimoliy Ittifoq va Qizil Qum Legioni, har birida 5 tadan koloniya va özining superquroli.
 - **Imkoniyatlar:** iqtisod va energiya, devor va minoralar, suvga quriş, tepalik va örmon taktikasi, neft va kuzatuv minoralari, buziladigan daraxt va binolar, yaxşilaşlar, robot çiqadigan maşinalar, garnizon, samolyotlar, veteranlik.

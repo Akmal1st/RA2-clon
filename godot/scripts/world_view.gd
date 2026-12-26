@@ -16,6 +16,7 @@ class Item:
 	var pos: Vector2
 	var tile := -1          # daraxt/qoya katagi
 	var tree := -1          # katakdagi daraxt raqami (qoyada -1)
+	var key := ""           # daraxt/qoya sprite'i
 	var e: Ent
 	var parts: Array = []   # [[Spr, soya, pos, alpha], ...]
 
@@ -110,6 +111,8 @@ func _init() -> void:
 	_fog.material = _fog_mat
 
 func start(sim: Sim) -> void:
+	_ore_got.clear()
+	_built.clear()
 	S = sim
 	selected.clear()
 	visible = true
@@ -136,50 +139,62 @@ func start(sim: Sim) -> void:
 	_wakes.clear()
 	_anims.clear()
 	for l in _track_lines: l.clear()
-	_statics.clear()
-	_water.clear()
-	for y in S.H:
-		for x in S.W:
-			var i := y * S.W + x
-			for k in S.trees_at(i):   # yiqilganlari ham: to'nkasi chiziladi
-				var p := S.tree_pos(i, k)
-				_static(p.x, p.y, _tree_key(i, k), i, k)
-			match S.terrain[i]:
+	var got: Dictionary = ready_ if ready_.get("of") == S else prepare(S)
+	ready_ = {}
+	_statics.assign(got.statics)
+	for it in _statics:   # soyasi mavzuga bog'liq, shuning uchun shu yerda (set_theme dan keyin)
+		var p := Sprites.pair(it.key)
+		it.parts = [[p[0], p[1], it.pos, 1.0]]
+	_static_y = got.static_y
+	_water = got.water
+	_water_y = got.water_y
+
+var ready_ := {}   # oldindan (boshqa oqimda) hisoblangan `prepare` natijasi
+
+## Daraxt, qoya va suv kataklari ro'yxati, chuqurlik bo'yicha saralangan. Sahnaga tegmaydi: boshqa oqimda ham ishlaydi (main._make)
+static func prepare(q: Sim) -> Dictionary:
+	var lk := Look.of(q.theme)
+	var list: Array[Item] = []
+	var wet := PackedInt64Array()
+	for y in q.H:
+		for x in q.W:
+			var i := y * q.W + x
+			for k in q.trees_at(i):   # yiqilganlari ham: to'nkasi chiziladi
+				var p := q.tree_pos(i, k)
+				list.append(_static(p.x, p.y, _tree_key(q, lk.pre, i, k), i, k))
+			match q.terrain[i]:
 				U.Ter.ROCK:
 					for k in 2:
 						var sc := U.jround((0.9 + U.hash2(x, y, 60 + k) * 0.5) * 4)
-						_static((x + 0.3 + U.hash2(x, y, 30 + k) * 0.5) * T, (y + 0.3 + U.hash2(x, y, 40 + k) * 0.5) * T, look.rocks + "rock|%d|%d" % [int(U.hash2(x, y, 50 + k) * 6), sc], i)
-				U.Ter.WATER: _water.append(i)
-	_statics.sort_custom(func(a: Item, b: Item) -> bool: return a.d < b.d)
-	_static_y.clear()
-	for it in _statics: _static_y.append(it.d / 2)
-	_water = _by_depth(_water)
-	_water_y.clear()
-	for i in _water: _water_y.append(i % S.W + i / S.W)
+						list.append(_static((x + 0.3 + U.hash2(x, y, 30 + k) * 0.5) * T, (y + 0.3 + U.hash2(x, y, 40 + k) * 0.5) * T, lk.rocks + "rock|%d|%d" % [int(U.hash2(x, y, 50 + k) * 6), sc], i))
+				U.Ter.WATER: wet.append((x + y) * q.ore.size() + i)
+	list.sort_custom(func(a: Item, b: Item) -> bool: return a.d < b.d)
+	var sy := PackedFloat32Array()
+	for it in list: sy.append(it.d / 2)
+	wet.sort()
+	var water := PackedInt32Array()
+	var wy := PackedInt32Array()
+	for k in wet:
+		var i := k % q.ore.size()
+		water.append(i)
+		wy.append(i % q.W + i / q.W)
+	return {of = q, statics = list, static_y = sy, water = water, water_y = wy}
 
-## Kataklar ekranda yuqoridan pastga (x + y bo'yicha) saralanadi
-func _by_depth(cells: PackedInt32Array) -> PackedInt32Array:
-	var keys := PackedInt64Array()
-	for i in cells: keys.append((i % S.W + i / S.W) * S.ore.size() + i)
-	keys.sort()
-	var out := PackedInt32Array()
-	for k in keys: out.append(k % S.ore.size())
-	return out
+static func _tree_key(q: Sim, pre: String, i: int, k: int) -> String:
+	var x := i % q.W
+	var y := i / q.W
+	var v := int(U.hash2(x, y, 80 + k) * 6)
+	if pre == "d": v = (v % 2) * 3 if q.water_near(x, y, 4) else [1, 2, 4, 5][v % 4]   # cho'l: palma faqat suv yonida
+	return pre + "tree|%d|%d" % [v, U.jround((0.75 + U.hash2(x, y, 85 + k) * 0.45) * 8)]
 
-func _tree_key(i: int, k: int) -> String:
-	var x := i % S.W
-	var y := i / S.W
-	return look.pre + "tree|%d|%d" % [int(U.hash2(x, y, 80 + k) * 6), U.jround((0.75 + U.hash2(x, y, 85 + k) * 0.45) * 8)]
-
-func _static(x: float, y: float, key: String, tile: int, tree := -1) -> void:
+static func _static(x: float, y: float, key: String, tile: int, tree := -1) -> Item:
 	var it := Item.new()
 	it.d = x + y
 	it.pos = U.to_screen(x, y).round()
 	it.tile = tile
 	it.tree = tree
-	var p := Sprites.pair(key)
-	it.parts = [[p[0], p[1], it.pos, 1.0]]
-	_statics.append(it)
+	it.key = key
+	return it
 
 var clk := 0.0        # ko'rinish soati: S.time kabi, lekin qadamlar orasida ham silliq yuradi
 var _shown := {}      # birlik id -> [oraliq nuqta, ekrandagi joyi (dunyo), oxirgi vaqti, turibdimi]
@@ -235,17 +250,27 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	_now = Vector2(S.time, alpha)
 	if _gaits.size() > 500: _gaits.clear()
 	if _anims.size() > 500: _anims.clear()
+	if _built.size() > 700: _built.clear()
 	if _shown.size() > 900: _shown.clear()
+	var wide := big.grow(120)
 	for e in S.entities:
-		if e.kind == "bridge":
-			if e.seen and big.grow(120).has_point(U.to_screen(e.x, e.y)): _yard_add(e, 1 if e.hp / e.def.hp < 0.5 else 0)
+		# avval joyi: ko'pchilik obyekt ekrandan tashqarida, qolgan tekshiruvlar qimmatroq
+		var p := _raw_pos(e)
+		if not wide.has_point(p):
+			if e.is_unit: _shown.erase(e.id)   # ekrandan chiqdi: eski joyi qolib ketmasin
 			continue
-		if not S.visible_to_player(e): continue
+		if e.kind == "bridge":
+			if e.seen: _yard_add(e, 1 if e.hp / e.def.hp < 0.5 else 0)
+			continue
 		if e.is_unit:
-			if big.has_point(_raw_pos(e)): _glide(e)
-			else: _shown.erase(e.id)   # ekrandan chiqdi: eski joyi qolib ketmasin
-		var p := ent_pos(e)
-		if not big.has_point(p): continue
+			if not big.has_point(p):
+				_shown.erase(e.id)
+				continue
+			if not S.visible_to_player(e): continue
+			_glide(e)
+			p = ent_pos(e)
+			if not big.has_point(p): continue
+		elif not big.has_point(p) or not S.visible_to_player(e): continue
 		var it := Item.new()
 		it.e = e
 		it.d = e.x + e.y
@@ -276,8 +301,14 @@ func refresh(p_view: Rect2, p_alpha: float) -> void:
 	for j in range(_ore_keys.bsearch((int(ov.position.y * 2 / T) - 2) * n2), _ore_keys.bsearch((int(ov.end.y * 2 / T) + 2) * n2)):
 		var i := _ore_keys[j] % n2
 		if S.ore[i] <= 0 or not S.explored[i]: continue
-		var p := _visible_tile_pos(i)
-		if ov.has_point(p): _ore.append([Sprites.pair(_ore_key(i)), p])
+		var p := U.to_screen((i % S.W) * T + T / 2.0, (i / S.W) * T + T / 2.0)
+		if not ov.has_point(p): continue
+		var lv := mini(5, 1 + S.ore[i] / 90)
+		var o: Array = _ore_got.get(i, [])
+		if o.is_empty() or o[2] != lv:
+			o = [Sprites.pair(_ore_key(i)), p.round(), lv]
+			_ore_got[i] = o
+		_ore.append(o)
 	_update_fog()
 	if _yard != _yard_was:
 		_yard_was = _yard.duplicate()
@@ -505,7 +536,9 @@ func _rim(fw: int, fh: int) -> PackedInt32Array:
 	return out
 
 func _part(it: Item, key: String, pos: Vector2, a := 1.0) -> void:
-	var p := Sprites.pair(key)
+	_put(it, Sprites.pair(key), pos, a)
+
+func _put(it: Item, p: Array, pos: Vector2, a := 1.0) -> void:
 	it.parts.append([p[0], p[1], pos, a])
 
 ## Birlikning ekranda ko'rsatilgan harakati (kadrlar vaqtdan emas, shundan olinadi):
@@ -570,7 +603,7 @@ func _unit_parts(it: Item) -> void:
 	if e.infantry:
 		if e.is_air(): it.pos.y += sin(clk * 3 + e.id) * 1.2
 		var w := _walk(e)
-		_part(it, Sprites.unit_key(e, clk, w[0], w[1]), it.pos, al)
+		_put(it, Sprites.unit_pair(e, clk, w[0], w[1]), it.pos, al)
 		return
 	var m: Dictionary = Sprites.models[e.kind]
 	var pos := it.pos
@@ -579,13 +612,13 @@ func _unit_parts(it: Item) -> void:
 		var g := _gait(e)
 		var low: bool = e.is_air() and g[7] <= LOW
 		if e.is_air(): pos.y += (3.0 if low else e.def.get("hover", 40.0)) - g[7]   # uchish va qo'nishda silliq ko'tariladi, tushadi
-		_part(it, Sprites.unit_key(e, clk, -1.0, g[3], g[6], low), pos, al)
+		_put(it, Sprites.unit_pair(e, clk, -1.0, g[3], g[6], low), pos, al)
 		if pos != it.pos: it.parts[0].append(it.pos + Sprites.fall(it.pos.y - pos.y))   # soyasi ham birlikka yaqinlashadi (yorug'lik yo'nalishi bo'yicha)
 		if not low: lean = Vector2(m.tilts[g[6]][0], m.tilts[g[6]][1])
 		if m.has("wake"): _wake(e, g, m.wake)
 	else:
 		var w := _walk(e)
-		_part(it, Sprites.unit_key(e, clk, w[0], w[1]), pos, al)
+		_put(it, Sprites.unit_pair(e, clk, w[0], w[1]), pos, al)
 	var pv: Variant = m.turret
 	var seen: Array = _gaits[e.id]
 	var turn := Sprites.qdir(seen[3]) / 32.0 * TAU
@@ -790,11 +823,10 @@ func _wall_kind(tx: int, ty: int, side: int, plan := {}) -> String:
 		k += 1
 	return "wall%d%s" % [m, "p" if (m == 5 or m == 10) and posmod(ty if m == 5 else tx, 4) == 0 else ""]
 
+var _built := {}   # bino id -> [holat izi, joyi, qismlari]: o'zgarmagan binoning qismlari qayta tuzilmaydi
 func _building_parts(it: Item) -> void:
 	var e := it.e
 	var kind := e.kind
-	if kind == "house" and e.floors > 1: kind += str(e.floors)
-	elif kind == "wall": kind = _wall_kind(e.tx, e.ty, e.owner)
 	var stage := 5 if e.built >= 1 else mini(4, int(e.built * 5))
 	var f := e.hp / e.max_hp
 	var dmg := 0 if stage < 5 or f >= 0.5 else 1 if f >= 0.25 else 2
@@ -803,7 +835,20 @@ func _building_parts(it: Item) -> void:
 		var c: float = e.charge / e.def.superweapon.charge
 		ck = 2 if c > 0.99 else 1 if c > 0.5 else 0
 	var a := _anim(e)
-	_model_parts(it, kind, DB.team_id(e.owner), stage, dmg, int(clk * 1.6 + e.id * 0.37) % 2, ck, a[0], _recoil(e, a[0]), int(a[1]))
+	var kick := _recoil(e, a[0])
+	var fresh := stage == 5 and kick == Vector2.ZERO
+	var mark := 0
+	if fresh:
+		var spun: bool = Sprites.models.has(kind) and Sprites.models[kind].part != null   # devorning modeli shaklidan tanlanadi
+		mark = ((((((int(a[1]) if spun else 0) * 64 + Sprites.qdir(a[0])) * 4 + dmg) * 4 + ck) * 2 + int(clk * 1.6 + e.id * 0.37) % 2) * 16 + e.owner) * 65536 + (S.bld_ver & 65535 if kind == "wall" else 0)
+		var was: Array = _built.get(e.id, [])
+		if was and was[0] == mark and was[1] == it.pos:
+			it.parts = was[2]
+			return
+	if kind == "house" and e.floors > 1: kind += str(e.floors)
+	elif kind == "wall": kind = _wall_kind(e.tx, e.ty, e.owner)
+	_model_parts(it, kind, DB.team_id(e.owner), stage, dmg, int(clk * 1.6 + e.id * 0.37) % 2, ck, a[0], kick, int(a[1]))
+	if fresh: _built[e.id] = [mark, it.pos, it.parts]
 	# qurilish bosqichlari bir-biriga silliq o'tadi
 	if stage < 5: _part(it, "b|%s|%d|%d|0|0|0" % [kind, DB.team_id(e.owner), stage + 1], it.pos, fmod(e.built * 5, 1))
 
@@ -895,10 +940,10 @@ func _draw_decals() -> void:
 			var d := U.to_screen(e.tx * T, (e.ty + e.h) * T)
 			for s: Array in [[a, b], [b, c], [c, d], [d, a]]: n.draw_dashed_line(s[0], s[1], col, 1.0, 4.0)
 
+var _round := PackedVector2Array()
 func _ellipse(n: Node2D, c: Vector2, rx: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for k in 25: pts.append(c + Vector2(cos(k / 24.0 * TAU) * rx, sin(k / 24.0 * TAU) * rx / 2))
-	n.draw_polyline(pts, col, 1.0)
+	if _round.is_empty(): for k in 25: _round.append(Vector2(cos(k / 24.0 * TAU), sin(k / 24.0 * TAU) / 2))
+	n.draw_polyline(Transform2D(0, Vector2(rx, rx), 0, c) * _round, col, 1.0)
 
 func _draw_item(n: Node2D, it: Item) -> void:
 	var e := it.e
@@ -916,7 +961,7 @@ func _draw_upper() -> void:
 	# qulayotgan daraxt: tezlashib yotadi, keyin yo'qoladi
 	for f in S.effects:
 		if f.type != "timber" or not S.explored[f.tile]: continue
-		var spr: Sprites.Spr = Sprites.pair(_tree_key(f.tile, f.tree))[0]
+		var spr: Sprites.Spr = Sprites.pair(_tree_key(S, look.pre, f.tile, f.tree))[0]
 		var k := minf(1, f.t / 0.7)
 		_upper.draw_set_transform(U.to_screen(f.x, f.y).round(), k * k * 1.35 * f.side)
 		_blit(_upper, spr, Vector2.ZERO, clampf((f.dur - f.t) / 0.6, 0, 1))
@@ -1369,32 +1414,88 @@ func _draw_ranges() -> void:
 			if not groups.has(key): groups[key] = []
 			groups[key].append(Vector3(c.x, c.y * 2, r[0] * T * sqrt(2)))
 	for key: Array in groups:
-		var list: Array = groups[key]
-		var seg := 96 if list.size() < 6 else 48
-		var lines := PackedVector2Array()
-		for i in list.size():
-			var o: Vector3 = list[i]
-			for k in seg:
-				if key[1] and k % 4 > 1: continue
-				var a := Vector2(o.x, o.y) + Vector2.from_angle(k * TAU / seg) * o.z
-				var b := Vector2(o.x, o.y) + Vector2.from_angle((k + 1) * TAU / seg) * o.z
-				var m := (a + b) / 2
-				var inside := false
-				for j in list.size():
-					var q: Vector3 = list[j]
-					var d := Vector2(q.x, q.y).distance_squared_to(m)
-					if j != i and (d < q.z * q.z * 0.98 or (j < i and q == o)):
-						inside = true
-						break
-				if inside: continue
-				lines.append(Vector2(a.x, a.y / 2))
-				lines.append(Vector2(b.x, b.y / 2))
+		var lines := _outline(groups[key], key[1])
 		if lines.is_empty(): continue
 		_over.draw_multiline(lines, Color(0, 0, 0, 0.45), 4)
 		_over.draw_multiline(lines, Color(key[0], 0.9), 2)
 
+## Doiralar birlashmasining tashqi chegarasi: har doirada boshqalari yopgan yoylar topiladi, qolgani chiziladi.
+## Har kadrda ishlaydi, shuning uchun bo'lak-bo'lak emas, yoylar bo'yicha hisoblanadi
+func _outline(list: Array, dashed: bool) -> PackedVector2Array:
+	var lines := PackedVector2Array()
+	var seg := 96 if list.size() < 6 else 48
+	var n := list.size()
+	for i in n:
+		var o: Vector3 = list[i]
+		var hid := PackedVector2Array()   # yopilgan yoylar [boshi, oxiri]
+		var gone := false
+		for j in n:
+			if j == i: continue
+			var q: Vector3 = list[j]
+			var dx := q.x - o.x
+			var dy := q.y - o.y
+			var d := sqrt(dx * dx + dy * dy)
+			if d >= o.z + q.z: continue
+			if d + o.z <= q.z and (d > 0.01 or q.z > o.z or j < i):
+				gone = true   # butunlay boshqasining ichida
+				break
+			if d + q.z <= o.z or d < 0.01: continue
+			var half := acos(clampf((d * d + o.z * o.z - q.z * q.z) / (2 * d * o.z), -1, 1))
+			var a := fposmod(atan2(dy, dx) - half, TAU)
+			if a + half * 2 > TAU:
+				hid.append(Vector2(a, TAU))
+				hid.append(Vector2(0, a + half * 2 - TAU))
+			else: hid.append(Vector2(a, a + half * 2))
+		if gone: continue
+		hid.sort()
+		var at := 0.0
+		for h in hid:
+			if h.x > at: _arc(lines, o, at, h.x, seg, dashed)
+			at = maxf(at, h.y)
+		if at < TAU: _arc(lines, o, at, TAU, seg, dashed)
+	return lines
+
+func _arc(lines: PackedVector2Array, o: Vector3, from: float, to: float, seg: int, dashed: bool) -> void:
+	var st := TAU / seg
+	var k := int(from / st)
+	while k * st < to:
+		if not (dashed and k % 4 > 1):
+			var a := maxf(from, k * st)
+			var b := minf(to, (k + 1) * st)
+			lines.append(Vector2(o.x + cos(a) * o.z, (o.y + sin(a) * o.z) / 2))
+			lines.append(Vector2(o.x + cos(b) * o.z, (o.y + sin(b) * o.z) / 2))
+		k += 1
+
 ## Tanlangan birliklarning yo'li: joriy manzil, keyin navbat
 func _draw_orders() -> void:
+	var lines := {}   # rang -> nuqtalar: hammasi bitta chaqiruvda chiziladi
+	_order_lines(lines)
+	for c: Color in lines: if not lines[c].is_empty(): _over.draw_multiline(lines[c], c, 1)
+
+## Uzuq chiziqning faqat ekrandagi qismi
+func _dashes(out: PackedVector2Array, a: Vector2, b: Vector2, dash: float) -> void:
+	var l := a.distance_to(b)
+	if l < 1: return
+	var d := (b - a) / l
+	var v := view.grow(8)
+	var t0 := 0.0
+	var t1 := l
+	for ax in 2:
+		if absf(d[ax]) < 0.0001:
+			if a[ax] < v.position[ax] or a[ax] > v.end[ax]: return
+			continue
+		var p := (v.position[ax] - a[ax]) / d[ax]
+		var q := (v.end[ax] - a[ax]) / d[ax]
+		t0 = maxf(t0, minf(p, q))
+		t1 = minf(t1, maxf(p, q))
+	var t := floorf(t0 / (dash * 2)) * dash * 2
+	while t < t1:
+		out.append(a + d * t)
+		out.append(a + d * minf(t + dash, l))
+		t += dash * 2
+
+func _order_lines(lines: Dictionary) -> void:
+	var dash := 5.0 if selected.size() <= 10 else 10.0
 	var n := 0
 	for id: int in selected:
 		var u := S.get_ent(id)
@@ -1415,7 +1516,10 @@ func _draw_orders() -> void:
 			var to := U.to_screen(at.x, at.y)
 			var c := PATROL if u.patrol else Color("ff8a5a") if q.type == "attack" or q.type == "amove" else SEL
 			c.a = 0.55
-			_over.draw_dashed_line(p, to, c, 1, 5)
+			if not lines.has(c): lines[c] = PackedVector2Array()
+			var pts: PackedVector2Array = lines[c]
+			_dashes(pts, p, to, dash)
+			lines[c] = pts
 			if q.type == "enter" or q.type == "capture": Icons.put(_over, "enter", to - Vector2(6, 14 + absf(sin(clk * 4)) * 4), 12, SEL)
 			else: _over.draw_rect(Rect2(to.round() - Vector2.ONE, Vector2(3, 3)), c)
 			p = to
@@ -1484,7 +1588,7 @@ func _draw_ghost() -> void:
 			var tile_ok := x >= 0 and y >= 0 and x < S.W and y < S.H
 			if tile_ok:
 				var i := y * S.W + x
-				tile_ok = (S.terrain[i] == U.Ter.WATER if d.get("naval", false) else S.terrain[i] < 2 or (d.get("float", false) and S.terrain[i] == U.Ter.WATER)) and not S.bld[i] and S.ore[i] == 0 and S.explored[i] == 1
+				tile_ok = (S.terrain[i] == U.Ter.WATER if d.get("naval", false) else S.terrain[i] < 2 or (d.get("float", false) and S.terrain[i] == U.Ter.WATER)) and not S.bld[i] and not S.ice[i] and S.ore[i] == 0 and S.explored[i] == 1
 			_tile_poly(x, y, Color(0.3, 1, 0.3, 0.3) if good else Color(1, 0.78, 0.3, 0.35) if tile_ok else Color(1, 0.24, 0.24, 0.4))
 	var it := Item.new()
 	it.pos = U.to_screen((ghost_tile.x + d.w / 2) * T, (ghost_tile.y + d.h / 2) * T).round()
@@ -1511,6 +1615,7 @@ func _pontoon(n: Node2D, at: Vector2i, size: Vector2i, al := 1.0) -> void:
 	n.draw_polyline(PackedVector2Array([p[0], p[1], p[2], p[3], p[0]]), Color(Color(look.ink), al), 1.0)
 
 ## Bino atrofidagi bosilgan yer: poydevor maysaga yopishtirilgandek ko'rinmasin
+var _ore_got := {}   # katak -> [rasm, joyi, kattaligi]
 func _yard_add(e: Ent, state: int) -> void:
 	_yard.append(e.id * 2 + state)
 	_yard_e.append(e)

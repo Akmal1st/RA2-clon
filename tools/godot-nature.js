@@ -98,13 +98,13 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK, light, dusk, falls }) => 
   }
 
   // ---------- Qoya ----------
-  const ROCK = [['#34313f', '#5a5763', '#858189', '#b3aeab', '#dcd7cc'], ['#37323a', '#625a5c', '#90867d', '#bfb4a2', '#e2d9c4']].map((c) => c.map(hex)), MOSS = ['#2f4a30', '#4f7038', '#86a04a'].map(hex), SNOW = ['#8f9cc4', '#c6d2e8', '#f2f6fc', '#ffffff'].map(hex);
-  function rock(v, s, snow) {
+  const ROCK = [['#34313f', '#5a5763', '#858189', '#b3aeab', '#dcd7cc'], ['#37323a', '#625a5c', '#90867d', '#bfb4a2', '#e2d9c4']].map((c) => c.map(hex)), MOSS = ['#2f4a30', '#4f7038', '#86a04a'].map(hex), RED = [['#4a2a30', '#7c4a3c', '#b0744e', '#d6a26c', '#f2cf98'], ['#523230', '#8a5842', '#bc8458', '#dfb07a', '#f8dca8']].map((c) => c.map(hex)), SNOW = ['#8f9cc4', '#c6d2e8', '#f2f6fc', '#ffffff'].map(hex);
+  function rock(v, s, snow, dry) {
     const rnd = random(v * 1301 + 77), S = [], a0 = rnd(0, TAU), big = rnd(6.6, 8), tall = [1.25, 0.85, 1.5, 0.95, 1.15, 0.75][v];
     S.push(boulder([rnd(-1, 1), rnd(-1, 1), big * 0.2], [big, big * rnd(0.72, 0.9), big * tall], 17, rnd, 'rock', { f: 0 }));
     for (let i = 0; i < 2 + v % 2; i++) { const a = a0 + i * 2.2 + rnd(-0.3, 0.3), r = rnd(3, 4.6), d = big * 0.72 + r * 0.55; S.push(boulder([Math.cos(a) * d, Math.sin(a) * d, r * 0.15], [r, r * rnd(0.75, 1), r * rnd(0.75, 1.15)], 13, rnd, 'rock', { f: i + 1 })); }
     for (let i = 0; i < 5; i++) { const a = rnd(0, TAU), r = rnd(0.7, 1.5), d = big + rnd(1.5, 4); S.push(boulder([Math.cos(a) * d, Math.sin(a) * d, 0], [r, r, r * 0.8], 9, rnd, 'rock', { f: i + 4, gap: 0.5 })); }
-    const C = ROCK[v % 2], fine = s > 2;
+    const C = (dry ? RED : ROCK)[v % 2], fine = s > 2;
     return draw(S, s, (q, p, n, i) => {
       const [x, y, z] = p, big = n3(x * 0.35 + v * 3, y * 0.35 + q.f, z * 0.35), grain = n3(x * 1.7 + 5, y * 1.7, z * 1.7 + v), bed = z * 1.05 + x * 0.22 - y * 0.12 + (big - 0.5) * 2.2, b = ((bed % 2.6) + 2.6) % 2.6;
       let t = 0.1 + 0.62 * i.nl * (0.3 + 0.7 * i.sun) + 0.14 * n[2] + 0.07 * n[dusk() ? 0 : 1]; t *= 0.62 + 0.38 * i.ao; t += (big - 0.5) * 0.14 + (grain - 0.5) * 0.12 + ((i.pl * 5 + q.f) % 4 - 1.5) * 0.022;
@@ -112,27 +112,53 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK, light, dusk, falls }) => 
       if (q.r > 3) { const e = x * 0.8 - y * 0.55 + z * 0.35 + (n3(x * 0.6 + 9, y * 0.6, z * 0.6 + q.f) - 0.5) * 3.4 + q.f * 1.7, c = ((e % 6.4) + 6.4) % 6.4; if (c < (fine ? 0.2 : 0.34) && big > 0.42) t -= 0.2; else if (fine && c < 0.4 && big > 0.42) t += 0.08; }   // tik yoriq, cheti yorug'
       if (i.edge < (fine ? 0.18 : 0.26)) t += n[2] > 0.2 ? 0.13 : 0.05; if (z < 1.3) t -= (1.3 - z) * 0.1;
       if (snow && n[2] + (big - 0.5) * 0.7 + (i.edge < 0.4 ? -0.1 : 0) > 0.5) return ramp(SNOW, 0.12 + 0.8 * i.nl * (0.35 + 0.65 * i.sun) * (0.6 + 0.4 * i.ao) + (grain - 0.5) * 0.15);
-      const c = ramp(C, t); if (!snow && n[2] > 0.45 && n3(x * 0.5 + 20, y * 0.5 + v * 2, z * 0.3) + (grain - 0.5) * 0.35 > 0.66) return mix(c, ramp(MOSS, t * 1.1), 0.72); return c;
+      const c = ramp(C, t); if (!snow && !dry && n[2] > 0.45 && n3(x * 0.5 + 20, y * 0.5 + v * 2, z * 0.3) + (grain - 0.5) * 0.35 > 0.66) return mix(c, ramp(MOSS, t * 1.1), 0.72); return c;
     }, fine ? 3 : 2);
   }
 
   // ---------- Daraxt ----------
   // turlari: 0 — keng eman, 1 — archa, 2 — ikki shoxli eman, 3 — qayin, 4 — ingichka archa, 5 — baland eman
   const KIND = ['oak', 'fir', 'elm', 'birch', 'fir', 'oak'];
+  const DRY = ['palm', 'cactus', 'saxaul', 'palm', 'saxaul', 'cactus'];   // cho'l (pre 'd'): 0 va 3 — palma, faqat suv yonida (WorldView._tree_key)
   const WOODS = {   // Look.pre: kunduz, tong, shom, kuz, qish
     '': { oak: ['#123c36', '#1f6640', '#38903f', '#68b848', '#a4dc5c'], elm: ['#1a4630', '#2f7636', '#549e3a', '#8aca4a', '#c4ea6a'], birch: ['#2a5434', '#4c8438', '#7eb040', '#b4d654', '#e6f488'], fir: ['#0c2c36', '#154a48', '#236a52', '#3f8e5e', '#76b878'] },
     t: { oak: ['#3a5a58', '#54786a', '#759880', '#9cba98', '#c6d8b4'], elm: ['#42645a', '#64886e', '#88a884', '#aec69c', '#d2e0ba'], birch: ['#54725e', '#7c9a76', '#a2ba8c', '#c8d8a6', '#e8eec8'], fir: ['#30505a', '#446a6c', '#5e867e', '#82a498', '#aac4b2'] },
     s: { oak: ['#2c2228', '#4c3630', '#745030', '#a27638', '#d0a04c'], elm: ['#321f28', '#583230', '#864a32', '#b46c3c', '#de9c54'], birch: ['#3c2a26', '#66482c', '#967032', '#c89a40', '#f0c860'], fir: ['#1c1c26', '#2e2e30', '#484534', '#6c643e', '#968a50'] },
     k: { oak: ['#5a1c34', '#96303a', '#cc4c36', '#ee7c40', '#fcb262'], elm: ['#6a2c2c', '#a84e2c', '#dc7e30', '#f6ae48', '#ffd87a'], birch: ['#7a4420', '#b47424', '#e6a632', '#fcd050', '#fff092'], fir: ['#142e36', '#244c42', '#3c6c48', '#628e54', '#94b46c'] },
     w: { oak: ['#26404e', '#3c6070', '#58808e', '#7ea2ac', '#a8c6cc'], elm: ['#2c4650', '#466a72', '#66898e', '#8caaac', '#b6cfd0'], birch: ['#3a525c', '#5a7880', '#7c989c', '#a2babc', '#c8dadc'], fir: ['#142c3a', '#224854', '#34646a', '#548486', '#80a8a6'] },
+    d: { palm: ['#1c4a34', '#327040', '#58964a', '#8cbc56', '#c8e07a'], cactus: ['#1e4a3e', '#2e6c4c', '#4a8c58', '#78ae68', '#b4d48c'], saxaul: ['#4a4a34', '#6a6a42', '#8e8c56', '#b2ac70', '#d4cc94'] },
   };
   const BARK = ['#2b1d24', '#4a3230', '#6f4c3a', '#97704e'].map(hex), PALE = ['#6a6470', '#a8a29c', '#d8d2c4', '#f4f0e4'].map(hex), leaf = {}; for (const k in WOODS) for (const q in WOODS[k]) leaf[k + q] = WOODS[k][q].map(hex);
-  const shapes = new Map();
-  function shape(v) {
-    if (shapes.has(v)) return shapes.get(v); const kind = KIND[v], rnd = random(v * 733 + 211), S = [], up = [0, 0, 1];
+  const BLOOM = ['#a83a5a', '#f07a8c', '#ffd0c4'].map(hex), shapes = new Map();
+  function shape(v, dry) {
+    const key = v + (dry ? 10 : 0); if (shapes.has(key)) return shapes.get(key); const kind = (dry ? DRY : KIND)[v], rnd = random(v * 733 + 211), S = [], up = [0, 0, 1];
     const trunk = (r, h, w = up, p = [0, 0, -0.5]) => S.push(prism(p, unit(w), r, h, 8, 'bark', rnd, { pale: kind === 'birch' }, 0, 0.05));
     const roots = (r) => { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rnd(-0.3, 0.3); S.push(prism([Math.cos(a) * r, Math.sin(a) * r, 1.4], unit([Math.cos(a), Math.sin(a), -0.62]), r * 0.46, r * 1.7, 7, 'bark', rnd, { pale: kind === 'birch' }, 0.5, 0.2)); } };
-    if (kind === 'fir') {
+    if (kind === 'palm') {
+      // egilgan tana va pastga osilgan barglar
+      const top = v ? 21 : 25, a0 = rnd(0, TAU), bend = v ? 3.4 : 2.2; let p = [0, 0, -0.5];
+      for (let i = 0; i < 7; i++) { const k = (i + 1) / 7, n = [Math.cos(a0) * bend * k * k, Math.sin(a0) * bend * k * k, top * k], d = [n[0] - p[0], n[1] - p[1], n[2] - p[2]]; S.push(prism(p, unit(d), 1.35 - 0.5 * k, Math.hypot(...d) + 0.5, 8, 'bark', rnd, { gap: 0.4 }, 0, -0.12)); p = n; }
+      roots(1.1);
+      for (let i = 0; i < 11; i++) {
+        const a = a0 + i / 11 * TAU + rnd(-0.15, 0.15), up0 = i % 2 ? 0.75 : 0.25, l = rnd(3, 3.7); let c = [...p], h = up0;
+        for (let j = 0; j < 4; j++) { const w = unit([Math.cos(a), Math.sin(a), h]), m = c.map((x, k) => x + w[k] * l * 0.45); S.push(ell(m, [[1, 1.35, 1.15, 0.6][j], 0.34, l * 0.62], w, 'leaf', { frond: 1, gap: 0.5 })); c = c.map((x, k) => x + w[k] * l * 0.86); h -= 0.62; }
+      }
+      for (let i = 0; i < 4; i++) { const a = rnd(0, TAU); S.push(ell([p[0] + Math.cos(a) * 1.1, p[1] + Math.sin(a) * 1.1, p[2] - 1], [0.8, 0.8, 0.8], up, 'bark')); }
+    } else if (kind === 'cactus') {
+      const stem = (q, w, r, h) => S.push(prism(q, unit(w), r, h, 9, 'leaf', rnd, { rib: 1, gap: 0.6 }, 0.9));
+      const H = v === 1 ? 18 : 13; stem([0, 0, -0.5], up, 2.1, H);
+      const arms = v === 1 ? [[-0.75, 6, 7], [2.4, 8.5, 5.5]] : [[2.3, 5, 5], [-0.8, 4, 6.5], [0.8, 6.5, 3.5]];
+      for (const [a, z, h] of arms) { const d = [Math.cos(a), Math.sin(a)]; stem([d[0] * 1.2, d[1] * 1.2, z], [d[0], d[1], 0.25], 1.15, 4); stem([d[0] * 4.4, d[1] * 4.4, z + 0.3], up, 1.3, h); }
+      S.push(ell([0, 0, H - 0.3], [0.8, 0.8, 0.7], up, 'bloom'));
+    } else if (kind === 'saxaul') {
+      // qiyshiq quruq shoxlar, uchida siyrak ko'katlar
+      const n = v === 2 ? 6 : 5; roots(1.2);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + rnd(-0.3, 0.3), w = unit([Math.cos(a) * rnd(0.4, 0.8), Math.sin(a) * rnd(0.4, 0.8), 1]), l = rnd(5, 7), e = w.map((x) => x * l), w2 = unit([w[0] + rnd(-0.6, 0.6), w[1] + rnd(-0.6, 0.6), 0.8]), l2 = rnd(3.5, 5.5), f = e.map((x, k) => x + w2[k] * l2);
+        trunk(0.95, l + 0.5, w); trunk(0.6, l2 + 0.4, w2, e);
+        for (let j = 0; j < 7; j++) { const r = rnd(1, 1.9), c = [f[0] + rnd(-2.4, 2.4), f[1] + rnd(-2.4, 2.4), f[2] + rnd(-1.6, 1.8)]; S.push(ell(c, [r, r, r * 0.6], unit([rnd(-0.4, 0.4), rnd(-0.4, 0.4), 1]), 'leaf', { lobe: [0, 0, 7], gap: 0.8 })); }
+      }
+    } else if (kind === 'fir') {
       const slim = v === 4, T = slim ? 8 : 7, R = slim ? 6.6 : 8.8, top = slim ? 29 : 27; trunk(1.25, 8); roots(1.2);
       for (let t = 0; t < T; t++) {
         const k = t / T, z = 5.5 + (top - 7) * k ** 0.92, r = R * (1 - k) ** 0.9 + 1, n = Math.max(5, Math.round(10 - t * 0.8)), a0 = rnd(0, TAU);
@@ -149,16 +175,17 @@ module.exports = ({ n3, hex, clip, shrink, shade, INK, light, dusk, falls }) => 
         for (let i = 0; i < n; i++) { const h = 1 - (i + 0.5) / n * 1.62, q = Math.sqrt(1 - h * h), a = i * 2.39996 + rnd(-0.3, 0.3), d = [Math.cos(a) * q, Math.sin(a) * q, h], b = r * rnd(0.3, 0.44); S.push(ell([x + d[0] * r * 0.8, y + d[1] * r * 0.8, z + d[2] * r * 0.72], [b, b, b * 0.8], unit([d[0], d[1], d[2] + 0.8]), 'leaf', { lobe: [x, y, z], gap: 1 })); }
       }
     }
-    shapes.set(v, S); return S;
+    shapes.set(key, S); return S;
   }
   function tree(v, s, pre) {
-    const S = shape(v), C = leaf[pre + KIND[v]], snow = pre === 'w', fine = s > 2, top = Math.max(...S.map((q) => q.c[2]));
+    const dry = pre === 'd', S = shape(v, dry), C = leaf[pre + (dry ? DRY : KIND)[v]], snow = pre === 'w', fine = s > 2, top = Math.max(...S.map((q) => q.c[2]));
     return draw(S, s, (q, p, n, i) => {
       const [x, y, z] = p, g = n3(x * 1.5 + v * 5, y * 1.5, z * 1.5);
+      if (q.mat === 'bloom') return ramp(BLOOM, 0.3 + 0.6 * i.nl);
       if (q.mat === 'bark') { const B = q.pale ? PALE : BARK; let t = 0.12 + 0.6 * i.nl * (0.35 + 0.65 * i.sun) + 0.22 * i.ao + (n3(x * 2.6, y * 2.6, z * 0.5) - 0.5) * 0.4; if (q.pale && n3(x * 0.8 + 3, y * 0.8, z * 2.4) > 0.63) t = 0; return ramp(B, t); }
       const m = q.needle ? unit([n[0] + p[0] / q.out * 0.5, n[1] + p[1] / q.out * 0.5, n[2] + 0.25]) : q.lobe ? unit([n[0] + (x - q.lobe[0]) * 0.14, n[1] + (y - q.lobe[1]) * 0.14, n[2] + (z - q.lobe[2]) * 0.14]) : n;
       let t = 0.06 + 0.56 * Math.max(0, dot(m, light())) * (0.42 + 0.58 * i.sun) + 0.1 * Math.max(0, m[2]) + 0.16 * z / top - (q.dark || 0); t *= 0.66 + 0.34 * i.ao;
-      const w = q.needle ? n3(x * 2.2 + z, y * 2.2 - z, z * 0.9 + 3) : fine ? n3(x * 2.6 + 7, y * 2.6, z * 2.6 + v) : g; t += (w - 0.5) * (fine ? 0.34 : 0.24);   // barg va igna donadorligi
+      const w = q.needle ? n3(x * 2.2 + z, y * 2.2 - z, z * 0.9 + 3) : fine ? n3(x * 2.6 + 7, y * 2.6, z * 2.6 + v) : g; t += (w - 0.5) * (q.rib ? 0.1 : fine ? 0.34 : 0.24); if (q.rib && i.edge < 0.22) t += 0.16; if (q.frond) t += 0.07;   // barg va igna donadorligi
       if (snow && n[2] + (g - 0.5) * 0.8 > (q.needle ? 0.62 : 0.6) && i.ao > 0.45) return ramp(SNOW, 0.2 + 0.7 * i.nl * (0.4 + 0.6 * i.sun));
       return ramp(C, Math.floor(clip(t, 0, 0.99) * 8 + 0.5) / 8);                                              // pog'onali ranglar: piksel-art ko'rinishi
     }, fine ? 3 : 2);
